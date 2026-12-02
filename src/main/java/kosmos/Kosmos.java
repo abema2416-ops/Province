@@ -89,7 +89,7 @@ public class Kosmos implements ModInitializer {
 		Vec3d p = c.getSource().getPosition(); StringBuilder s = new StringBuilder();
 		List<SpaceBody> bs = Physics.bodiesIn(c.getSource().getWorld()); bs.sort(Comparator.comparingDouble(b -> b.getPos().squaredDistanceTo(p)));
 		for (SpaceBody b : bs) {
-			Kind k = b.kind(); double life = k.lifeDays > 0 ? Math.max(0, k.lifeDays - b.age / Physics.DAY) : -1;
+			Kind k = b.kind(); double life = k.lifeDays > 0 ? Math.max(0, k.lifeDays - b.life / Physics.DAY) : -1;
 			s.append("\n• ").append(k.nameRu).append(": ").append((int) b.getPos().distanceTo(p)).append(" бл., радиус ").append((int) b.radius())
 				.append(", масса ").append((long) b.mass).append(life >= 0 ? ", жить ещё " + (int) life + " дн." : "");
 		}

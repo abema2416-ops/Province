@@ -39,7 +39,7 @@ public class SpaceBody extends Entity {
 
 	public double mass;          // grows when it eats
 	public double eaten;         // blocks eaten (levels for stars)
-	public double age;           // ticks lived
+	public double life;          // ticks lived (not Entity.age)
 	public Vec3d vel = Vec3d.ZERO;
 	private int seed;
 
@@ -56,7 +56,7 @@ public class SpaceBody extends Entity {
 
 	public void setKind(Kind k) {
 		this.dataTracker.set(KIND, k.id);
-		this.mass = k.mass; this.eaten = 0; this.age = 0;
+		this.mass = k.mass; this.eaten = 0; this.life = 0;
 		this.dataTracker.set(RADIUS, k.r0); this.dataTracker.set(LEVEL, 0);
 	}
 
@@ -69,13 +69,13 @@ public class SpaceBody extends Entity {
 	@Override protected void readCustomDataFromNbt(NbtCompound n) {
 		this.dataTracker.set(KIND, n.getString("kind").isEmpty() ? Kind.BLACK_HOLE.id : n.getString("kind"));
 		this.mass = n.contains("mass") ? n.getDouble("mass") : kind().mass;
-		this.eaten = n.getDouble("eaten"); this.age = n.getDouble("age");
+		this.eaten = n.getDouble("eaten"); this.life = n.getDouble("age");
 		this.vel = new Vec3d(n.getDouble("vx"), n.getDouble("vy"), n.getDouble("vz"));
 		updateRadius();
 	}
 
 	@Override protected void writeCustomDataToNbt(NbtCompound n) {
-		n.putString("kind", kind().id); n.putDouble("mass", mass); n.putDouble("eaten", eaten); n.putDouble("age", age);
+		n.putString("kind", kind().id); n.putDouble("mass", mass); n.putDouble("eaten", eaten); n.putDouble("age", life);
 		n.putDouble("vx", vel.x); n.putDouble("vy", vel.y); n.putDouble("vz", vel.z);
 	}
 

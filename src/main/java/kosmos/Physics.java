@@ -180,7 +180,7 @@ public final class Physics {
 			if (k.type == Kind.Type.HOLE || k.type == Kind.Type.NEUTRON || k.type == Kind.Type.MAGNETAR || k.type == Kind.Type.DWARF) b.mass += eaten;
 			else b.eaten += eaten;
 			// a star that eats lives longer (fresh fuel)
-			if (k.isStar() && k.lifeDays > 0) b.age = Math.max(0, b.age - eaten * 0.5 * k.lifeDays * DAY / Math.max(b.mass, 1));
+			if (k.isStar() && k.lifeDays > 0) b.life = Math.max(0, b.life - eaten * 0.5 * k.lifeDays * DAY / Math.max(b.mass, 1));
 			if (w.random.nextInt(4) == 0) w.spawnParticles(k.type == Kind.Type.HOLE ? ParticleTypes.PORTAL : ParticleTypes.FLAME, c.x, c.y, c.z, 8, R * 0.6, R * 0.6, R * 0.6, 0.02);
 		}
 	}
@@ -218,7 +218,7 @@ public final class Physics {
 
 	// ---- the life of stars: they age, run out of fuel and become something else; holes slowly evaporate ----
 	static void life(SpaceBody b, ServerWorld w, Kind k) {
-		b.age += TIMESCALE;
+		b.life += TIMESCALE;
 		if (k.type == Kind.Type.HOLE) {
 			b.mass -= EVAP_RATE * Math.pow(EVAP_REF / Math.max(b.mass, 1), 2) * TIMESCALE;
 			if (b.mass < HOLE_MIN_MASS) { b.say("Чёрная дыра испарилась последней вспышкой излучения Хокинга."); w.spawnParticles(ParticleTypes.FLASH, b.getX(), b.getY(), b.getZ(), 3, 1, 1, 1, 0); b.discard(); }
@@ -226,7 +226,7 @@ public final class Physics {
 		}
 		if (k.type == Kind.Type.DWARF && b.mass > k.mass + CHANDRA) { supernova(b, w, 120, null, "Белый карлик перешёл предел Чандрасекара: сверхновая типа Ia!"); return; }
 		if (k.type == Kind.Type.NEUTRON && b.mass > k.mass + TOV) { b.setKind(Kind.BLACK_HOLE); b.mass = 30000; b.updateRadius(); b.say("Нейтронная звезда переела и схлопнулась в чёрную дыру."); return; }
-		if (k.lifeDays <= 0 || b.age < k.lifeDays * DAY) return;
+		if (k.lifeDays <= 0 || b.life < k.lifeDays * DAY) return;
 		switch (k.fate) {
 			case WHITE_DWARF -> become(b, Kind.WHITE_DWARF, "Красный карлик догорел и стал белым карликом.");
 			case RED_GIANT -> become(b, Kind.RED_GIANT, k.nameRu + " исчерпала водород и раздулась в красного гиганта.");
