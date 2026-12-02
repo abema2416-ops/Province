@@ -3944,7 +3944,7 @@ DRAW.bank = [1, 26, function (s) {
 // helpers below put the extra detail into the half-pixels. The land gets finer grain too.
 // ============================================================================================
 'use strict';
-var HD = { on: true, K: 2 };
+var HD = { on: true, K: 4 };                                       // ×4: 64 pixels per tile (×2 when the setting «Детализация ×4» is off)
 function hdRGB(c, k) { return 'rgb(' + Math.min(255, c[0] * k | 0) + ',' + Math.min(255, c[1] * k | 0) + ',' + Math.min(255, c[2] * k | 0) + ')'; }
 function wallMat(wall) {
   var w = String(wall).toLowerCase();
@@ -3954,107 +3954,136 @@ function wallMat(wall) {
   if (w === WALL.glass || w === WALL.glassD || w === WALL.blue) return 'glass';
   return 'plaster';
 }
+// HD×4: the helpers below work for any K (2 or 4). Big areas (walls, roofs, lawns) are written straight into the pixels:
+// that is many times faster than one fillRect per pixel, and at ×4 there are 16 pixels in every pixel of the old picture.
+function hdBlit(m, X, Y, W, H, fn) {
+  X = Math.round(X); Y = Math.round(Y); W = Math.round(W); H = Math.round(H); if (W <= 0 || H <= 0) return;
+  var id = m.g.getImageData(X, Y, W, H), d = id.data, out = [0, 0, 0], o = 0;
+  for (var j = 0; j < H; j++) for (var i = 0; i < W; i++, o += 4) if (fn(i, j, out)) { d[o] = out[0]; d[o + 1] = out[1]; d[o + 2] = out[2]; d[o + 3] = 255; }
+  m.g.putImageData(id, X, Y);
+}
+function hdSet(out, c, k) { out[0] = Math.min(255, c[0] * k); out[1] = Math.min(255, c[1] * k); out[2] = Math.min(255, c[2] * k); return true; }
 var _wallFill0 = Spr.prototype.wallFill;
 Spr.prototype.wallFill = function (x, y, w, h, wall) {
-  if (this.K < 2) return _wallFill0.call(this, x, y, w, h, wall);
-  var c = rgb(wall), g = this.body.g, mat = wallMat(wall), W2 = w * 2, H2 = h * 2, X2 = x * 2, Y2 = y * 2;
-  for (var j = 0; j < H2; j++) {
-    var fy = j / 2, k0 = 1.07 - 0.15 * (fy / Math.max(1, h - 1)) - (fy >= h - 2 ? 0.07 : 0) + (j < 2 ? 0.04 : 0);
-    for (var i = 0; i < W2; i++) {
-      var kk = k0 * (0.975 + hash2(X2 + i, Y2 + j, 211) * 0.05);
-      if (mat === 'brick') { var course = (j / 4) | 0, sx = i + (course % 2) * 2; if (j % 4 === 3 || sx % 5 === 4) kk *= 1.16; else kk *= 0.94 + hash2(course, (sx / 5) | 0, 213) * 0.1; }
-      else if (mat === 'panel') { if (j % 6 === 5) kk *= 0.88; else if (i % 8 === 7) kk *= 0.92; else if (j % 6 === 0) kk *= 1.04; }
-      else if (mat === 'wood') { if (j % 3 === 2) kk *= 0.84; else if (hash2(X2 + i, (Y2 + j) / 3 | 0, 215) < 0.04) kk *= 0.88; }
-      else if (mat === 'glass') { if ((i + j) % 13 < 2) kk *= 1.16; if (i % 6 === 5 || j % 6 === 5) kk *= 0.72; }
-      else if (hash2(X2 + i, Y2 + j, 217) < 0.05) kk *= 0.95;
-      g.fillStyle = hdRGB(c, kk); g.fillRect(x + i / 2, y + j / 2, 0.5, 0.5);
-    }
-  }
+  var K = this.K; if (K < 2) return _wallFill0.call(this, x, y, w, h, wall);
+  var c = rgb(wall), mat = wallMat(wall), XK = Math.round(x * K), YK = Math.round(y * K), K4 = K >= 4;
+  var CH = K4 ? K : 4, BL = K4 ? 2 * K : 5, PH = Math.round(1.5 * K), PNh = 3 * K, PNw = 4 * K;
+  hdBlit(this.body, XK, YK, w * K, h * K, function (i, j, out) {
+    var fy = j / K, kk = (1.07 - 0.15 * (fy / Math.max(1, h - 1)) - (fy >= h - 2 ? 0.07 : 0) + (j < K ? 0.04 : 0)) * (0.975 + hash2(XK + i, YK + j, 211) * 0.05);
+    if (mat === 'brick') {
+      var course = (j / CH) | 0, sx = i + (course % 2) * (BL >> 1);
+      if (j % CH === CH - 1 || sx % BL === BL - 1) kk *= 1.16; else { kk *= 0.94 + hash2(course, (sx / BL) | 0, 213) * 0.1; if (K4 && j % CH === 0) kk *= 1.05; if (K4 && j % CH === CH - 2) kk *= 0.95; }
+    } else if (mat === 'panel') {
+      var pj = j % PNh, pi = i % PNw;
+      if (pj === PNh - 1) kk *= 0.88; else if (pi === PNw - 1) kk *= 0.92; else if (pj === 0) kk *= 1.04;
+      if (K4 && (pj === 2 && (pi === 2 || pi === PNw - 3))) kk *= 0.78;                          // the bolts of a panel
+    } else if (mat === 'wood') {
+      var pl = j % PH; if (pl === PH - 1) kk *= 0.84; else if (K4 && pl === 0) kk *= 1.07; else if (hash2(XK + i, (YK + j) / PH | 0, 215) < (K4 ? 0.015 : 0.04)) kk *= 0.88;
+      if (K4 && hash2(((XK + i) / 7) | 0, (YK + j) / PH | 0, 216) < 0.12 && pl === (PH >> 1)) kk *= 0.92;  // grain
+    } else if (mat === 'glass') {
+      if ((i + j) % Math.round(6.5 * K) < (K4 ? 3 : 2)) kk *= 1.16; if (i % (3 * K) === 3 * K - 1 || j % (3 * K) === 3 * K - 1) kk *= 0.72;
+    } else { if (hash2(XK + i, YK + j, 217) < 0.05) kk *= 0.95; if (K4 && hash2((XK + i) >> 2, (YK + j) >> 2, 218) < 0.04) kk *= 0.96; }
+    return hdSet(out, c, kk);
+  });
 };
 var _roofFill0 = Spr.prototype.roofFill;
 Spr.prototype.roofFill = function (x, y, w, d, col, kind) {
-  if (this.K < 2) return _roofFill0.call(this, x, y, w, d, col, kind);
-  var c = rgb(col), g = this.body.g, snow = this.winter, X2 = x * 2, Y2 = y * 2;
-  for (var j = 0; j < d * 2; j++) for (var i = 0; i < w * 2; i++) {
-    var n = hash2(X2 + i, Y2 + j, 223), k = 0.96 + n * 0.08;
+  var K = this.K; if (K < 2) return _roofFill0.call(this, x, y, w, d, col, kind);
+  var c = rgb(col), snow = this.winter, XK = Math.round(x * K), YK = Math.round(y * K), K4 = K >= 4, TR = K4 ? 4 : 3, TW = K4 ? 6 : 4;
+  hdBlit(this.body, XK, YK, w * K, d * K, function (i, j, out) {
+    var n = hash2(XK + i, YK + j, 223), k = 0.96 + n * 0.08;
     if (!snow) {
-      if (kind === 'tile') { var row = (j / 3) | 0; if (j % 3 === 2) k *= 0.82; else if (j % 3 === 0) k *= 1.08; if ((i + (row % 2) * 2) % 4 === 0) k *= 0.9; }
-      else { if (n > 0.92) k *= 1.12; else if (n < 0.07) k *= 0.85; if (hash2((X2 + i) >> 2, (Y2 + j) >> 2, 225) < 0.06) k *= 0.93; }
-    } else if (n < 0.06) k *= 0.96;
-    g.fillStyle = hdRGB(c, k); g.fillRect(x + i / 2, y + j / 2, 0.5, 0.5);
-  }
+      if (kind === 'tile') { var row = (j / TR) | 0, rj = j % TR, ti = (i + (row % 2) * (TW >> 1)) % TW; if (rj === TR - 1) k *= 0.82; else if (rj === 0) k *= 1.08; if (ti === 0) k *= 0.9; if (K4 && ti === TW - 1) k *= 0.95; if (K4) k *= 0.96 + hash2(row, ((i + (row % 2) * (TW >> 1)) / TW) | 0, 224) * 0.08; }
+      else { if (n > 0.92) k *= 1.12; else if (n < 0.07) k *= 0.85; if (hash2((XK + i) >> 2, (YK + j) >> 2, 225) < 0.06) k *= 0.93; }
+    } else { if (n < 0.06) k *= 0.96; if (K4 && hash2((XK + i) >> 3, (YK + j) >> 1, 226) < 0.05) k *= 0.97; }
+    return hdSet(out, c, k);
+  });
 };
 var _box0 = Spr.prototype.box;
 Spr.prototype.box = function (x, y, w, d, h, wall, roof, o) {
-  var b = _box0.call(this, x, y, w, d, h, wall, roof, o); if (this.K < 2) return b;
+  var b = _box0.call(this, x, y, w, d, h, wall, roof, o); if (this.K < 2) return b; var q = 1 / this.K;
   // thin details: the cornice under the roof, a plinth at the ground, a bright edge on the roof
-  var fy = b.y; this.f(x + 0.5, fy, 0.5, h, shade(wall, 0.2)); this.f(x + w - 1, fy, 0.5, h, shade(wall, -0.05)); this.f(x, fy, w, 0.5, 'rgba(0,0,0,0.22)');
-  this.f(x, fy + h - 1.5, w, 0.5, shade(wall, -0.12)); this.f(x, b.top, w, 0.5, 'rgba(255,255,255,0.22)');
+  var fy = b.y; this.f(x + q, fy, q, h, shade(wall, 0.2)); this.f(x + w - 2 * q, fy, q, h, shade(wall, -0.05)); this.f(x, fy, w, q, 'rgba(0,0,0,0.22)');
+  this.f(x, fy + h - 3 * q, w, q, shade(wall, -0.12)); this.f(x, b.top, w, q, 'rgba(255,255,255,0.22)');
+  if (this.K >= 4) { this.f(x, fy + q, w, q, 'rgba(0,0,0,0.1)'); if (d > 3 && w > 4) { this.f(x + 1, b.top + d - 1 - q, w - 2, q, 'rgba(0,0,0,0.12)'); } }
   return b;
 };
 var _gable0 = Spr.prototype.gable;
 Spr.prototype.gable = function (x, y, w, d, h, wall, roof, rh) {
-  var b = _gable0.call(this, x, y, w, d, h, wall, roof, rh); if (this.K < 2) return b;
-  this.f(x + 0.5, b.y, 0.5, h, shade(wall, 0.2)); this.f(x - 1, b.y + 0.5, w + 2, 0.5, 'rgba(0,0,0,0.25)');
-  if (!this.winter) for (var r = b.top + 1; r < b.y - 1; r += 2) this.f(x - 1, r + 0.5, w + 2, 0.5, 'rgba(255,255,255,0.08)');
+  var b = _gable0.call(this, x, y, w, d, h, wall, roof, rh); if (this.K < 2) return b; var q = 1 / this.K;
+  this.f(x + q, b.y, q, h, shade(wall, 0.2)); this.f(x - 1, b.y + q, w + 2, q, 'rgba(0,0,0,0.25)');
+  if (!this.winter) for (var r = b.top + 1; r < b.y - 1; r += 2) this.f(x - 1, r + 0.5, w + 2, q, 'rgba(255,255,255,0.08)');
+  if (this.K >= 4) { this.f(x - 1, b.y - q, w + 2, q, 'rgba(120,124,132,0.9)'); }                // the gutter
   return b;
 };
 var _windows0 = Spr.prototype.windows;
 Spr.prototype.windows = function (b, o) {
   if (this.K < 2) return _windows0.call(this, b, o);
+  var q = 1 / this.K, K4 = this.K >= 4;
   o = o || {}; var sx = o.sx || 3, sy = o.sy || 3, ww = o.ww || 1, wh = o.wh || 1, mx = o.mx === undefined ? 1 : o.mx, mt = o.mt === undefined ? 1 : o.mt, mb = o.mb === undefined ? 2 : o.mb;
   var col = o.col || WIN, lp = o.lit === undefined ? 0.55 : o.lit, frame = 'rgba(238,240,232,0.55)';
   for (var y = b.y + mt; y + wh <= b.y + b.h - mb; y += sy) for (var x = b.x + mx; x + ww <= b.x + b.w - mx; x += sx) {
     this.f(x, y, ww, wh, col);
-    this.f(x + ww - 0.5, y + 0.5, 0.5, wh - 0.5, shade(col, 0.55)); this.f(x + 0.5, y + 0.5, 0.5, 0.5, shade(col, 0.8));     // the glass catches the sky
-    if (ww >= 2) this.f(x + ww / 2 - 0.25, y, 0.5, wh, frame); if (wh >= 2) this.f(x, y + wh / 2 - 0.25, ww, 0.5, frame);
-    this.f(x, y, ww, 0.5, 'rgba(0,0,0,0.3)'); this.f(x - 0.5, y + wh, ww + 1, 0.5, 'rgba(255,255,255,0.32)');                   // the lintel's shadow and the sill
+    if (K4) { this.f(x, y, q, wh, 'rgba(238,240,232,0.45)'); this.f(x + ww - q, y, q, wh, 'rgba(0,0,0,0.25)'); this.f(x + q, y + q, 2 * q, q, shade(col, 0.7)); this.f(x + q, y + 2 * q, q, q, shade(col, 0.45)); this.f(x + ww - 2 * q, y + wh - 2 * q, q, q, shade(col, 0.3)); if (this.R() < 0.35) this.f(x + q, y + q, q, wh - 2 * q, 'rgba(230,214,190,0.55)'); }
+    else { this.f(x + ww - q, y + q, q, wh - q, shade(col, 0.55)); this.f(x + q, y + q, q, q, shade(col, 0.8)); }    // the glass catches the sky
+    if (ww >= 2) this.f(x + ww / 2 - q / 2, y, q, wh, frame); if (wh >= 2) this.f(x, y + wh / 2 - q / 2, ww, q, frame);
+    this.f(x, y, ww, q, 'rgba(0,0,0,0.3)'); this.f(x - q, y + wh, ww + 2 * q, q, 'rgba(255,255,255,0.32)');                   // the lintel's shadow and the sill
+    if (K4) this.f(x - q, y + wh + q, ww + 2 * q, q, 'rgba(0,0,0,0.18)');
     if (this.R() < lp) {
       var lc = this.R() < 0.7 ? WINL : WINL2; this.f(x, y, ww, wh, lc, this.lit);
-      if (ww >= 2) this.f(x + ww / 2 - 0.25, y, 0.5, wh, 'rgba(90,60,20,0.75)', this.lit); if (wh >= 2) this.f(x, y + wh / 2 - 0.25, ww, 0.5, 'rgba(90,60,20,0.75)', this.lit);
-      if (ww * wh <= 1) this.f(x + 0.5, y + 0.5, 0.5, 0.5, 'rgba(120,80,30,0.6)', this.lit);
+      if (ww >= 2) this.f(x + ww / 2 - q / 2, y, q, wh, 'rgba(90,60,20,0.75)', this.lit); if (wh >= 2) this.f(x, y + wh / 2 - q / 2, ww, q, 'rgba(90,60,20,0.75)', this.lit);
+      if (ww * wh <= 1) this.f(x + q, y + q, q, q, 'rgba(120,80,30,0.6)', this.lit);
     }
   }
 };
 var _door0 = Spr.prototype.door;
-Spr.prototype.door = function (x, b, col, w) { _door0.call(this, x, b, col, w); if (this.K < 2) return; var W = w || 2; this.f(x, b.y + b.h - 3, W, 0.5, 'rgba(255,255,255,0.25)'); this.f(x + W - 0.5, b.y + b.h - 1.5, 0.5, 0.5, '#e8d08a'); };
+Spr.prototype.door = function (x, b, col, w) {
+  _door0.call(this, x, b, col, w); if (this.K < 2) return; var W = w || 2, q = 1 / this.K, y0 = b.y + b.h - 3;
+  this.f(x, y0, W, q, 'rgba(255,255,255,0.25)'); this.f(x + W - 2 * q, b.y + b.h - 1.5, q, q, '#e8d08a');
+  if (this.K >= 4) { this.f(x - q, y0 - q, W + 2 * q, q, 'rgba(0,0,0,0.3)'); this.f(x + q, y0 + 2 * q, W - 2 * q, 1 - q, 'rgba(255,255,255,0.08)'); this.f(x + q, y0 + 1.5, W - 2 * q, 1, 'rgba(0,0,0,0.1)'); this.f(x - q, b.y + b.h - q, W + 2 * q, q, 'rgba(200,196,186,0.9)'); }
+};
 var _tree0 = Spr.prototype.tree;
 Spr.prototype.tree = function (x, y, r) {
-  var TK = treeKind(); if (this.K < 2 || TK === 'palm' || (TK === 'jungle' && (x + y) % 2) || (TK === 'acacia' && r >= 2) || (TK === 'cypress' && (x + y) % 2)) return _tree0.call(this, x, y, r);
-  var gy = this.gy, lf = LAND.leaf[this.season].map(rgb), g = this.body.g;
+  var TK = treeKind(), K = this.K; if (K < 2 || TK === 'palm' || (TK === 'jungle' && (x + y) % 2) || (TK === 'acacia' && r >= 2) || (TK === 'cypress' && (x + y) % 2)) return _tree0.call(this, x, y, r);
+  var gy = this.gy, lf = LAND.leaf[this.season].map(rgb), g = this.body.g, q = 1 / K, K4 = K >= 4;
   this.f(x - r + 2, gy + y - r + 1, r * 2, r * 2 - 1, 'rgba(10,20,30,0.25)', this.gnd);
   this.f(x, gy + y - 1, 1, 2, '#5a3e2a'); this.f(x, gy + y - 1, 0.5, 2, '#7a5a3a');
-  var R2 = r * 2 + 1, cx = x * 2 + 1, cy = (gy + y - r - 1) * 2 + 1;
+  var R2 = r * K + K / 2, cx = x * K + K / 2, cy = (gy + y - r - 1) * K + K / 2, C = K4 ? 3 : 1;
   for (var dy = -R2; dy <= R2; dy++) for (var dx = -R2; dx <= R2; dx++) {
-    var dd = dx * dx + dy * dy; if (dd > R2 * R2 + 1) continue;
-    var n = hash2(cx + dx, cy + dy, 231), l = (-dx - dy) / (R2 * 1.4) + (n - 0.5) * 0.5, c = l > 0.35 ? lf[2] : l < -0.3 ? lf[0] : lf[1], k = 1;
+    var dd = dx * dx + dy * dy, edge = K4 ? (hash2(((cx + dx) / C) | 0, ((cy + dy) / C) | 0, 236) - 0.5) * K * 1.6 : 0; if (dd > (R2 + edge) * (R2 + edge) + 1) continue;
+    var n = hash2(cx + dx, cy + dy, 231), cl = K4 ? (hash2(((cx + dx) / C) | 0, ((cy + dy) / C) | 0, 235) - 0.5) * 0.7 : 0, l = (-dx - dy) / (R2 * 1.4) + (n - 0.5) * (K4 ? 0.25 : 0.5) + cl, cc = l > 0.35 ? lf[2] : l < -0.3 ? lf[0] : lf[1], k = 1;
     if (n > 0.86) k = 1.15; else if (n < 0.1) k = 0.78; if (dd > (R2 - 1) * (R2 - 1) && dx + dy > 0) k *= 0.8;
-    g.fillStyle = hdRGB(c, k); g.fillRect((cx + dx) / 2, (cy + dy) / 2, 0.5, 0.5);
+    g.fillStyle = hdRGB(cc, k); g.fillRect((cx + dx) * q, (cy + dy) * q, q, q);
   }
 };
 var _pine0 = Spr.prototype.pine;
 Spr.prototype.pine = function (x, y, h, narrow) {
-  if (this.K < 2 || treeKind() === 'palm' || treeKind() === 'jungle') return _pine0.call(this, x, y, h, narrow);
-  var gy = this.gy, pn = LAND.pine[this.season].map(rgb), g = this.body.g, H2 = h * 2, top = (gy + y - h) * 2;
+  var K = this.K; if (K < 2 || treeKind() === 'palm' || treeKind() === 'jungle') return _pine0.call(this, x, y, h, narrow);
+  var gy = this.gy, pn = LAND.pine[this.season].map(rgb), g = this.body.g, H2 = h * K, top = (gy + y - h) * K, q = 1 / K, hk = K / 2;
   for (var j = 0; j < H2; j++) {
-    var w2 = narrow ? (j < 2 || j > H2 - 2 ? 0 : 2) : Math.floor(j * 0.5) + (j % 6 >= 4 ? -1 : 1) + 1;
-    for (var dx = -w2; dx <= w2; dx++) { var n = hash2(x * 2 + dx, top + j, 233), c = dx < -w2 / 3 ? pn[2] : dx > w2 / 3 ? pn[0] : pn[1], k = n > 0.85 ? 1.12 : n < 0.1 ? 0.82 : 1; g.fillStyle = hdRGB(c, k); g.fillRect(x + 0.5 + dx / 2 - 0.25, (top + j) / 2, 0.5, 0.5); }
+    var w2 = narrow ? (j < K || j > H2 - K ? 0 : K) : Math.floor(j * 0.5) + ((j % (3 * K)) >= 2 * K ? -hk : hk) + hk;
+    for (var dx = -w2; dx <= w2; dx++) { var n = hash2(x * K + dx, top + j, 233), c = dx < -w2 / 3 ? pn[2] : dx > w2 / 3 ? pn[0] : pn[1], k = n > 0.85 ? 1.12 : n < 0.1 ? 0.82 : 1; if (K >= 4 && (j % (3 * K)) === 2 * K - 1) k *= 0.85; g.fillStyle = hdRGB(c, k); g.fillRect(x + 0.5 + dx * q - q / 2, (top + j) * q, q, q); }
   }
   this.f(x, gy + y, 1, 1, '#4a3426');
 };
 var _lawn0 = Spr.prototype.lawn;
 Spr.prototype.lawn = function () {
-  if (this.K < 2) return _lawn0.call(this);
-  var gs = LAND.grass[this.season], a = rgb(gs[0]), b = rgb(gs[1]), m = rgb(mixh(gs[0], gs[1], 0.35)), g = this.gnd.g, W2 = this.W * 2, gy = this.gy;
-  for (var y = 0; y < W2; y++) for (var x = 0; x < W2; x++) { var n = hash2(x, y, 7), c = n < 0.1 ? a : n > 0.9 ? b : m, k = n < 0.05 ? 0.86 : n > 0.97 ? 1.1 : 1; if (!this.winter && hash2(x, (y / 2) | 0, 9) < 0.06) k *= 0.88; g.fillStyle = hdRGB(c, k); g.fillRect(x / 2, gy + y / 2, 0.5, 0.5); }
+  var K = this.K; if (K < 2) return _lawn0.call(this);
+  var gs = LAND.grass[this.season], a = rgb(gs[0]), b = rgb(gs[1]), m = rgb(mixh(gs[0], gs[1], 0.35)), win = this.winter, K4 = K >= 4;
+  hdBlit(this.gnd, 0, this.gy * K, this.W * K, this.W * K, function (x, y, out) {
+    var n = hash2(x, y, 7), c = n < 0.1 ? a : n > 0.9 ? b : m, k = n < 0.05 ? 0.86 : n > 0.97 ? 1.1 : 1;
+    if (!win && hash2(x, (y / 2) | 0, 9) < 0.06) k *= 0.88;
+    if (K4 && !win) { var bl = hash2(x, (y / 3) | 0, 10); if (bl < 0.05) k *= 0.84; else if (bl > 0.96) k *= 1.1; }   // blades of grass
+    return hdSet(out, c, k);
+  });
 };
 var _pave0 = Spr.prototype.pave;
 Spr.prototype.pave = function (x, y, w, h, col) {
-  _pave0.call(this, x, y, w, h, col); if (this.K < 2) return; col = col || (this.winter ? '#d4dbe2' : '#b9b4a8');
-  for (var i = 1; i < w; i += 2) this.G(x + i, y, 0.5, h, 'rgba(0,0,0,0.06)'); for (var j = 1; j < h; j += 2) this.G(x, y + j, w, 0.5, 'rgba(0,0,0,0.06)');
+  _pave0.call(this, x, y, w, h, col); if (this.K < 2) return; var q = 1 / this.K;
+  for (var i = 1; i < w; i += 2) this.G(x + i, y, q, h, 'rgba(0,0,0,0.06)'); for (var j = 1; j < h; j += 2) this.G(x, y + j, w, q, 'rgba(0,0,0,0.06)');
 };
 var _car0 = Spr.prototype.car;
-Spr.prototype.car = function (x, y, col) { _car0.call(this, x, y, col); if (this.K < 2) return; this.G(x + 0.5, y + 0.5, 1, 0.5, 'rgba(180,220,255,0.7)'); this.G(x, y, 2, 0.5, shade(col, 0.3)); };
+Spr.prototype.car = function (x, y, col) { _car0.call(this, x, y, col); if (this.K < 2) return; var q = 1 / this.K; this.G(x + q, y + 0.5, 2 - 2 * q, q * (this.K >= 4 ? 2 : 1), 'rgba(180,220,255,0.7)'); this.G(x, y, 2, q, shade(col, 0.3)); if (this.K >= 4) { this.G(x + q, y + 2.5, 2 - 2 * q, q, 'rgba(180,220,255,0.5)'); this.G(x - q, y + 0.5, q, q, '#222'); this.G(x + 2, y + 0.5, q, q, '#222'); this.G(x - q, y + 2, q, q, '#222'); this.G(x + 2, y + 2, q, q, '#222'); } };
 // the end of a sprite in HD: a rim of light at the top and left, a shade at the right and bottom, a thin outline
 function hdFinish(s) {
   var K = s.K, W = s.W * K, Hh = s.TH * K, d = s.body.g.getImageData(0, 0, W, Hh), a = d.data, out = new Uint8ClampedArray(a);
@@ -4074,20 +4103,39 @@ function hdFinish(s) {
   return { c: fin.c, body: s.body.c, lit: s.lit.c, w: s.W, h: s.TH, k: K, H: s.H, size: s.s, smoke: s.smoke, hubs: s.hubs, anim: s.anim };
 }
 // ---- the land in HD: twice the pixels from the painted piece, smoother edges and finer grain ------------------------------------------------------
-function hdChunk(c) {
-  if (c.hd && c.hdFrom === c.stamp) return c.hd;
-  var S = LCH * TS, D = S * 2, src = c.buf, hd = c.hd || (function () { var m = mk(D, D); m.img = m.g.createImageData(D, D); m.buf = new Uint32Array(m.img.data.buffer); return m; })(), dst = hd.buf, M = G.M, x0 = c.cx * LCH, y0 = c.cy * LCH;
+function scale2x(src, S, dst, grain, x0, y0, sub) {           // src: S×S, dst: 2S×2S; grain(v, t, X, Y) at the fine level, sub: 1 for ×2, 2 for the second pass of ×4
+  var D = S * 2, M = G.M, sh = 4 + sub - 1;
   for (var y = 0; y < S; y++) {
-    var ty = Math.min(MH - 1, y0 + (y >> 4)), row = y * S;
+    var ty = Math.min(MH - 1, y0 + (y >> sh)), row = y * S;
     for (var x = 0; x < S; x++) {
       var P = src[row + x], A = y > 0 ? src[row - S + x] : P, B = x < S - 1 ? src[row + x + 1] : P, C = x > 0 ? src[row + x - 1] : P, Dn = y < S - 1 ? src[row + S + x] : P;
       var p1 = P, p2 = P, p3 = P, p4 = P;                                    // Scale2x: smooth diagonals where the colours meet
       if (C === A && C !== Dn && A !== B) p1 = A; if (A === B && A !== C && B !== Dn) p2 = B; if (Dn === C && Dn !== B && C !== A) p3 = C; if (B === Dn && B !== A && Dn !== C) p4 = Dn;
-      var t = M.terr[ty * MW + Math.min(MW - 1, x0 + (x >> 4))], o = (y * 2) * D + x * 2, X = (x0 * TS + x) * 2, Y = (y0 * TS + y) * 2;
-      dst[o] = hdGrain(p1, t, X, Y); dst[o + 1] = hdGrain(p2, t, X + 1, Y); dst[o + D] = hdGrain(p3, t, X, Y + 1); dst[o + D + 1] = hdGrain(p4, t, X + 1, Y + 1);
+      var o = (y * 2) * D + x * 2;
+      if (!grain) { dst[o] = p1; dst[o + 1] = p2; dst[o + D] = p3; dst[o + D + 1] = p4; continue; }
+      var t = M.terr[ty * MW + Math.min(MW - 1, x0 + (x >> sh))], X = (x0 * TS * sub + x) * 2, Y = (y0 * TS * sub + y) * 2;
+      dst[o] = grain(p1, t, X, Y); dst[o + 1] = grain(p2, t, X + 1, Y); dst[o + D] = grain(p3, t, X, Y + 1); dst[o + D + 1] = grain(p4, t, X + 1, Y + 1);
     }
   }
+}
+function hdChunk(c) {
+  if (c.hd && c.hdFrom === c.stamp) return c.hd;
+  var S = LCH * TS, D = S * 2, hd = c.hd || (function () { var m = mk(D, D); m.img = m.g.createImageData(D, D); m.buf = new Uint32Array(m.img.data.buffer); return m; })();
+  scale2x(c.buf, S, hd.buf, hdGrain, c.cx * LCH, c.cy * LCH, 1);
   hd.g.putImageData(hd.img, 0, 0); c.hd = hd; c.hdFrom = c.stamp; return hd;
+}
+// ×4 land: two passes of Scale2x (the first without grain), the grain of the finest level. Only a few such pieces are kept: each is 4 MB.
+var HD4L = { list: [], pool: [], max: 10, tmp: null };
+function hd4Chunk(c) {
+  if (c.hd4 && c.hd4From === c.stamp) { c.hd4Used = LANDC.frame; return c.hd4; }
+  var S = LCH * TS, D = S * 2, E = S * 4;
+  if (!HD4L.tmp) HD4L.tmp = new Uint32Array(D * D);
+  var m = c.hd4; if (!m) { m = HD4L.pool.pop() || (function () { var mm = mk(E, E); mm.img = mm.g.createImageData(E, E); mm.buf = new Uint32Array(mm.img.data.buffer); return mm; })(); HD4L.list.push(c); }
+  scale2x(c.buf, S, HD4L.tmp, null, c.cx * LCH, c.cy * LCH, 1);
+  scale2x(HD4L.tmp, D, m.buf, hd4Grain, c.cx * LCH, c.cy * LCH, 2);
+  m.g.putImageData(m.img, 0, 0); c.hd4 = m; c.hd4From = c.stamp; c.hd4Used = LANDC.frame;
+  if (HD4L.list.length > HD4L.max) { HD4L.list.sort(function (a, b) { return (a.hd4Used || 0) - (b.hd4Used || 0); }); while (HD4L.list.length > HD4L.max) { var old = HD4L.list.shift(); if (old === c) { HD4L.list.push(old); continue; } if (old.hd4) HD4L.pool.push(old.hd4); old.hd4 = null; } }
+  return m;
 }
 function hdGrain(v, t, X, Y) {
   var n = hash2(X, Y, 241), k = 1;
@@ -4099,6 +4147,19 @@ function hdGrain(v, t, X, Y) {
     case T.SAND: k = n < 0.08 ? 0.93 : n > 0.95 ? 1.06 : 1; break;
     case T.MOUNT: k = n < 0.1 ? 0.9 : n > 0.92 ? 1.08 : 1; break;
     default: k = n < 0.06 ? 0.94 : 1;
+  }
+  if (k === 1) return v; return 0xff000000 | (Math.min(255, ((v >> 16) & 255) * k) << 16) | (Math.min(255, ((v >> 8) & 255) * k) << 8) | Math.min(255, (v & 255) * k);
+}
+function hd4Grain(v, t, X, Y) {                                       // X, Y: pixels at ×4
+  var n = hash2(X, Y, 251), k = 1;
+  switch (t) {
+    case T.GRASS: case T.OASIS: case T.HILL: { var bl = hash2(X, (Y / 3) | 0, 253); k = bl < 0.06 ? 0.86 : bl > 0.95 ? 1.1 : 1; if (n < 0.04) k *= 0.9; if (hash2(X >> 3, Y >> 3, 254) < 0.08) k *= 0.96; break; }
+    case T.FIELD: k = (Y % 4 === 3) ? 0.9 : (Y % 4 === 0) ? 1.04 : 1; if (n < 0.06) k *= 0.93; break;
+    case T.FOREST: { var cl = hash2(X >> 2, Y >> 2, 255); k = cl < 0.15 ? 0.86 : cl > 0.85 ? 1.08 : 1; if (n > 0.93) k *= 1.08; break; }
+    case T.WATER: case T.DEEP: k = ((X + (Y >> 2) * 3) % 17 < 2 && hash2(X >> 4, Y >> 2, 256) < 0.35) ? 1.07 : 1; break;
+    case T.SAND: k = n < 0.06 ? 0.92 : n > 0.96 ? 1.07 : 1; if (((X + Y * 2) >> 3) % 7 === 0 && hash2(X >> 3, Y >> 3, 257) < 0.3) k *= 0.97; break;
+    case T.MOUNT: { var st = hash2(X >> 2, Y >> 2, 258); k = st < 0.12 ? 0.88 : st > 0.9 ? 1.08 : 1; if (n < 0.05) k *= 0.9; break; }
+    default: k = n < 0.05 ? 0.94 : n > 0.97 ? 1.04 : 1;
   }
   if (k === 1) return v; return 0xff000000 | (Math.min(255, ((v >> 16) & 255) * k) << 16) | (Math.min(255, ((v >> 8) & 255) * k) << 8) | Math.min(255, (v & 255) * k);
 }
@@ -4416,7 +4477,7 @@ function drawLand(g, vx0, vy0, vx1, vy1, z) {
     var cc = LANDC.det.get(cy2 * 4096 + cx2);
     if (cc) {
       cc.used = LANDC.frame; var img = cc.c, sk = 1;
-      if (z >= 2 && typeof HD !== 'undefined' && HD.on) { if (cc.hd && cc.hdFrom === cc.stamp) { img = cc.hd.c; sk = 2; } else if (!hdMade || performance.now() - t0 < budget) { img = hdChunk(cc).c; sk = 2; hdMade++; } }
+      if (z >= 2 && typeof HD !== 'undefined' && HD.on) { if (HD.K >= 4 && z >= 5 && (cc.hd4 && cc.hd4From === cc.stamp || !hdMade || performance.now() - t0 < budget)) { if (!(cc.hd4 && cc.hd4From === cc.stamp)) hdMade++; img = hd4Chunk(cc).c; sk = 4; } else if (cc.hd && cc.hdFrom === cc.stamp) { img = cc.hd.c; sk = 2; } else if (!hdMade || performance.now() - t0 < budget) { img = hdChunk(cc).c; sk = 2; hdMade++; } }
       g.drawImage(img, 0, 0, w * sk, h2 * sk, X, Y, w, h2);
     }
     else { var m = midChunk(cx2, cy2); g.drawImage(m.c, 0, 0, w / 4, h2 / 4, X, Y, w, h2); }
@@ -12415,10 +12476,10 @@ var _setMode7l = setMode; setMode = function (m) { _setMode7l(m); if (typeof lay
 // ============================================================================================
 'use strict';
 var FONT_BODY = '"PixelUni", "Courier New", monospace';
-var SET_DEF = { music: 55, sfx: 70, daynight: true, clouds: true, hd: true, report: false, confirm: true, autosave: true, gui: 1, autoNext: true };
-var SET = loadSettings(); if (typeof HD !== "undefined") HD.on = !!SET.hd;
+var SET_DEF = { music: 55, sfx: 70, daynight: true, clouds: true, hd: true, hd4: !(self.navigator && navigator.deviceMemory && navigator.deviceMemory < 4), report: false, confirm: true, autosave: true, gui: 1, autoNext: true };
+var SET = loadSettings(); if (typeof HD !== "undefined") { HD.on = !!SET.hd; HD.K = SET.hd4 ? 4 : 2; }
 function loadSettings() { var s = lsGet('province_settings', {}), o = {}; for (var k in SET_DEF) o[k] = s[k] !== undefined && typeof s[k] === typeof SET_DEF[k] ? s[k] : SET_DEF[k]; return o; }
-function saveSettings() { lsSet('province_settings', SET); document.documentElement.style.setProperty('--gui', SET.gui); applyVolumes(); if (typeof HD !== 'undefined' && HD.on !== !!SET.hd) { HD.on = !!SET.hd; ART.sprites = {}; if (typeof LANDC !== 'undefined') LANDC.colors = {}; } }
+function saveSettings() { lsSet('province_settings', SET); document.documentElement.style.setProperty('--gui', SET.gui); applyVolumes(); if (typeof HD !== 'undefined' && (HD.on !== !!SET.hd || HD.K !== (SET.hd4 ? 4 : 2))) { HD.on = !!SET.hd; HD.K = SET.hd4 ? 4 : 2; ART.sprites = {}; if (typeof LANDC !== 'undefined') LANDC.colors = {}; } }
 var APP = { state: 'title', last: 0, hudT: 0, panelT: 0, miniT: 0, cardT: 0, saveKey: 'province_save_v1', energyT: 0, newDiff: 'normal', newPreset: 'valley', newTerm: 30, newSex: 'm', newStart: 'normal' };
 // ---- the title screen: a province lives behind the menu ------------------------------------------------------------------------
 function showTitle() {
@@ -12517,7 +12578,7 @@ function showSettings() {
   function range(k, label, min, max, step) { var inp = h('input', { type: 'range', min: min, max: max, step: step || 1, value: SET[k], id: 'set_' + k }); inp.oninput = function () { SET[k] = step ? +inp.value : Math.round(+inp.value); saveSettings(); }; return h('label', { class: 'setrow' }, [h('span', { text: label }), inp]); }
   function tgl(k, label, note) { var b = h('button', { class: 'pbtn tgl' + (SET[k] ? ' on' : ''), 'aria-pressed': SET[k] ? 'true' : 'false', 'aria-label': label, id: 'set_' + k }); b.onclick = function () { SET[k] = !SET[k]; b.classList.toggle('on', SET[k]); b.setAttribute('aria-pressed', SET[k]); saveSettings(); sfx('click'); }; return h('div', { class: 'setrow' }, [h('span', {}, [label, note ? h('br') : null, note ? h('small', { class: 'label', text: note }) : null]), b]); }
   var kids = [h('p', { class: 'sec-title', text: 'ЗВУК' }), range('music', 'Музыка', 0, 100), range('sfx', 'Звуки', 0, 100), tgl('autoNext', 'Следующий трек сам'),
-    h('p', { class: 'sec-title', text: 'ЭКРАН' }), IS_APP ? null : h('div', { class: 'setrow' }, [h('span', { text: 'Во весь экран' }), h('button', { class: 'pbtn', text: isFull() ? 'Выйти' : 'Включить', onclick: function () { toggleFullscreen(); $('#modal').hidden = true; } })]), tgl('daynight', 'Смена дня и ночи', 'на скорости 1×'), tgl('hd', 'Детальная графика', 'вдвое больше пикселей; выключите на слабом телефоне'), tgl('clouds', 'Облака над картой'), range('gui', 'Размер интерфейса', 0.8, 1.3, 0.05),
+    h('p', { class: 'sec-title', text: 'ЭКРАН' }), IS_APP ? null : h('div', { class: 'setrow' }, [h('span', { text: 'Во весь экран' }), h('button', { class: 'pbtn', text: isFull() ? 'Выйти' : 'Включить', onclick: function () { toggleFullscreen(); $('#modal').hidden = true; } })]), tgl('daynight', 'Смена дня и ночи', 'на скорости 1×'), tgl('hd', 'Детальная графика', 'больше пикселей; выключите на слабом телефоне'), tgl('hd4', 'Детализация ×4', '64 точки на клетку вместо 32: кирпичи, доски, черепица, травинки; нужно больше памяти'), tgl('clouds', 'Облака над картой'), range('gui', 'Размер интерфейса', 0.8, 1.3, 0.05),
     h('p', { class: 'sec-title', text: 'ИГРА' }), tgl('report', 'Отчёт в конце каждого месяца'), tgl('confirm', 'Спрашивать перед крупной тратой', 'больше четверти счёта'), tgl('autosave', 'Автосохранение', 'каждый месяц')];
   if (APP.state === 'game') {
     kids.push(h('p', { class: 'sec-title', text: 'СОХРАНЕНИЕ' }));
@@ -12936,7 +12997,7 @@ function x4Variants() { if (!G || !G.M) return; G.M.buildings.forEach(function (
 var _startGame64 = startGame; startGame = function (g, fresh) { _startGame64(g, fresh); x4Variants(); VIEW.ver = -1; };
 var _sprite64 = sprite;
 sprite = function (type, variant, season) {
-  if (!DRAW64[type] || !HD.on || SET.hd64 === false) return _sprite64(type, variant, season);
+  if (!DRAW64[type] || !HD.on || HD.K < 4) return _sprite64(type, variant, season);
   var key = 'x4:' + type + ':' + (variant || 0) + ':' + season, sp = ART.sprites[key]; if (sp) return sp;
   sp = sprite64(type, variant, season); ART.sprites[key] = sp; return sp;
 };
