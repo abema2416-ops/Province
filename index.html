@@ -11064,7 +11064,7 @@ var STAFF_KIND = {
 };
 function hero() {
   if (G.hero) return G.hero; var R = mulberry((G.seed | 0) + 1977), born = START_YEAR - 30;
-  G.hero = { born: born, health: 100, dies: 49 * 360 + Math.floor(R() * 5.6 * 360), staff: [], heir: null, gen: 1, rulers: [{ n: G.player.name, from: START_DAY }], warned: {}, cand: null, candDay: -999, ended: null, look: null };
+  G.hero = { born: born, health: 100, dies: START_DAY + Math.round((50 + R() * 10) * 360), staff: [], heir: null, gen: 1, rulers: [{ n: G.player.name, from: START_DAY }], warned: {}, cand: null, candDay: -999, ended: null, look: null };
   return G.hero;
 }
 function sx(m, f) { return G && G.player && G.player.sex === 'f' ? f : m; }
@@ -11093,7 +11093,7 @@ function fireStaff(s) { var H0 = hero(); H0.staff = H0.staff.filter(function (x)
 function heirOf() { var H0 = hero(); return H0.staff.filter(function (s) { return s.id === H0.heir; })[0] || null; }
 // what the staff does, through the same doors as everything else
 var _careerK8 = careerK; careerK = function (k) { var v = _careerK8(k); if (k === 'ind') v += staffK('econ') * 0.02; return v; };
-var _placeCost8 = placeCost; placeCost = function (type, x, y) { var c = _placeCost8(type, x, y); var k = staffK('build'); return k ? Math.round(c * (1 - Math.min(0.15, k * 0.03))) : c; };
+var _placeCost8 = placeCost; placeCost = function (type, x, y) { var c = _placeCost8(type, x, y); var k = staffK('build'); if (k && c && c.total) { var cut = Math.round(c.total * Math.min(0.15, k * 0.03)); c.total -= cut; c.base -= cut; } return c; };
 var _defenseScore8 = defenseScore; defenseScore = function () { return _defenseScore8() + staffK('army') * 8; };
 // ---- every month: the years, the health, the staff, the end ---------------------------------------------------------------------------------------
 function agingMonth(day) {
@@ -13264,6 +13264,143 @@ var _newGameScreenG = newGameScreen; newGameScreen = function () {
   body.insertBefore(box, body.firstChild); showC(); en.textContent = era(APP.newYear);
 };
 var _nationInitG = nationInit; nationInit = function () { _nationInitG(); var N = G.nation, C = country(); N.army.div = C.army; N.regs.forEach(function (r, i) { if (i) r.gdp *= C.gdpK; }); N.treasury *= C.gdpK; nationRecount(); mil(); };
+
+
+// ============================================================================================
+// TRUST AND TALK: a scale of trust (respect) — for every resident and for all together. With a
+// person you can talk about many things, and he does not repeat himself; a clever one reasons
+// from the real numbers of the province. Who trusts you gives advice, help, medicine, contacts.
+// The ruler's time is limited: 50–60 years at most, then death (or the heir).
+// ============================================================================================
+var TRUST_LV = [[0, 'враждебно', '#e5534b'], [25, 'не доверяет', '#e0823d'], [45, 'присматривается', '#c8b04a'], [60, 'доверяет', '#7ab85a'], [75, 'уважает', '#4fa86a'], [90, 'почитает', '#3a9ad8']];
+function trustLv(v) { var r = TRUST_LV[0]; TRUST_LV.forEach(function (t) { if (v >= t[0]) r = t; }); return r; }
+function trustAll() { var M = G.mind; if (!M || !M.people.length) return 50; var s = 0; M.people.forEach(function (p) { s += p.tr; }); return s / M.people.length; }
+function smart(p) { mindGifts(p); return p.iq >= 118 ? 2 : p.iq >= 102 ? 1 : 0; }
+function pickV(p, k, arr) { return arr[Math.floor(hash2(p.id, k.length * 7 + (p.tk ? p.tk.length : 0), 61) * arr.length)]; }
+// ---- the problems of the province, measured; a clever person sees the worst one, a simple one sees what is near ----
+function provinceProblems() {
+  var S = G.stats || {}, out = [];
+  out.push(['unemp', (S.unemp || 0) * 6, 'безработица ' + pct(S.unemp || 0), 'нужны рабочие места: завод, склад или ферма рядом с жильём']);
+  out.push(['happy', (60 - (S.happy || 50)) / 15, 'настроение людей ' + Math.round(S.happy || 50) + ' из 100', 'людям нужны парки, магазины и дома культуры — не только заводы']);
+  out.push(['health', (12 - (S.health || 0)) / 5, 'медицины мало', 'нужна поликлиника или больница: без врача люди уезжают']);
+  out.push(['edu', (60 - (S.eduLvl || 50)) / 20, 'школы слабые', 'школы, детские сады, а потом университет — иначе молодёжь уедет учиться и не вернётся']);
+  out.push(['poll', (S.poll || 0) / 1.5, 'воздух грязный', 'лесополосы и очистные; новые заводы ставить подальше от домов']);
+  out.push(['money', G.money < 0 ? 3 : 0, 'фонд в долгах', 'сначала то, что быстро приносит деньги: аренда, магазины, фермы. Крупные стройки — потом']);
+  out.push(['power', S.powerSup && S.powerUse ? (S.powerUse / S.powerSup - 0.9) * 8 : 0, 'электричества не хватает', 'новая электростанция — иначе заводы встанут']);
+  out.push(['water', S.waterSup && S.waterUse ? (S.waterUse / S.waterSup - 0.9) * 8 : 0, 'воды не хватает', 'водонапорная башня, колодцы или водохранилище']);
+  out.push(['safe', (5 - (S.safe || 5)) / 2, 'на улицах неспокойно', 'полицейский участок и свет на улицах']);
+  return out;
+}
+function adviceFor(p) {
+  var L = provinceProblems(), noise = (135 - p.iq) / 40, R = mulberry(p.sd + dayNow());
+  L.forEach(function (x) { x.s = x[1] + (R() - 0.5) * noise * 2; }); L.sort(function (a, b) { return b.s - a.s; });
+  var top = L[0], sm = smart(p);
+  if (top[1] <= 0.2) return sm ? 'Если честно, сейчас серьёзных бед не вижу. Я бы копил' + V(p, '', 'а') + ' деньги и строил' + V(p, '', 'а') + ' университет: через десять лет это окупится сильнее всего.' : 'Да вроде всё нормально. Живём.';
+  if (sm === 2) return 'Смотрите на цифры: ' + top[2] + '. Это сейчас главное. Совет: ' + top[3] + '. А второе по важности — ' + L[1][2] + '.';
+  if (sm === 1) return 'Я бы начал' + V(p, '', 'а') + ' с того, что ' + top[2] + '. ' + cap(top[3]) + '.';
+  return 'Ну, я не специалист… Но вот что ' + top[2] + ' — это все говорят. ' + cap(top[3]) + ', наверно.';
+}
+// ---- the topics: many, each told once by a person; what is said depends on who says it ----
+var TOPICS = [
+  { k: 'weather', q: 'Как вам погода?', a: function (p) { var s = VIEW.season, w = { winter: 'Зима нынче', spring: 'Весна', summer: 'Лето', autumn: 'Осень' }[s] || 'Погода'; return w + ' ' + pickV(p, 'w', ['как зима… то есть как всегда.', 'ничего, жить можно.', 'капризная. Колено ноет — к дождю.']) + (smart(p) === 2 ? ' Вообще погода — это хаос: ошибка в градус сегодня через две недели превращается в другую погоду. Поэтому прогнозы дальше недели — лотерея.' : ''); } },
+  { k: 'family', q: 'Расскажите о семье.', a: function (p) { var sp = p.sp >= 0 ? person(p.sp) : null; return (sp ? (sp.f ? 'Жена моя, ' : 'Муж мой, ') + sp.n + ', — ' + pickV(p, 'f', ['золотой человек.', 'упрямый, но надёжный.', 'без неё/него я бы пропал.'.replace('/него', sp.f ? '' : '').replace('неё', sp.f ? 'неё' : 'него')]) : V(p, 'Один живу.', 'Одна живу.')) + ' ' + (p.kids ? 'Детей ' + p.kids + '. Всё для них.' : 'Детей пока нет.') + ' Род наш — ' + fam(p).n + 'ы' + (fam(p).old ? ', старый род, деды здесь жили.' : '.'); } },
+  { k: 'work', q: 'Как работа?', a: function (p) { return p.job ? pickV(p, 'wk', ['Работа есть — и слава богу.', 'Устаю, но платят вовремя.', 'Хочу расти, а расти некуда.']) + ' Получаю около ' + moneyShort(p.inc) + ' в месяц.' + (p.ed === 2 ? ' С университетом мог' + V(p, '', 'ла') + ' бы и больше.' : '') : p.r === 'pension' ? 'Я своё отработал' + V(p, '', 'а') + '. Теперь внуки — моя работа.' : 'Работы нет. Каждый день ищу.'; } },
+  { k: 'prices', q: 'Как вам цены?', a: function (p) { var k = priceIdx(); return (k > 1.3 ? 'Цены кусаются: всё подорожало.' : 'Цены терпимые.') + (smart(p) ? ' Инфляция — это когда денег больше, чем товаров. Если фонд строит заводы и фермы, товаров больше — и цены спокойнее.' : ' На хлеб хватает, на мечты — нет.'); } },
+  { k: 'history', q: 'Что было здесь раньше?', a: function (p) { var a = pAge(p); return a > 60 ? 'Я ещё помню, как тут всё строили. Завод гудел, на танцы ходили. Потом всё затихло… Может, вы вернёте ту жизнь.' : a > 35 ? 'Родители говорили — тут был колхоз и клуб. Сейчас только стены.' : 'Не знаю, я молод' + V(p, 'ой', 'ая') + '. Говорят, было лучше. Старики всегда так говорят.'; } },
+  { k: 'science', q: 'Вы интересуетесь наукой?', a: function (p) { var s = smart(p); return s === 2 ? pickV(p, 'sc', ['Очень! Сейчас читаю про чёрные дыры: если упасть туда, для вас время пойдёт как обычно, а для нас вы застынете на краю навсегда.', 'Да. Меня поражает, что ДНК всех людей совпадает на 99,9%. Все различия — в одной тысячной.', 'Конечно. Знаете, почему небо голубое? Синий свет рассеивается в воздухе сильнее красного.']) : s === 1 ? 'Немного. Смотрю передачи про космос.' : 'Наука — это для умных. Мне бы огород.'; } },
+  { k: 'sport', q: 'Любите спорт?', a: function (p) { return pAge(p) < 40 ? pickV(p, 'sp', ['Футбол по выходным, если поле не размыло.', 'Бегаю по утрам. Голова яснее.', 'Шахматы — тоже спорт!']) + (G.M.buildings.some(function (b) { return b.t === 'stadium' && !b.gone; }) ? ' Спасибо за стадион.' : ' Стадиона бы нам.') : 'Мой спорт — от дома до магазина.'; } },
+  { k: 'kids', q: 'Где учатся дети?', a: function (p) { var S = G.stats || {}; return (S.eduLvl || 50) < 50 ? 'Школа старая, учителей не хватает. Дети умные, а учить некому.' : 'Школа хорошая, учителя толковые.' + (p.ed === 2 ? ' Я сам' + V(p, '', 'а') + ' с ними занимаюсь математикой.' : ''); } },
+  { k: 'health', q: 'Как здоровье?', a: function (p) { var a = pAge(p); return a > 60 ? 'Давление скачет. Врача бы ближе.' : a > 40 ? 'Спина болит. Возраст.' : 'Не жалуюсь!'; } },
+  { k: 'dream', q: 'О чём мечтаете?', a: function (p) { return (GOALS[p.g] ? GOALS[p.g].dream : 'Чтобы всё было хорошо.') + ' ' + pickV(p, 'dr', ['А ещё — съездить на море.', 'И чтобы дети не уехали.', 'И дом свой построить.']); } },
+  { k: 'politics', q: 'Что думаете о власти?', a: function (p) { var t = p.tr; return t > 70 ? 'Вам верю. Вы делаете, а не обещаете.' : t > 45 ? 'Посмотрим. Обещать все умеют.' : 'Честно? Не верю никому. И вам пока тоже.'; } },
+  { k: 'rivals', q: 'Слышали, что говорят соперники?', a: function (p) { var R0 = G.rivals && G.rivals.list.slice().sort(function (a, b) { return b.pow - a.pow; })[0]; if (!R0) return 'Каких соперников? Не слышал' + V(p, '', 'а') + '.'; return R0.name + '? ' + (smart(p) ? 'Он' + (R0.fem ? 'а' : '') + ' говорит громко, но цифр не приводит. Проверяйте факты — и люди сами разберутся.' : 'Говорит красиво. Может, и правда что-то знает.'); } },
+  { k: 'money', q: 'Хватает на жизнь?', a: function (p) { var w = wealthWord(p); return w === 'бедная' ? 'Еле-еле. До зарплаты считаем копейки.' : w === 'небогатая' ? 'Хватает, если не болеть.' : w === 'средняя' ? 'Нормально. Даже откладываем.' : 'Грех жаловаться. Род у нас крепкий.'; } },
+  { k: 'cooking', q: 'Что любите готовить?', a: function (p) { return pickV(p, 'ck', ['Плов! Главное — не мешать рис.', 'Борщ. У каждой семьи свой рецепт.', 'Пельмени, лепим всей семьёй.', 'Пирожки с картошкой, как бабушка учила.', 'Шашлык на природе — лучшее блюдо.']); } },
+  { k: 'books', q: 'Что читаете?', a: function (p) { var s = smart(p); return s === 2 ? pickV(p, 'bk', ['Перечитываю «Войну и мир». Каждый раз новое.', 'Учебник по физике для вузов — для души.', 'Историю: кто не знает прошлого, повторяет ошибки.']) : s === 1 ? 'Детективы, на ночь.' : 'Да некогда читать.'; } },
+  { k: 'tech', q: 'Как вам новые технологии?', a: function (p) { var y = curYear(); return y < 1960 ? 'Радио купили! Слушаем всей улицей.' : y < 1995 ? 'Телевизор цветной — чудо. Говорят, будут компьютеры в каждом доме.' : pAge(p) > 65 ? 'Внук телефон настроил, а я боюсь нажать не то.' : 'Без интернета уже не представляю жизнь.'; } },
+  { k: 'nature', q: 'Любите природу?', a: function (p) { return p.v === 'nature' ? 'Очень. Хожу на реку, слушаю птиц. Берегите леса, прошу.' : pickV(p, 'nt', ['Летом за грибами ездим.', 'Рыбалка — вот отдых.', 'Природа хорошо, но комаров много.']); } },
+  { k: 'future', q: 'Каким будет город через 20 лет?', a: function (p) { var g = growth12().pop; return Math.abs(g) < 0.003 ? 'Пока стоим на месте: не растём и не пустеем. ' + (smart(p) ? 'Чтобы расти, нужны работа и жильё одновременно — одно без другого не работает.' : 'Посмотрим.') : smart(p) === 2 ? 'Если рост сохранится — ' + pct(g, 1) + ' в год, — через 20 лет нас будет в ' + Math.pow(1 + g, 20).toFixed(1).replace('.', ',') + ' раза ' + (g >= 0 ? 'больше' : 'меньше') + '. Сложные проценты — сильная штука.' : g > 0 ? 'Растём. Может, станем настоящим городом.' : 'Если ничего не менять — пустым.'; } },
+  { k: 'youth', q: 'Молодёжь остаётся?', a: function (p) { var S = G.stats || {}; return (S.unemp || 0) > 0.1 ? 'Уезжают. Работы нет — что им тут делать?' : 'Остаются, если есть работа. Сейчас — остаются.'; } },
+  { k: 'army', q: 'Как вы относитесь к армии?', a: function (p) { return p.r === 'soldier' ? 'Служу. Порядок должен быть.' : p.v === 'safety' ? 'Сильная армия — спокойный сон.' : 'Лишь бы войны не было.'; } },
+  { k: 'music', q: 'Какую музыку слушаете?', a: function (p) { return pAge(p) > 55 ? 'Старые песни, под гармонь.' : pickV(p, 'ms', ['Всё подряд, по радио.', 'Классику — Чайковского.', 'Джаз. Под него думается.']); } },
+  { k: 'transport', q: 'Удобно добираться?', a: function (p) { var r = (G.roads || []).length; return r < 14 ? 'Дорога — одно название. В дождь не проехать.' : 'Дороги стали лучше, спасибо.'; } },
+  { k: 'neighbors', q: 'Как соседи?', a: function (p) { return p.fr.length > 3 ? 'Соседи хорошие, помогаем друг другу.' : 'Соседи как соседи. Здороваемся.'; } },
+  { k: 'learn', q: 'Хотели бы ещё поучиться?', a: function (p) { return p.ed === 2 ? 'Учиться надо всю жизнь. Сейчас учу язык.' : p.iq > 110 ? 'Очень! Но в университет далеко и дорого.' : 'Поздно мне уже.'; } },
+  { k: 'riddle', q: 'Загадайте загадку!', a: function (p) { return smart(p) === 2 ? 'Вот: у отца трое сыновей, у каждого есть сестра. Сколько всего детей? — Четверо: сестра у них одна.' : 'Зимой и летом одним цветом. — Ёлка! Это все знают.'; } },
+  { k: 'advice_life', q: 'Дайте совет по жизни.', a: function (p) { return pAge(p) > 60 ? 'Не откладывай важное. Жизнь короче, чем кажется.' : smart(p) ? 'Считай, прежде чем тратить. И учись — знания не отнять.' : 'Живи честно — спать будешь крепко.'; } },
+  { k: 'crime', q: 'Безопасно у вас?', a: function (p) { var S = G.stats || {}; return (S.safe || 5) < 4 ? 'Вечером лучше не ходить. Полиции нет.' : 'Спокойно. Двери можно не запирать.'; } },
+  { k: 'space', q: 'Полетели бы в космос?', a: function (p) { return smart(p) === 2 ? 'Мечтаю. Первая космическая скорость — почти 8 км/с: за секунду из конца в конец города.' : pAge(p) < 30 ? 'Конечно!' : 'Мне и на земле хорошо.'; } },
+];
+function topicsOpen(p, m) { p.tk = p.tk || []; var free = TOPICS.filter(function (t) { return p.tk.indexOf(t.k) < 0 && !m.asked['t_' + t.k]; }); var R = mulberry(p.sd + dayNow() * 3 + p.tk.length); free.sort(function () { return R() - 0.5; }); return free.slice(0, 3); }
+// ---- services by trust ----
+function svcReady(p, k, days) { p.svc = p.svc || {}; return !p.svc[k] || dayNow() - p.svc[k] >= days; }
+function svcNodes(n, p, m) {
+  var o = [], t = p.tr;
+  if (t >= 40 && svcReady(p, 'adv', 30)) o.push(opt('🧭 Что бы вы посоветовали области?', function () { p.svc.adv = dayNow(); m.pat--; trust(p, 1); return { text: voice(p, adviceFor(p)), opts: mindTail(n, p) }; }));
+  if (t >= 50 && (p.r === 'doctor' || (p.r === 'pension' && p.ed >= 1) || p.v === 'health') && svcReady(p, 'med', 60)) o.push(opt('💊 Мне нездоровится… Нет ли лекарства?', function () { p.svc.med = dayNow(); var H0 = hero(), add = p.r === 'doctor' ? 12 : 5; H0.health = clamp(H0.health + add, 0, 100); G.player.energy = clamp(G.player.energy + 15, 0, 100); trust(p, 2); return { text: voice(p, p.r === 'doctor' ? 'Давайте посмотрю… Вот, принимайте утром и вечером, и спать не меньше семи часов. (Здоровье +' + add + ')' : 'Есть травяной сбор, бабушкин рецепт. Попейте неделю. (Здоровье +' + add + ')'), opts: mindTail(n, p) }; }));
+  if (t >= 60 && svcReady(p, 'help', 90)) o.push(opt('🤝 Нужна ваша помощь', function () { p.svc.help = dayNow(); var txt; if (p.r === 'biz' || p.w > 100e3 * priceIdx()) { var sum = Math.round(Math.min(p.w * 0.15, 2e6 * priceIdx()) / 1000) * 1000; p.w -= sum; addMoney(sum, 'Пожертвование жителя'); txt = 'Для хорошего дела не жалко. Вот ' + moneyShort(sum) + ' — на стройку.'; } else if (p.job && /worker|farmer/.test(p.r)) { G.player.energy = clamp(G.player.energy + 25, 0, 100); txt = 'Соберу ребят на субботник — поможем руками. (Энергия +25)'; } else { car().approval = clamp(car().approval + 1, 0, 100); txt = 'Поговорю с соседями, расскажу, что вы делаете. (Рейтинг +1)'; } trust(p, 1); return { text: voice(p, txt), opts: mindTail(n, p) }; }));
+  if (t >= 75 && (p.r === 'biz' || p.r === 'clerk' || p.r === 'doctor' || fam(p).old || p.w > 150e3 * priceIdx()) && svcReady(p, 'link', 120)) o.push(opt('📇 Познакомьте меня с нужными людьми', function () { p.svc.link = dayNow(); var R0 = G.rivals && G.rivals.list.slice().sort(function (a, b) { return b.pow - a.pow; })[0], txt; var r = hash2(p.id, dayNow(), 71); if (r < 0.34 && R0) { R0.pow = Math.max(3, R0.pow - 6); txt = 'Я знаю людей из окружения ' + R0.name + '. Поговорю — пусть поумерят пыл. (' + R0.name + ': влияние −6)'; } else if (r < 0.67) { G.flags.linkDisc = (G.flags.linkDisc || 0) + 1; txt = 'У меня брат — подрядчик. Следующая стройка обойдётся дешевле. (Скидка 10% на следующую стройку)'; } else { (G.mind.people || []).filter(function (q) { return q.ti === p.ti; }).forEach(function (q) { trust(q, 2); }); txt = 'Меня тут все знают. Скажу людям, что вам можно верить. (Доверие в посёлке +2)'; } return { text: voice(p, txt), opts: mindTail(n, p) }; }));
+  return o;
+}
+var _placeCostT = placeCost; placeCost = function (type, x, y) { var c = _placeCostT(type, x, y); if (G && G.flags && G.flags.linkDisc && type !== 'road' && c && c.total) { var cut = Math.round(c.total * 0.1); c.total -= cut; c.base -= cut; c.notes = (c.notes || []).concat(['знакомый подрядчик −10%']); } return c; };
+var _buildT = build; build = function (type, x, y) { var r = _buildT(type, x, y); if (type !== 'road' && G && G.flags && G.flags.linkDisc && r && !r.err) G.flags.linkDisc--; return r; };
+var _mindRootT = mindRoot; mindRoot = function (n, p, m, greet) {
+  var node = _mindRootT(n, p, m, greet); if (!node || !node.opts || m.pat <= 0) return node;
+  mindGifts(p); var L = trustLv(p.tr), extra = [];
+  topicsOpen(p, m).forEach(function (T) { extra.push(opt('💬 ' + T.q, function () { m.asked['t_' + T.k] = 1; p.tk.push(T.k); m.pat--; trust(p, 0.5); return { text: voice(p, T.a(p)), opts: mindTail(n, p) }; })); });
+  extra = extra.concat(svcNodes(n, p, m));
+  var bye = node.opts.pop(); node.opts = node.opts.concat(extra); node.opts.push(bye);
+  node.text = (node.text || '') + '  [Доверие: ' + Math.round(p.tr) + ' — ' + L[1] + ']';
+  return node;
+};
+// ---- the trust scale in «Карьера» ----
+function careerTrust(body) {
+  var M = mind(), avg = trustAll(), L = trustLv(avg);
+  body.appendChild(h('p', { class: 'sec-title', text: 'ДОВЕРИЕ И УВАЖЕНИЕ ЖИТЕЛЕЙ' }));
+  body.appendChild(h('div', { class: 'demand px' }, [h('span', { text: 'Все вместе' }), h('div', { class: 'bar ' + (avg >= 60 ? '' : avg >= 40 ? 'amber' : 'red') }, [h('i', { style: 'width:' + Math.round(avg) + '%' })]), h('span', { text: Math.round(avg) + ' — ' + L[1] })]));
+  body.appendChild(h('p', { class: 'note', text: 'Шкала: 0–25 враждебно, 25–45 не доверяют, 45–60 присматриваются, 60–75 доверяют, 75–90 уважают, 90+ почитают. С 40 люди дают советы, с 50 — лекарства, с 60 — помогают делом, с 75 — знакомят с нужными людьми.' }));
+  var groups = {}; M.people.forEach(function (p) { var k = pRole(p); (groups[k] = groups[k] || []).push(p.tr); });
+  var tb = h('table', { class: 'tbl' }); Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; }).forEach(function (k) { var a = groups[k], v = a.reduce(function (x, y) { return x + y; }, 0) / a.length; tb.appendChild(h('tr', {}, [h('td', { text: cap(k) }), h('td', { text: a.length + ' чел.' }), h('td', { text: Math.round(v) + ' — ' + trustLv(v)[1] })])); });
+  body.appendChild(tb);
+  var counts = TRUST_LV.map(function () { return 0; }); M.people.forEach(function (p) { var i = 0; TRUST_LV.forEach(function (t, j) { if (p.tr >= t[0]) i = j; }); counts[i]++; });
+  body.appendChild(h('p', { class: 'note', text: TRUST_LV.map(function (t, i) { return t[1] + ': ' + counts[i]; }).join(' · ') }));
+}
+CAR_TABS.splice(2, 0, ['trust', 'Доверие']);
+var _panelCareerT = panelCareer; panelCareer = function (body) {
+  if (UI.carTab === 'trust') { var chips = h('div', { class: 'chips' }), C = car(); CAR_TABS.forEach(function (t2) { if (t2[0] === 'council' && C.rank < 2) return; if (t2[0] === 'country' && C.rank < 3) return; chips.appendChild(h('button', { class: 'pbtn' + (UI.carTab === t2[0] ? ' on' : ''), text: t2[1], onclick: function () { UI.carTab = t2[0]; renderPanel(); } })); }); body.appendChild(chips); careerTrust(body); return; }
+  _panelCareerT(body);
+};
+PANELS.career[1] = panelCareer;
+// ---- the ruler's time: 50–60 years at most ----
+function ruleCap(H0, from) { var R = mulberry((G.seed | 0) + (H0.gen || 1) * 31), cap = from + Math.round((50 + R() * 10) * 360); if (H0.dies > cap) H0.dies = cap; }
+var _heroT = hero; hero = function () { var H0 = _heroT(); if (!H0.capped) { H0.capped = 1; ruleCap(H0, START_DAY); } return H0; };
+var _passToHeirT = passToHeir; passToHeir = function (s, retired) { _passToHeirT(s, retired); var H0 = hero(); ruleCap(H0, dayNow()); };
+// ---- the interface: everything can be closed ----
+(function () {
+  var st = document.createElement('style'); st.textContent = '.toast{position:relative;padding-right:26px!important}.toast .tx{position:absolute;right:6px;top:4px;cursor:pointer;opacity:.7;font-weight:bold}body.ui-off #top,body.ui-off #dock,body.ui-off #minimap,body.ui-off #zoomBtns,body.ui-off #toasts,body.ui-off #panel{display:none!important}#uiBtns{position:fixed;left:8px;bottom:170px;z-index:60;display:flex;flex-direction:column;gap:6px;align-items:flex-start}#uiBtns .pbtn{padding:4px 8px;font-size:12px}body.ui-off #uiBtns .closeall{display:none}'; document.head.appendChild(st);
+  var box = document.createElement('div'); box.id = 'uiBtns'; box.hidden = true; document.body.appendChild(box);
+  var b1 = document.createElement('button'); b1.className = 'pbtn closeall'; b1.textContent = '✕ Закрыть всё'; b1.title = 'Закрыть все окна и сообщения (Esc Esc)'; b1.onclick = closeAll; box.appendChild(b1);
+  var b2 = document.createElement('button'); b2.className = 'pbtn'; b2.textContent = '👁 Интерфейс'; b2.title = 'Спрятать или показать интерфейс (клавиша H)'; b2.onclick = function () { document.body.classList.toggle('ui-off'); }; box.appendChild(b2);
+  addEventListener('keydown', function (e) { if (APP.state !== 'game' || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return; if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') document.body.classList.toggle('ui-off'); });
+  setInterval(function () { box.hidden = APP.state !== 'game' || UI.mode === 'world' || UI.mode === 'site' || UI.mode === 'hall' || UI.mode === 'cine'; }, 500);
+})();
+function closeAll() { try { if (!$('#modal').hidden) $('#modal').hidden = true; if (UI.tab) closePanel(); if (typeof hideCard === 'function' && $('#card') && !$('#card').hidden) hideCard(); if (WORLD && WORLD.dlg) closeDlg(); $$('#toasts .toast').forEach(function (t) { t.remove(); }); if ($('#player')) $('#player').hidden = true; } catch (e) { } }
+var _toastT = toast; toast = function (msg, kind, action) { var el = _toastT(msg, kind, action); if (el) el.appendChild(h('span', { class: 'tx', text: '✕' })); return el; };
+// ---- more music: new tunes of the game ----
+TRACKS.push(
+  { name: 'Степной ветер', bpm: 84, root: 57, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 3, 4, 0], lead: 'triangle', seed: 61, swing: 0, note: 'простор, дорога', by: 'музыка игры' },
+  { name: 'Дождь на крыше', bpm: 68, root: 60, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 3, 6], lead: 'triangle', seed: 67, swing: 0, note: 'тихо, задумчиво', by: 'музыка игры' },
+  { name: 'Стройка века', bpm: 126, root: 64, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 3, 4, 4], lead: 'square', seed: 71, swing: 0, note: 'бодро, краны и бетон', by: 'музыка игры' },
+  { name: 'Песок и звёзды', bpm: 78, root: 62, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 1, 0, 6], lead: 'sawtooth', seed: 73, swing: 0, note: 'пустыня ночью', by: 'музыка игры' },
+  { name: 'Орбита', bpm: 96, root: 69, scale: [0, 2, 4, 6, 7, 9, 11], prog: [0, 1, 4, 3], lead: 'sawtooth', seed: 79, swing: 0, note: 'космос, невесомость', by: 'музыка игры' },
+  { name: 'Зимний вечер', bpm: 72, root: 59, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 3, 4, 0], lead: 'triangle', seed: 83, swing: 0, note: 'снег за окном', by: 'музыка игры' },
+  { name: 'Парад', bpm: 112, root: 62, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 0, 4], lead: 'square', seed: 89, swing: 0, note: 'марш, флаги', by: 'музыка игры' },
+  { name: 'Кофе с утра', bpm: 104, root: 65, scale: [0, 2, 4, 5, 7, 9, 10], prog: [1, 4, 0, 0], lead: 'square', seed: 97, swing: 0.16, note: 'лёгкий свинг', by: 'музыка игры' },
+  { name: 'Река времени', bpm: 64, root: 55, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 5, 3, 4], lead: 'triangle', seed: 101, swing: 0, note: 'медленно, о жизни', by: 'музыка игры' },
+  { name: 'Неоновая трасса', bpm: 118, root: 64, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 6, 4], lead: 'sawtooth', seed: 107, swing: 0, note: 'синтвейв, ночная дорога', by: 'музыка игры' },
+  { name: 'Ярмарка', bpm: 138, root: 67, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 3, 4, 0], lead: 'square', seed: 109, swing: 0.1, note: 'весело, карусели', by: 'музыка игры' },
+  { name: 'Лаборатория', bpm: 90, root: 60, scale: [0, 2, 4, 6, 7, 9, 10], prog: [0, 2, 1, 3], lead: 'sawtooth', seed: 113, swing: 0, note: 'загадочно, опыты', by: 'музыка игры' }
+);
 
 </script>
 
