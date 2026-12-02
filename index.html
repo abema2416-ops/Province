@@ -4941,8 +4941,8 @@ var HERO_PAL = { skin: '#e2ae88', skinS: '#c08664', hair: '#3b2a1e', hairH: '#5c
 var COURIER_PAL = { skin: '#c88a62', skinS: '#a66c48', hair: '#1e1e22', hairH: '#2e2e34', shirt: '#f2b33d', shirtS: '#c88a1e', pants: '#2a2a30', pantsS: '#18181c', belt: '#18181c', shoe: '#e9e5dc', eye: '#1e1e28', mouth: '#8a4a3a', white: '#f4f2ec', cap: '#f2b33d' };
 var PARTNER_PAL = { skin: '#efc4a4', skinS: '#cc9a7a', hair: '#7a4426', hairH: '#9a5e36', shirt: '#b8323a', shirtS: '#8a222a', pants: '#b8323a', pantsS: '#8a222a', belt: '#e6c64a', shoe: '#2a1a1a', eye: '#1e1e28', mouth: '#c0485a', white: '#f4f2ec', dress: true, longHair: true };
 // heads: 9 × 10 pixels, the neck at the bottom; h hair, H light hair, s skin, S shade, e eye, b brow, m mouth, E ear
-var HEAD_SIDE = ['..hhhhh..', '.hHHHhhh.', 'hHhhhhhhh', 'hhhhhssbb', 'hhEhsssess', 'hhEsssssSs', '.hsssrsss.', '..Sssssm.', '...SsssS.', '....ss...'];
-var HEAD_FRONT = ['..hhhhh..', '.hHHHhhh.', 'hHhhhhhhh', 'hhssssshh', 'hsbbsbbsh', 'Esesssess', '.srsSssr.', '.sssmmss.', '..SsssS..', '...sss...'];
+var HEAD_SIDE = ['..hhhhh..', '.hHHHhhh.', 'hHhhhhhhh', 'hhhhhssbb', 'hhEhssswes', 'hhEsssssSs', '.hsssrsss.', '..Sssssm.', '...SsssS.', '....ss...'];
+var HEAD_FRONT = ['..hhhhh..', '.hHHHhhh.', 'hHhhhhhhh', 'hhssssshh', 'hsbbsbbsh', 'EwesssewE', '.srsSssr.', '.sssmmss.', '..SsssS..', '...sss...'];
 var HEAD_BACK = ['..hhhhh..', '.hHHhhhh.', 'hhhhhhhhh', 'hhhhhhhhh', 'hhhhhhhhh', 'Ehhhhhhhe', '.hhhhhhh.', '..hhhhh..', '...sss...', '...sss...'];
 var HC = null;
 // texts inside pixel scenes: collected while drawing, then written on the screen canvas in the pixel font at 16 px
@@ -4968,8 +4968,8 @@ function hseg(g, x0, y0, x1, y1, w, col, colS) {                     // a thick 
 function drawHeadMap(g, map, x, y, P, flip, o) {                      // x, y: the top left of the map
   for (var r = 0; r < map.length; r++) for (var c = 0; c < map[r].length; c++) {
     var ch = map[r][c]; if (ch === '.') continue;
-    var col = { h: P.hair, H: P.hairH, s: P.skin, S: P.skinS, e: P.eye, b: P.brow || P.hair, m: P.mouth, E: P.skinS, r: P.blush || P.skin }[ch]; if (!col) continue;
-    if (ch === 'e' && o.closed) col = P.skinS;
+    var col = { h: P.hair, H: P.hairH, s: P.skin, S: P.skinS, e: P.eye, w: '#f3efe6', b: P.brow || P.hair, m: P.mouth, E: P.skinS, r: P.blush || P.skin }[ch]; if (!col) continue;
+    if ((ch === 'e' || ch === 'w') && o.closed) col = P.skinS;
     if (ch === 'm' && o.mouth === 'open') col = '#5a2a2a';
     if (ch === 'm' && o.mouth === 'flat') col = P.skinS;
     g.fillStyle = col; g.fillRect(flip ? x + 8 - c : x + c, y + r, 1, 1);
@@ -5002,6 +5002,7 @@ function drawPuppet(g, x, y, P, ps) {
     if ((xx > 0 && a[o2 - 1] > 0) || (xx < 79 && a[o2 + 7] > 0) || (yy > 0 && a[o2 - 317] > 0) || (yy < 71 && a[o2 + 323] > 0)) { out[o2] = 22; out[o2 + 1] = 22; out[o2 + 2] = 30; out[o2 + 3] = 230; }
   }
   d.data.set(out); h.putImageData(d, 0, 0);
+  if (!ps.rot && !ps.noShadow) { var sx0 = Math.round(x), sy0 = Math.round(y); g.fillStyle = 'rgba(0, 0, 0, 0.22)'; g.fillRect(sx0 - 6, sy0 - 1, 13, 2); g.fillRect(sx0 - 4, sy0 + 1, 9, 1); }
   if (ps.rot) { g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(ps.rot); g.drawImage(c.c, -ox, -oy); g.restore(); }
   else g.drawImage(c.c, Math.round(x) - ox, Math.round(y) - oy);
 }
@@ -6238,7 +6239,64 @@ function coopNode(n) {
 // ---- the conversation window: the portrait, the text typed letter by letter, the choices ------------------------------------------------
 function dlgEl() { var d = $('#dlg'); if (!d) { d = h('div', { id: 'dlg', class: 'px' }); $('#app').appendChild(d); } return d; }
 function closeDlg() { var d = $('#dlg'); if (d) d.hidden = true; WORLD.dlg = null; }
-function portrait(n) { var c = mk(24, 24); drawHeadMap(c.g, HEAD_FRONT, 7, 4, n.pal, false, { mouth: 'smile' }); c.g.fillStyle = n.pal.shirt; c.g.fillRect(4, 14, 16, 10); c.g.fillStyle = n.pal.skinS; c.g.fillRect(10, 13, 4, 2); return c.c.toDataURL(); }
+// a detailed 48×48 face for dialogs and the hall: eyes with whites and highlights, shading from the left, hair, collar
+function facePortrait(P, o) {
+  o = o || {}; var c = mk(48, 48), g = c.g, W = 48;
+  function px(x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+  function rect(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+  var skin = P.skin, skinS = P.skinS, skinD = shade(P.skinS, -0.18), skinL = shade(P.skin, 0.12);
+  var hair = P.hair, hairH = P.hairH || shade(P.hair, 0.25), hairD = shade(P.hair, -0.3);
+  var shirt = o.shirt || P.shirt, shirtS = o.shirt ? shade(o.shirt, -0.25) : (P.shirtS || shade(P.shirt, -0.25));
+  // shoulders and collar
+  for (var y = 38; y < 48; y++) { var w = 26 + (y - 38) * 2; var x0 = 24 - Math.floor(w / 2); rect(x0, y, w, 1, shirt); rect(x0 + w - 6, y, 6, 1, shirtS); }
+  rect(19, 38, 10, 3, skinS); px(20, 41, shirtS); px(27, 41, shirtS); rect(21, 41, 6, 1, shade(shirt, 0.15));
+  // neck
+  rect(20, 32, 8, 7, skin); rect(25, 32, 3, 7, skinS); rect(20, 32, 8, 1, skinD);
+  // ears
+  rect(12, 19, 3, 6, skin); px(13, 21, skinS); px(13, 22, skinS); rect(33, 19, 3, 6, skinS); px(34, 21, skinD); px(34, 22, skinD);
+  // face: an oval, lit from the left
+  for (var yy = 8; yy <= 34; yy++) for (var xx = 13; xx <= 35; xx++) {
+    var dx = (xx - 24) / 10.5, dy = (yy - 21) / 12.5; if (dx * dx + dy * dy > 1) continue;
+    var col = skin; if (xx >= 30 || (xx >= 28 && yy >= 28)) col = skinS; if (xx <= 17 && yy <= 22) col = skinL;
+    px(xx, yy, col);
+  }
+  // hair: a cap over the top with a fringe and a highlight
+  for (var yh = 6; yh <= 16; yh++) for (var xh = 12; xh <= 36; xh++) {
+    var ex = (xh - 24) / 12, ey = (yh - 14) / 8.5; if (ex * ex + ey * ey > 1 || yh > 15 + (xh % 3 === 0 ? 1 : 0)) continue;
+    px(xh, yh, xh > 31 ? hairD : hair);
+  }
+  rect(13, 14, 2, 7, hair); rect(34, 14, 2, 7, hairD);
+  for (var k = 0; k < 8; k++) px(17 + k, 8 + (k > 4 ? 1 : 0), hairH);
+  if (P.longHair) { rect(11, 16, 3, 18, hair); rect(34, 16, 3, 18, hairD); rect(12, 30, 2, 6, hair); rect(34, 30, 2, 6, hairD); }
+  if (P.cap) { rect(12, 6, 25, 5, P.cap); rect(12, 10, 28, 2, shade(P.cap, -0.25)); }
+  // brows
+  var brow = P.brow || hairD; rect(17, 17, 5, 1, brow); px(16, 18, brow); rect(27, 17, 5, 1, brow); px(32, 18, brow);
+  // eyes: lid, white, iris, pupil, highlight
+  var eye = P.eye || '#3a2a1a';
+  [[17, 20], [27, 20]].forEach(function (e, i) {
+    var x = e[0], y = e[1];
+    if (o.closed) { rect(x, y + 1, 5, 1, skinD); return; }
+    rect(x, y, 5, 1, skinD); rect(x, y + 1, 5, 2, '#f3efe6');
+    var ix = i === 0 ? x + 2 : x + 1; rect(ix, y + 1, 2, 2, eye); px(ix, y + 1, '#ffffff'); px(ix + 1, y + 2, shade(eye, -0.4));
+  });
+  // nose: a shaded side and nostrils
+  for (var yn = 22; yn <= 26; yn++) px(25, yn, skinS); px(24, 27, skinD); px(26, 27, skinD); px(23, 26, skinS);
+  // cheeks
+  if (P.blush) { rect(16, 26, 3, 1, P.blush); rect(30, 26, 3, 1, P.blush); }
+  // mouth
+  var m = P.mouth || '#8a3a3a';
+  if (o.mouth === 'open') { rect(21, 29, 6, 2, '#5a2a2a'); rect(22, 29, 4, 1, '#f3efe6'); }
+  else { rect(21, 30, 6, 1, m); px(20, 29, m); px(27, 29, m); rect(22, 31, 4, 1, skinS); }
+  // a dark outline around everything
+  var d = g.getImageData(0, 0, W, W), a = d.data, out = new Uint8ClampedArray(a);
+  for (var y2 = 0; y2 < W; y2++) for (var x2 = 0; x2 < W; x2++) {
+    var q = (y2 * W + x2) * 4; if (a[q + 3] > 0) continue;
+    if ((x2 > 0 && a[q - 1] > 0) || (x2 < W - 1 && a[q + 7] > 0) || (y2 > 0 && a[q - W * 4 + 3] > 0) || (y2 < W - 1 && a[q + W * 4 + 3] > 0)) { out[q] = 22; out[q + 1] = 22; out[q + 2] = 30; out[q + 3] = 255; }
+  }
+  d.data.set(out); g.putImageData(d, 0, 0);
+  return c.c.toDataURL();
+}
+function portrait(n) { return facePortrait(n.pal, { mouth: 'smile' }); }
 function showDlg(node) {
   if (!node) return; var n = WORLD.dlg && WORLD.dlg.npc; if (!n) return; var d = dlgEl(), m = npcMem(n); d.hidden = false; d.innerHTML = ''; WORLD.dlg.typing = true;
   var txt = h('p', { class: 'dtext' }), hearts = Math.round(m.att / 20);
@@ -10669,7 +10727,7 @@ function hallSay(i, text, opts2, extra, who) {
   tx.onclick = function () { k = full.length; tx.textContent = full; };
   (opts2 || []).forEach(function (o, j) { list.appendChild(h('button', { class: 'pbtn dopt' + (o.cls ? ' ' + o.cls : ''), disabled: !!o.dis, onclick: function () { sfx('click'); o.go(); } }, [h('span', { class: 'label', text: (j + 1) + '.' }), ' ' + o.t])); });
 }
-function heroPortraitURL() { if (HALL.heroPort) return HALL.heroPort; var c = mk(24, 24); drawHeadMap(c.g, HEAD_FRONT, 7, 4, HERO_PAL, false, { mouth: 'smile' }); c.g.fillStyle = '#22283a'; c.g.fillRect(4, 14, 16, 10); c.g.fillStyle = HERO_PAL.skinS; c.g.fillRect(10, 13, 4, 2); return (HALL.heroPort = c.c.toDataURL()); }
+function heroPortraitURL() { if (HALL.heroPort) return HALL.heroPort; return (HALL.heroPort = facePortrait(HERO_PAL, { shirt: '#22283a', mouth: 'smile' })); }
 function factionBadge(f) { var c = mk(12, 12); c.g.fillStyle = f.col; c.g.fillRect(0, 0, 12, 12); c.g.fillStyle = shade(f.col, 0.35); c.g.fillRect(2, 2, 8, 2); c.g.fillStyle = '#f4f2ec'; c.g.fillRect(5, 5, 2, 5); c.g.fillRect(3, 6, 6, 2); return c.c.toDataURL(); }
 function meters() {
   var box = h('div', { class: 'hmeters' });
