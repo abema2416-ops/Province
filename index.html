@@ -13402,6 +13402,140 @@ TRACKS.push(
   { name: 'Лаборатория', bpm: 90, root: 60, scale: [0, 2, 4, 6, 7, 9, 10], prog: [0, 2, 1, 3], lead: 'sawtooth', seed: 113, swing: 0, note: 'загадочно, опыты', by: 'музыка игры' }
 );
 
+
+// ============================================================================================
+// THE BRAIN OF THE PEOPLE: you can say anything to a resident in your own words, and he answers
+// like a living person — from who he is (age, work, family, mind, education, money, trust,
+// mood, dreams), from what he knows about the province, and from what you said to him before.
+// Three brains, the best that is here: Claude (when the game is opened on claude.ai), a small
+// neural network inside the Android app (Qwen 2.5, 0.5 billion weights, works without internet),
+// or the rules of the game (always there).
+// ============================================================================================
+var BRAIN = { claude: null, tried: false, loc: null, locOk: null, status: '' };
+function brainInit() {
+  if (BRAIN.tried) return; BRAIN.tried = true;
+  try { if (self.claude && claude.use) claude.use('sample').then(function (s) { if (s) BRAIN.claude = s; }).catch(function () { }); } catch (e) { }
+  // the neural network that comes with the Android app: is it here?
+  if (location.protocol !== 'file:') fetch('llm/models/onnx-community/Qwen2.5-0.5B-Instruct/config.json', { method: 'GET' }).then(function (r) { BRAIN.locOk = r.ok; }).catch(function () { BRAIN.locOk = false; });
+  else BRAIN.locOk = false;
+}
+function brainName() { return BRAIN.claude ? 'Claude' : BRAIN.locOk ? 'нейросеть в телефоне' : 'правила игры'; }
+function localLLM(onProgress) {
+  if (BRAIN.loc) return BRAIN.loc;
+  BRAIN.loc = import('./llm/transformers.min.js').then(function (T) {
+    T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('llm/models/', location.href).href;
+    T.env.backends.onnx.wasm.wasmPaths = new URL('llm/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
+    var seen = {};
+    return T.pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: 'q8', progress_callback: function (p) { if (p && p.status === 'progress' && p.file && /onnx/.test(p.file)) { var k = Math.round(p.progress || 0); if (seen.k !== k) { seen.k = k; onProgress && onProgress('Просыпается мозг жителей: ' + k + '%'); } } } })
+      .then(function (gen) { return { T: T, gen: gen }; });
+  });
+  BRAIN.loc.catch(function () { BRAIN.loc = null; BRAIN.locOk = false; });
+  return BRAIN.loc;
+}
+// ---- who the person is, in words for the brain ----
+function bigFive(p) {
+  var w = []; w.push(p.E > 0.65 ? 'общительный' : p.E < 0.35 ? 'молчаливый' : 'спокойный'); w.push(p.A > 0.65 ? 'добрый' : p.A < 0.35 ? 'колючий, с подковыркой' : 'вежливый');
+  if (p.C > 0.65) w.push('аккуратный и деловой'); else if (p.C < 0.35) w.push('безалаберный'); if (p.N > 0.65) w.push('тревожный'); if (p.O > 0.65) w.push('любопытный, с юмором'); return w.join(', ');
+}
+function personCard(p) {
+  mindGifts(p); var F = fam(p), sp = p.sp >= 0 ? person(p.sp) : null, S = G.stats || {}, L = trustLv(p.tr), age = pAge(p);
+  var place = G.M.settlements[p.ti] ? G.M.settlements[p.ti].name : G.region;
+  var lines = [
+    'Тебя зовут ' + p.n + ' ' + p.pt + ' ' + p.s + '. ' + (p.f ? 'Женщина' : 'Мужчина') + ', ' + age + ' лет. Живёшь: ' + place + ', ' + G.region + ', ' + country().n + ', сейчас ' + curYear() + ' год, ' + ({ winter: 'зима', spring: 'весна', summer: 'лето', autumn: 'осень' }[VIEW.season] || '') + '.',
+    'Работа: ' + pRole(p).toLowerCase() + (p.job ? ', получаешь около ' + moneyShort(p.inc) + ' в месяц' : '') + '. Образование: ' + EDU_N[p.ed] + '. Ум: ' + (p.iq >= 125 ? 'очень умный, говоришь точно и с фактами' : p.iq >= 108 ? 'толковый' : p.iq >= 92 ? 'обычный' : 'простой человек, говоришь просто') + '.',
+    'Характер: ' + bigFive(p) + '. Главное для тебя: ' + VALUES[p.v] + '. Мечта: ' + (GOALS[p.g] ? GOALS[p.g].dream.replace(/\.$/, '') : 'жить спокойно') + '.',
+    'Семья: ' + (sp ? (sp.f ? 'жена ' : 'муж ') + sp.n : (p.f ? 'не замужем' : 'не женат')) + (p.kids ? ', детей ' + p.kids : '') + '. Род ' + F.n + 'ых, семья по достатку ' + wealthWord(p) + (F.old ? ', старый известный род' : '') + '. Жильё: ' + ({ barracks: 'барак', old: 'старая пятиэтажка', new: 'новая квартира', house: 'свой дом', tent: 'палатка' }[p.home] || 'дом') + '.',
+    'Настроение ' + Math.round(p.md) + ' из 100. К управляющему фондом (это игрок, ' + G.player.name + ') ты относишься так: ' + L[1] + ' (' + Math.round(p.tr) + ' из 100).',
+    'Что ты знаешь об области: жителей ' + num(G.pop) + ', безработица ' + pct(S.unemp || 0) + ', настроение людей ' + Math.round(S.happy || 50) + ' из 100' + (G.money < 0 ? ', фонд в долгах' : '') + '. Главная беда, как ты её видишь: ' + provinceProblems().sort(function (a, b) { return b[1] - a[1]; })[0][2] + '.'
+  ];
+  var rum = (p.k || []).slice(0, 2).map(function (k) { var r = rumorById(k[0]); return r ? rumorText(r) : ''; }).filter(Boolean); if (rum.length) lines.push('Слухи, которые ты слышал: ' + rum.join(' '));
+  var R0 = G.rivals && G.rivals.list.slice().sort(function (a, b) { return b.pow - a.pow; })[0]; if (R0 && R0.last) lines.push('Политик ' + R0.name + ' недавно говорил: «' + R0.last.text + '».');
+  return lines.join('\n');
+}
+var BRAIN_RULES = 'Ты играешь роль жителя в экономической игре «Провинция». Отвечай ТОЛЬКО как этот человек: от первого лица, по-русски, живо и разговорно, 1–3 коротких предложения. Не говори, что ты ИИ или персонаж игры. Не выдумывай чисел, которых нет ниже. Если тебе не доверяют — отвечай суше и осторожнее; если уважают — теплее. Простой человек говорит проще, умный — точнее. Можно шутить, спорить, отказываться — как живой человек. Если тебя оскорбили — обидься.';
+// how the words of the player touch the trust (for the brains that do not judge it themselves)
+function wordsTrust(q) {
+  var s = q.toLowerCase(), d = 0;
+  if (/(дурак|идиот|тупой|тупая|заткнись|урод|лох|бездельник|ненавижу|убирайся|отстань)/.test(s)) d -= 3;
+  if (/(спасибо|благодар|пожалуйста|уважаю|молодец|помогу|обещаю|рад вас|извин)/.test(s)) d += 0.7;
+  if (/(как вас зовут|как дела|как семья|как дети|как здоровье)/.test(s)) d += 0.3;
+  return d;
+}
+// the rules of the game as a brain: find the topic in the words, answer from the person
+var Q_MAP = [[/погод|дожд|снег|жар|холод/, 'weather'], [/семь|жена|жён|муж[^и]|муж$|детей|дети|детк|ребён|ребен|сын|доч/, 'family'], [/работ|зарплат|получ/, 'work'], [/цен[аыу ]|цены|дорого|деньг|инфляц/, 'prices'], [/истори|раньше|прошл/, 'history'], [/наук|физик|математ|космос|звезд/, 'science'], [/спорт|футбол|бег/, 'sport'], [/школ|учит|учёб|учеб/, 'kids'], [/здоров|болит|болез|врач|больниц/, 'health'], [/мечта|хочешь|хотите|желан/, 'dream'], [/власт|управляющ|губернат|президент|выбор/, 'politics'], [/соперник|оппозиц|депутат|мэр/, 'rivals'], [/хватает|бедн|богат|копит/, 'money'], [/готов|еда|кушат|плов|борщ/, 'cooking'], [/книг|чита/, 'books'], [/телефон|интернет|компьют|радио|телевиз/, 'tech'], [/природ|лес|рыбал|река/, 'nature'], [/будущ|через|лет через/, 'future'], [/молод|уезжа/, 'youth'], [/арми|войн|солдат/, 'army'], [/музык|песн/, 'music'], [/дорог[аиуе]|транспорт|автобус|ехать/, 'transport'], [/сосед/, 'neighbors'], [/загад/, 'riddle'], [/совет по жизни|мудр/, 'advice_life'], [/безопас|полиц|воров|хулиган/, 'crime']];
+function rulesReply(p, q) {
+  var s = q.toLowerCase();
+  var mm = /(-?\d+(?:[.,]\d+)?)\s*([-+*x×хна\/:])\s*(-?\d+(?:[.,]\d+)?)/.exec(s.replace(/умножить на/g, '*').replace(/разделить на/g, '/').replace(/плюс/g, '+').replace(/минус/g, '-'));
+  if (mm) { var A = parseFloat(mm[1].replace(',', '.')), B = parseFloat(mm[3].replace(',', '.')), o = mm[2], r = o === '+' ? A + B : o === '-' ? A - B : /[*x×х]/.test(o) ? A * B : B ? A / B : NaN; if (isFinite(r)) { r = Math.round(r * 1000) / 1000; return p.iq >= 95 ? (p.iq >= 120 ? 'Это просто: ' + String(r).replace('.', ',') + '.' : 'Будет ' + String(r).replace('.', ',') + '.') : 'Ой, я в школе по математике… Наверно, ' + String(Math.round(r + (hash2(p.id, A, B) < 0.5 ? 0 : 1))) + '?'; } }
+  if (/(совет|что делать|что строить|что бы вы|посоветуй|как быть|чем помочь области)/.test(s)) return adviceFor(p);
+  if (/(как тебя зовут|как вас зовут|кто ты|кто вы)/.test(s)) return p.n + ' ' + (pAge(p) >= 50 ? p.pt : p.s) + '. ' + cap(pRole(p)) + ', ' + pAge(p) + ' лет.';
+  if (/(привет|здравствуй|добрый)/.test(s)) return mindGreet(p);
+  if (/(дурак|идиот|тупой|заткнись|урод|отстань)/.test(s)) return pickV(p, 'ins', ['Вот так, значит? Ну и разговаривайте сами с собой.', 'Я к вам по-человечески, а вы…', 'Обидно. Запомню.']);
+  if (/(спасибо|благодар)/.test(s)) return pickV(p, 'thx', ['Да не за что.', 'Вам спасибо, что слушаете.', 'Обращайтесь.']);
+  for (var i = 0; i < Q_MAP.length; i++) if (Q_MAP[i][0].test(s)) { var T = TOPICS.filter(function (t) { return t.k === Q_MAP[i][1]; })[0]; if (T) return T.a(p); }
+  return pickV(p, 'unk' + s.length, [p.iq >= 110 ? 'Интересный вопрос. Я бы подумал' + V(p, '', 'а') + ' ещё, но с ходу скажу: всё упирается в работу и жильё.' : 'Не знаю даже, что сказать.', 'Хм. Спросите лучше про жизнь здесь — про это я знаю.', 'Это вы у кого-нибудь поумнее спросите.', mindLife(p).split('. ').slice(0, 2).join('. ') + '.']);
+}
+function cleanReply(t) {
+  t = String(t || '').replace(/^["«\s]+|["»\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  var parts = t.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [t]; if (parts.length > 4) t = parts.slice(0, 4).join(' ').trim();
+  return t || '…';
+}
+// ask the best brain; onText shows the answer as it is written
+function brainAsk(p, q, onText, onStatus) {
+  p.chat = p.chat || []; var hist = p.chat.slice(-6), card = personCard(p);
+  if (BRAIN.claude) {
+    var turns = [{ role: 'user', content: BRAIN_RULES + '\n\nКто ты:\n' + card + '\n\nОтветь строго одним JSON-объектом: {"reply": "твой ответ", "trust": число от -3 до 3 — как изменилось твоё доверие к управляющему от его слов}.' }];
+    hist.forEach(function (x) { turns.push({ role: 'user', content: 'Управляющий: ' + x.q }); turns.push({ role: 'assistant', content: JSON.stringify({ reply: x.a, trust: 0 }) }); });
+    turns.push({ role: 'user', content: 'Управляющий: ' + q });
+    onStatus && onStatus('думает…');
+    return BRAIN.claude.json(turns, { modelTier: 'quick', cache: false }).then(function (r) { var a = cleanReply(r && r.reply); onText(a); return { a: a, d: clamp(Number(r && r.trust) || 0, -3, 3) }; })
+      .catch(function (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled' || e.code === 'not_declared')) BRAIN.claude = null; var a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) }; });
+  }
+  if (BRAIN.locOk) {
+    return localLLM(onStatus).then(function (L) {
+      onStatus && onStatus('думает…');
+      var msgs = [{ role: 'system', content: BRAIN_RULES + '\n\nКто ты:\n' + card }]; hist.forEach(function (x) { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: x.a }); }); msgs.push({ role: 'user', content: q });
+      var acc = '', streamer = new L.T.TextStreamer(L.gen.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: function (t) { acc += t; onText(cleanReply(acc)); } });
+      return L.gen(msgs, { max_new_tokens: 90, do_sample: true, temperature: 0.7, top_p: 0.9, repetition_penalty: 1.15, streamer: streamer }).then(function (out) {
+        var g = out && out[0] && out[0].generated_text, a = cleanReply(Array.isArray(g) ? g[g.length - 1].content : acc); if (/ИИ|искусствен|языков(ая|ой) модел|assistant/i.test(a)) a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) };
+      });
+    }).catch(function () { var a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) }; });
+  }
+  var a = rulesReply(p, q); onText(a); return Promise.resolve({ a: a, d: wordsTrust(q) });
+}
+// ---- the talk window ----
+function freeTalk(n, p) {
+  brainInit(); closeDlg();
+  var old = $('#npcTalk'); if (old) old.remove();
+  var box = h('div', { id: 'npcTalk', class: 'win px' }), log = h('div', { class: 'tlog' }), inp = h('input', { id: 'npcTalkIn', maxlength: 300, placeholder: 'Скажите что угодно…', autocomplete: 'off' }), st = h('small', { class: 'label' });
+  var head = h('header', {}, [h('img', { src: portrait(n), alt: '', class: 'dport' }), h('div', {}, [h('b', { text: n.name }), st]), h('button', { class: 'pbtn icon small', text: '✕', 'aria-label': 'Закрыть', onclick: function () { box.remove(); } })]);
+  function status(extra) { st.textContent = n.role + ' · доверие ' + Math.round(p.tr) + ' — ' + trustLv(p.tr)[1] + ' · отвечает: ' + brainName() + (extra ? ' · ' + extra : ''); }
+  function bubble(who, text) { var b = h('p', { class: 'tb ' + who, text: text }); log.appendChild(b); log.scrollTop = log.scrollHeight; return b; }
+  (p.chat || []).slice(-4).forEach(function (x) { bubble('me', x.q); bubble('him', x.a); });
+  if (!(p.chat || []).length) bubble('him', mindGreet(p));
+  var busy = false;
+  function send() {
+    var q = (inp.value || '').trim(); if (!q || busy) return; busy = true; inp.value = ''; bubble('me', q); var b = bubble('him', '…'); status('думает…');
+    brainAsk(p, q, function (t) { b.textContent = t; log.scrollTop = log.scrollHeight; }, function (s) { status(s); }).then(function (r) {
+      busy = false; p.chat.push({ q: q, a: r.a, day: dayNow() }); if (p.chat.length > 12) p.chat.splice(0, p.chat.length - 12);
+      if (r.d) trust(p, r.d); remember(p, 'talk'); p.met++; p.last = dayNow(); status(r.d > 0.5 ? 'доверие выросло' : r.d < -0.5 ? 'доверие упало' : '');
+    });
+  }
+  inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') send(); if (e.key === 'Escape') box.remove(); });
+  box.appendChild(head); box.appendChild(log);
+  box.appendChild(h('div', { class: 'trow' }, [inp, h('button', { class: 'pbtn gold', text: 'Сказать', onclick: send })]));
+  var tips = h('div', { class: 'chips' }); ['Как вы живёте?', 'Что посоветуете области?', 'Что думаете обо мне?', 'О чём мечтаете?'].forEach(function (t) { tips.appendChild(h('button', { class: 'pbtn small', text: t, onclick: function () { inp.value = t; send(); } })); }); box.appendChild(tips);
+  document.body.appendChild(box); status(); setTimeout(function () { inp.focus(); }, 50);
+  setTimeout(status, 1500);
+}
+(function () { var st = document.createElement('style'); st.textContent = '#npcTalk{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));max-height:70vh;display:flex;flex-direction:column;z-index:70;background:var(--panel,#232b3c);color:var(--ink,#e8e4d8);border:2px solid #0e1220;box-shadow:0 6px 0 rgba(0,0,0,.35)}#npcTalk header{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:2px solid #0e1220}#npcTalk header>div{flex:1;min-width:0;display:flex;flex-direction:column}#npcTalk .dport{width:48px;height:48px;image-rendering:pixelated}#npcTalk .tlog{overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;min-height:120px}#npcTalk .tb{margin:0;padding:6px 10px;max-width:85%;line-height:1.4}#npcTalk .tb.me{align-self:flex-end;background:#3a5a8a;color:#fff}#npcTalk .tb.him{align-self:flex-start;background:#2e3850}#npcTalk .trow{display:flex;gap:6px;padding:8px 10px}#npcTalk .trow input{flex:1;min-width:0;font:inherit;padding:6px 8px;background:#151a28;color:inherit;border:2px solid #0e1220}#npcTalk .chips{padding:0 10px 10px;display:flex;flex-wrap:wrap;gap:6px}'; document.head.appendChild(st); })();
+var _mindRootB = mindRoot; mindRoot = function (n, p, m, greet) {
+  var node = _mindRootB(n, p, m, greet); if (!node || !node.opts) return node; brainInit();
+  var bye = node.opts.pop(); node.opts.unshift(opt('✍️ Сказать своими словами', function () { freeTalk(n, p); return null; })); node.opts.push(bye); return node;
+};
+var _closeAllB = closeAll; closeAll = function () { _closeAllB(); var t = $('#npcTalk'); if (t) t.remove(); };
+setTimeout(brainInit, 2000);
+
 </script>
 
 </body></html>

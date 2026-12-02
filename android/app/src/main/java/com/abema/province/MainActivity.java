@@ -6,32 +6,64 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 // The whole game is one HTML page; this activity shows it full screen and keeps the saves (localStorage).
+// The page is served from the app's own files at https://appassets.androidplatform.net/assets/ — so the game can
+// load the small neural network of the residents (JavaScript modules, WebAssembly, the weights) from the APK.
 public class MainActivity extends Activity {
   private WebView web;
+
+  static String mime(String path) {
+    String p = path.toLowerCase();
+    if (p.endsWith(".html")) return "text/html";
+    if (p.endsWith(".js") || p.endsWith(".mjs")) return "text/javascript";
+    if (p.endsWith(".wasm")) return "application/wasm";
+    if (p.endsWith(".json")) return "application/json";
+    if (p.endsWith(".png")) return "image/png";
+    return "application/octet-stream";
+  }
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    final Activity self = this;
+    final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/", new WebViewAssetLoader.PathHandler() {
+          @Override public WebResourceResponse handle(String path) {
+            try {
+              InputStream in = self.getAssets().open(path);
+              Map<String, String> h = new HashMap<>();
+              h.put("Access-Control-Allow-Origin", "*");
+              h.put("Cache-Control", "no-cache");
+              return new WebResourceResponse(mime(path), mime(path).startsWith("text") ? "utf-8" : null, 200, "OK", h, in);
+            } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<String, String>(), null); }
+          }
+        }).build();
     web = new WebView(this);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
-    s.setAllowFileAccess(true);
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setUseWideViewPort(true);
     s.setLoadWithOverviewMode(true);
     s.setTextZoom(100);
-    web.setWebViewClient(new WebViewClient());
+    web.setWebViewClient(new WebViewClient() {
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
+    });
     web.setWebChromeClient(new WebChromeClient());
     setContentView(web);
     hideBars();
-    if (b != null) web.restoreState(b); else web.loadUrl("file:///android_asset/index.html");
+    if (b != null) web.restoreState(b); else web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
   }
 
   private void hideBars() {
