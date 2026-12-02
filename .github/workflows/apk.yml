@@ -2,7 +2,7 @@ name: APK
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'android/**', 'tools/**', '.github/workflows/apk.yml']
+    paths: ['index.html', 'android/**', 'tools/get-gguf.sh', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,44 +10,51 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      MODEL: onnx-community/Qwen2.5-0.5B-Instruct
+      LLAMA_TAG: b5500
+      MODEL_MAIN: Qwen/Qwen2.5-1.5B-Instruct-GGUF
+      MODEL_ALT: Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - name: Build the light APK (no neural network)
+      - name: Get llama.cpp
+        run: git clone --depth 1 --branch $LLAMA_TAG https://github.com/ggml-org/llama.cpp android/app/src/main/cpp/llama.cpp
+      - name: Build the light APK (the brain without its weights)
         working-directory: android
-        run: gradle assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Province-lite.apk
-      - name: Get the neural network (Qwen 2.5, 0.5B) and transformers.js
-        id: llm
+        run: gradle assembleRelease --no-daemon 2>&1 | tail -60 | tee ../build-log.txt; test -f app/build/outputs/apk/release/app-release.apk && cp app/build/outputs/apk/release/app-release.apk ../Province-lite.apk
+      - name: Get the neural networks (GGUF, Q4_K_M)
+        id: get
         continue-on-error: true
         run: |
-          set -o pipefail
-          bash tools/get-llm.sh 2>&1 | tee llm-log.txt
-      - name: Check the network answers in Russian
-        if: steps.llm.outcome == 'success'
+          mkdir -p models
+          bash tools/get-gguf.sh $MODEL_MAIN models/main.gguf | tee -a llm-test.txt
+          bash tools/get-gguf.sh $MODEL_ALT models/alt.gguf | tee -a llm-test.txt || true
+          test -s models/main.gguf
+      - name: Check how they talk (the same brain code on this machine)
+        if: steps.get.outcome == 'success'
         continue-on-error: true
         run: |
-          cp tools/llm-test.mjs /tmp/tjs/ && cd /tmp/tjs && node llm-test.mjs $GITHUB_WORKSPACE/android/app/src/main/assets/llm/models/ ${{ steps.llm.outputs.dtype }} 2>&1 | tee $GITHUB_WORKSPACE/llm-test.txt
-      - name: Build the full APK (with the neural network)
-        if: steps.llm.outcome == 'success'
+          cmake -S android/app/src/main/cpp -B /tmp/bt -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build /tmp/bt -j4 --target brain_test 2>&1 | tail -5
+          for m in main alt; do if [ -s models/$m.gguf ]; then echo "===== $m =====" >> llm-test.txt; /tmp/bt/brain_test models/$m.gguf >> llm-test.txt 2>/dev/null; fi; done
+          cat llm-test.txt
+      - name: Build the full APK (with the neural network inside)
+        if: steps.get.outcome == 'success'
         working-directory: android
-        run: gradle assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Province.apk && ls -la ../*.apk
-      - name: Put the light APK and the test on the branch «apk»
+        run: |
+          mkdir -p app/src/main/assets/brain && cp ../models/main.gguf app/src/main/assets/brain/model.gguf
+          gradle assembleRelease --no-daemon 2>&1 | tail -20 && cp app/build/outputs/apk/release/app-release.apk ../Province.apk && ls -la ../*.apk
+      - name: Put the light APK and the reports on the branch «apk»
         if: always()
         run: |
-          mkdir /tmp/out && touch llm-test.txt files.txt llm-log.txt && cp Province-lite.apk llm-test.txt files.txt llm-log.txt /tmp/out/
+          mkdir /tmp/out; touch llm-test.txt build-log.txt; cp llm-test.txt build-log.txt /tmp/out/; [ -f Province-lite.apk ] && cp Province-lite.apk /tmp/out/
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
-          git checkout --orphan apk; git rm -rf --cached . > /dev/null; git clean -fdq -e Province.apk
-          cp /tmp/out/* . ; git add -f Province-lite.apk llm-test.txt files.txt llm-log.txt
-          git commit -m "APK от $(date -u +%Y-%m-%d) для ${GITHUB_SHA::7}"; git push -f origin apk
+          git checkout --orphan apk; git rm -rf --cached . > /dev/null; git clean -fdq -e Province.apk -e models
+          cp /tmp/out/* . ; git add -f *.txt Province-lite.apk 2>/dev/null; git commit -m "APK от $(date -u +%Y-%m-%d) для ${GITHUB_SHA::7}"; git push -f origin apk
       - name: Publish the full APK as a release
-        if: steps.llm.outcome == 'success'
+        if: steps.get.outcome == 'success'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          TAG=v8-${GITHUB_RUN_NUMBER}
+          TAG=v9-${GITHUB_RUN_NUMBER}
           gh release create "$TAG" Province.apk Province-lite.apk --title "Провинция $TAG" --notes-file llm-test.txt --target "$GITHUB_SHA"

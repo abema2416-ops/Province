@@ -13412,21 +13412,28 @@ TRACKS.push(
 // or the rules of the game (always there).
 // ============================================================================================
 var BRAIN = { claude: null, tried: false, loc: null, locOk: null, status: '' };
+// the neural network of the Android app (llama.cpp): its state and the pieces of its answers come from Java
+var BRAIN_CB = {}, BRAIN_ID = 1;
+self.brainStatus = function (st, pct) { BRAIN.nstat = st; BRAIN.npct = pct; if (BRAIN.onStat) BRAIN.onStat(); };
+self.brainPiece = function (id, s) { var c = BRAIN_CB[id]; if (c) { c.acc += s; c.onText(cleanReply(c.acc)); } };
+self.brainDone = function (id, all) { var c = BRAIN_CB[id]; if (!c) return; delete BRAIN_CB[id]; c.resolve(all); };
+function nativeStat() { var st = BRAIN.nstat || (self.AndroidBrain ? AndroidBrain.status() : 'none'); return st === 'copying' || st === 'copy' ? 'нейросеть распаковывается: ' + (BRAIN.npct || 0) + '% (только в первый раз)' : st === 'loading' ? 'нейросеть просыпается…' : st === 'error' ? 'нейросеть не запустилась' : ''; }
 function brainInit() {
   if (BRAIN.tried) return; BRAIN.tried = true;
+  try { BRAIN.native = !!(self.AndroidBrain && AndroidBrain.present()); if (BRAIN.native) AndroidBrain.prepare(); } catch (e) { BRAIN.native = false; }
   try { if (self.claude && claude.use) claude.use('sample').then(function (s) { if (s) BRAIN.claude = s; }).catch(function () { }); } catch (e) { }
   // the neural network that comes with the Android app: is it here?
-  if (location.protocol !== 'file:') fetch('llm/brain.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { BRAIN.locOk = !!(j && j.dtype); if (j) BRAIN.dtype = j.dtype; }).catch(function () { BRAIN.locOk = false; });
+  if (location.protocol !== 'file:') fetch('llm/brain.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { BRAIN.locOk = !!(j && j.dtype); if (j) { BRAIN.dtype = j.dtype; BRAIN.model = j.model; BRAIN.nosys = !!j.nosys; } }).catch(function () { BRAIN.locOk = false; });
   else BRAIN.locOk = false;
 }
-function brainName() { return BRAIN.claude ? 'Claude' : BRAIN.locOk ? 'нейросеть в телефоне' : 'правила игры'; }
+function brainName() { return BRAIN.claude ? 'Claude' : BRAIN.native ? (AndroidBrain.status() === 'ready' ? 'нейросеть в телефоне' : 'правила игры, пока ' + nativeStat()) : BRAIN.locOk ? 'нейросеть в телефоне' : 'правила игры'; }
 function localLLM(onProgress) {
   if (BRAIN.loc) return BRAIN.loc;
   BRAIN.loc = import('./llm/transformers.min.js').then(function (T) {
     T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('llm/models/', location.href).href;
     T.env.backends.onnx.wasm.wasmPaths = new URL('llm/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
     var seen = {};
-    return T.pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: BRAIN.dtype || 'q8', progress_callback: function (p) { if (p && p.status === 'progress' && p.file && /onnx/.test(p.file)) { var k = Math.round(p.progress || 0); if (seen.k !== k) { seen.k = k; onProgress && onProgress('Просыпается мозг жителей: ' + k + '%'); } } } })
+    return T.pipeline('text-generation', BRAIN.model || 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: BRAIN.dtype || 'q8', progress_callback: function (p) { if (p && p.status === 'progress' && p.file && /onnx/.test(p.file)) { var k = Math.round(p.progress || 0); if (seen.k !== k) { seen.k = k; onProgress && onProgress('Просыпается мозг жителей: ' + k + '%'); } } } })
       .then(function (gen) { return { T: T, gen: gen }; });
   });
   BRAIN.loc.catch(function () { BRAIN.loc = null; BRAIN.locOk = false; });
@@ -13452,6 +13459,7 @@ function personCard(p) {
   var R0 = G.rivals && G.rivals.list.slice().sort(function (a, b) { return b.pow - a.pow; })[0]; if (R0 && R0.last) lines.push('Политик ' + R0.name + ' недавно говорил: «' + R0.last.text + '».');
   return lines.join('\n');
 }
+var LOCAL_RULES = 'Ты — живой человек, житель провинции. Говори только от своего имени, по-русски, коротко (1–2 предложения), просто и по-житейски, как в разговоре на улице. Никогда не говори, что ты ИИ или помощник, не предлагай помощь. Отвечай на сам вопрос.';
 var BRAIN_RULES = 'Ты играешь роль жителя в экономической игре «Провинция». Отвечай ТОЛЬКО как этот человек: от первого лица, по-русски, живо и разговорно, 1–3 коротких предложения. Не говори, что ты ИИ или персонаж игры. Не выдумывай чисел, которых нет ниже. Если тебе не доверяют — отвечай суше и осторожнее; если уважают — теплее. Простой человек говорит проще, умный — точнее. Можно шутить, спорить, отказываться — как живой человек. Если тебя оскорбили — обидься.';
 // how the words of the player touch the trust (for the brains that do not judge it themselves)
 function wordsTrust(q) {
@@ -13491,13 +13499,22 @@ function brainAsk(p, q, onText, onStatus) {
     return BRAIN.claude.json(turns, { modelTier: 'quick', cache: false }).then(function (r) { var a = cleanReply(r && r.reply); onText(a); return { a: a, d: clamp(Number(r && r.trust) || 0, -3, 3) }; })
       .catch(function (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled' || e.code === 'not_declared')) BRAIN.claude = null; var a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) }; });
   }
+  if (BRAIN.native && AndroidBrain.status() === 'ready') {
+    var sysN = LOCAL_RULES + '\n\nКто ты:\n' + card + '\n\nПример, как ты говоришь:\n— Как жизнь?\n— Да помаленьку. Работы выше крыши, а зарплата всё та же.';
+    var mN = [{ role: 'system', content: sysN }]; hist.forEach(function (x) { mN.push({ role: 'user', content: x.q }); mN.push({ role: 'assistant', content: x.a }); }); mN.push({ role: 'user', content: q });
+    onStatus && onStatus('думает…');
+    return new Promise(function (res) { var id = BRAIN_ID++; BRAIN_CB[id] = { acc: '', onText: onText, resolve: res }; AndroidBrain.ask(id, JSON.stringify(mN), 90); }).then(function (all) {
+      var a = cleanReply(all || ''); if (!all || /ИИ|искусствен|языков(ая|ой) модел|assistant|помочь вам|чем могу помочь/i.test(a) || a.trim() === q.trim() || a.length < 2) a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) };
+    });
+  }
   if (BRAIN.locOk) {
     return localLLM(onStatus).then(function (L) {
       onStatus && onStatus('думает…');
-      var msgs = [{ role: 'system', content: BRAIN_RULES + '\n\nКто ты:\n' + card }]; hist.forEach(function (x) { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: x.a }); }); msgs.push({ role: 'user', content: q });
+      var sys = LOCAL_RULES + '\n\nКто ты:\n' + card + '\n\nПример, как ты говоришь:\n— Как жизнь?\n— Да помаленьку. Работы выше крыши, а зарплата всё та же.\n— Что думаете о новом мосте?\n— Мост — дело хорошее. Только дороги к нему так и не сделали.';
+      var msgs = BRAIN.nosys ? [{ role: 'user', content: sys }, { role: 'assistant', content: 'Понял.' }] : [{ role: 'system', content: sys }]; hist.forEach(function (x) { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: x.a }); }); msgs.push({ role: 'user', content: q });
       var acc = '', streamer = new L.T.TextStreamer(L.gen.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: function (t) { acc += t; onText(cleanReply(acc)); } });
       return L.gen(msgs, { max_new_tokens: 90, do_sample: true, temperature: 0.7, top_p: 0.9, repetition_penalty: 1.15, streamer: streamer }).then(function (out) {
-        var g = out && out[0] && out[0].generated_text, a = cleanReply(Array.isArray(g) ? g[g.length - 1].content : acc); if (/ИИ|искусствен|языков(ая|ой) модел|assistant/i.test(a)) a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) };
+        var g = out && out[0] && out[0].generated_text, a = cleanReply(Array.isArray(g) ? g[g.length - 1].content : acc); if (/ИИ|искусствен|языков(ая|ой) модел|assistant|помочь вам|чем могу помочь/i.test(a) || a.trim() === q.trim() || a.length < 2) a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) };
       });
     }).catch(function () { var a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) }; });
   }

@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
     });
     web.setWebChromeClient(new WebChromeClient());
+    try { web.addJavascriptInterface(new Brain(this, web), "AndroidBrain"); } catch (Throwable t) { }
     setContentView(web);
     hideBars();
     if (b != null) web.restoreState(b); else web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
