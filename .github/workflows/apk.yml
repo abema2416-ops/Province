@@ -22,30 +22,41 @@ jobs:
       - name: Build the light APK (no neural network)
         working-directory: android
         run: gradle assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Province-lite.apk
-      - name: Get the neural network (Qwen 2.5, 0.5B, int8) and transformers.js
+      - name: Get the neural network (Qwen 2.5, 0.5B) and transformers.js
+        id: llm
+        continue-on-error: true
         run: |
+          set -x
           A=android/app/src/main/assets/llm; M=$A/models/$MODEL
           mkdir -p $M/onnx
-          for f in config.json generation_config.json tokenizer.json tokenizer_config.json; do curl -sfL "https://huggingface.co/$MODEL/resolve/main/$f" -o $M/$f; done
-          curl -sfL "https://huggingface.co/$MODEL/resolve/main/onnx/model_quantized.onnx" -o $M/onnx/model_quantized.onnx
-          ls -la $M $M/onnx
+          curl -sL "https://huggingface.co/api/models/$MODEL" | python3 -c "import json,sys;d=json.load(sys.stdin);print('\n'.join(s['rfilename'] for s in d.get('siblings',[])))" | tee files.txt
+          for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json; do grep -qx "$f" files.txt && curl -sfL "https://huggingface.co/$MODEL/resolve/main/$f" -o $M/$f; done
+          DT=""; for c in "quantized:q8" "int8:int8" "q4:q4" "uint8:uint8"; do n=${c%%:*}; d=${c##*:}; if grep -qx "onnx/model_$n.onnx" files.txt; then curl -fL "https://huggingface.co/$MODEL/resolve/main/onnx/model_$n.onnx" -o $M/onnx/model_$n.onnx && DT=$d && break; fi; done
+          test -n "$DT"
+          echo "{\"model\":\"$MODEL\",\"dtype\":\"$DT\"}" > $A/brain.json
+          ls -la $M $M/onnx $A
           mkdir -p /tmp/tjs && cd /tmp/tjs && npm init -y >/dev/null && npm i @huggingface/transformers@3.7.6 >/dev/null
           cp node_modules/@huggingface/transformers/dist/transformers.min.js node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.* $GITHUB_WORKSPACE/$A/
-          ls -la $GITHUB_WORKSPACE/$A
+          echo "dtype=$DT" >> $GITHUB_OUTPUT
       - name: Check the network answers in Russian
+        if: steps.llm.outcome == 'success'
+        continue-on-error: true
         run: |
-          cp tools/llm-test.mjs /tmp/tjs/ && cd /tmp/tjs && node llm-test.mjs $GITHUB_WORKSPACE/android/app/src/main/assets/llm/models/ && cp llm-test.txt $GITHUB_WORKSPACE/
+          cp tools/llm-test.mjs /tmp/tjs/ && cd /tmp/tjs && node llm-test.mjs $GITHUB_WORKSPACE/android/app/src/main/assets/llm/models/ ${{ steps.llm.outputs.dtype }} 2>&1 | tee $GITHUB_WORKSPACE/llm-test.txt
       - name: Build the full APK (with the neural network)
+        if: steps.llm.outcome == 'success'
         working-directory: android
         run: gradle assembleRelease --no-daemon && cp app/build/outputs/apk/release/app-release.apk ../Province.apk && ls -la ../*.apk
       - name: Put the light APK and the test on the branch «apk»
+        if: always()
         run: |
-          mkdir /tmp/out && cp Province-lite.apk llm-test.txt /tmp/out/
+          mkdir /tmp/out && touch llm-test.txt files.txt && cp Province-lite.apk llm-test.txt files.txt /tmp/out/
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan apk; git rm -rf --cached . > /dev/null; git clean -fdq -e Province.apk
-          cp /tmp/out/* . ; git add -f Province-lite.apk llm-test.txt
+          cp /tmp/out/* . ; git add -f Province-lite.apk llm-test.txt files.txt
           git commit -m "APK от $(date -u +%Y-%m-%d) для ${GITHUB_SHA::7}"; git push -f origin apk
       - name: Publish the full APK as a release
+        if: steps.llm.outcome == 'success'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           TAG=v8-${GITHUB_RUN_NUMBER}

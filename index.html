@@ -13416,7 +13416,7 @@ function brainInit() {
   if (BRAIN.tried) return; BRAIN.tried = true;
   try { if (self.claude && claude.use) claude.use('sample').then(function (s) { if (s) BRAIN.claude = s; }).catch(function () { }); } catch (e) { }
   // the neural network that comes with the Android app: is it here?
-  if (location.protocol !== 'file:') fetch('llm/models/onnx-community/Qwen2.5-0.5B-Instruct/config.json', { method: 'GET' }).then(function (r) { BRAIN.locOk = r.ok; }).catch(function () { BRAIN.locOk = false; });
+  if (location.protocol !== 'file:') fetch('llm/brain.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { BRAIN.locOk = !!(j && j.dtype); if (j) BRAIN.dtype = j.dtype; }).catch(function () { BRAIN.locOk = false; });
   else BRAIN.locOk = false;
 }
 function brainName() { return BRAIN.claude ? 'Claude' : BRAIN.locOk ? 'нейросеть в телефоне' : 'правила игры'; }
@@ -13426,7 +13426,7 @@ function localLLM(onProgress) {
     T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('llm/models/', location.href).href;
     T.env.backends.onnx.wasm.wasmPaths = new URL('llm/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
     var seen = {};
-    return T.pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: 'q8', progress_callback: function (p) { if (p && p.status === 'progress' && p.file && /onnx/.test(p.file)) { var k = Math.round(p.progress || 0); if (seen.k !== k) { seen.k = k; onProgress && onProgress('Просыпается мозг жителей: ' + k + '%'); } } } })
+    return T.pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: BRAIN.dtype || 'q8', progress_callback: function (p) { if (p && p.status === 'progress' && p.file && /onnx/.test(p.file)) { var k = Math.round(p.progress || 0); if (seen.k !== k) { seen.k = k; onProgress && onProgress('Просыпается мозг жителей: ' + k + '%'); } } } })
       .then(function (gen) { return { T: T, gen: gen }; });
   });
   BRAIN.loc.catch(function () { BRAIN.loc = null; BRAIN.locOk = false; });
