@@ -6577,10 +6577,10 @@ function drawFacade(g, L, f, R) {
   }
 }
 // ---- the people on the street ----------------------------------------------------------------------------------------------------------
-var NAMES_M = ['Сергей', 'Иван', 'Ильдар', 'Пётр', 'Олег', 'Тимур', 'Андрей', 'Рустам', 'Виктор', 'Николай', 'Артём', 'Денис', 'Фарид', 'Михаил', 'Юрий', 'Геннадий'];
-var NAMES_F = ['Нина', 'Ольга', 'Светлана', 'Айгуль', 'Марина', 'Галина', 'Дарья', 'Наталья', 'Зарина', 'Елена', 'Валентина', 'Алина', 'Людмила', 'Ксения', 'Татьяна', 'Камила'];
-var PATR_M = ['Петрович', 'Иванович', 'Николаевич', 'Сергеевич', 'Михайлович'], PATR_F = ['Петровна', 'Ивановна', 'Николаевна', 'Сергеевна', 'Михайловна'];
-var SURN = ['Смирнов', 'Ковалёв', 'Морозов', 'Сафин', 'Белов', 'Захаров', 'Каримов', 'Орлов', 'Яковлев', 'Гусев', 'Абдуллаев', 'Лебедев'];
+var NAMES_M = ['Сергей', 'Иван', 'Ильдар', 'Пётр', 'Олег', 'Тимур', 'Андрей', 'Рустам', 'Виктор', 'Николай', 'Артём', 'Денис', 'Фарид', 'Михаил', 'Юрий', 'Геннадий', 'Александр', 'Алексей', 'Анатолий', 'Антон', 'Аркадий', 'Арсений', 'Богдан', 'Борис', 'Вадим', 'Валентин', 'Валерий', 'Василий', 'Виталий', 'Владимир', 'Владислав', 'Всеволод', 'Вячеслав', 'Георгий', 'Глеб', 'Григорий', 'Даниил', 'Дмитрий', 'Евгений', 'Егор', 'Захар', 'Игорь', 'Илья', 'Кирилл', 'Константин', 'Лев', 'Леонид', 'Максим', 'Марат', 'Матвей', 'Никита', 'Павел', 'Роман', 'Ростислав', 'Руслан', 'Святослав', 'Семён', 'Станислав', 'Степан', 'Фёдор', 'Филипп', 'Эдуард', 'Ярослав', 'Азат', 'Айдар', 'Алишер', 'Бахтияр', 'Дамир', 'Жасур', 'Ильнур', 'Камиль', 'Наиль', 'Ринат', 'Равиль', 'Тагир', 'Улугбек', 'Шамиль', 'Эльдар', 'Анвар', 'Бекзод', 'Санжар', 'Ахмед', 'Марсель', 'Тимофей', 'Яков', 'Эрик', 'Гордей', 'Мирон', 'Платон'];
+var NAMES_F = ['Нина', 'Ольга', 'Светлана', 'Айгуль', 'Марина', 'Галина', 'Дарья', 'Наталья', 'Зарина', 'Елена', 'Валентина', 'Алина', 'Людмила', 'Ксения', 'Татьяна', 'Камила', 'Анна', 'Мария', 'Екатерина', 'Анастасия', 'Виктория', 'Полина', 'Софья', 'Вера', 'Надежда', 'Любовь', 'Ирина', 'Юлия', 'Евгения', 'Алёна', 'Алла', 'Анжела', 'Валерия', 'Варвара', 'Василиса', 'Вероника', 'Диана', 'Ева', 'Жанна', 'Зоя', 'Злата', 'Инна', 'Кира', 'Кристина', 'Лариса', 'Лидия', 'Лилия', 'Майя', 'Маргарита', 'Милана', 'Нелли', 'Оксана', 'Раиса', 'Регина', 'Римма', 'Сабина', 'Тамара', 'Ульяна', 'Эльвира', 'Яна', 'Арина', 'Гульнара', 'Диляра', 'Динара', 'Лейла', 'Малика', 'Нигора', 'Румия', 'Сабрина', 'Феруза', 'Шахноза', 'Эльмира', 'Ясмина', 'Альбина', 'Гузель', 'Лола', 'Мадина', 'Асель', 'Василина', 'Таисия', 'Агата', 'Стефания', 'Мирослава', 'Есения'];
+var PATR_M = ['Петрович', 'Иванович', 'Николаевич', 'Сергеевич', 'Михайлович', 'Александрович', 'Алексеевич', 'Андреевич', 'Борисович', 'Васильевич', 'Викторович', 'Владимирович', 'Геннадьевич', 'Григорьевич', 'Дмитриевич', 'Евгеньевич', 'Игоревич', 'Ильич', 'Константинович', 'Леонидович', 'Максимович', 'Олегович', 'Павлович', 'Романович', 'Семёнович', 'Степанович', 'Фёдорович', 'Юрьевич', 'Рустамович', 'Тимурович', 'Маратович', 'Ринатович', 'Анварович', 'Каримович', 'Фаридович'], PATR_F = ['Петровна', 'Ивановна', 'Николаевна', 'Сергеевна', 'Михайловна', 'Александровна', 'Алексеевна', 'Андреевна', 'Борисовна', 'Васильевна', 'Викторовна', 'Владимировна', 'Геннадьевна', 'Григорьевна', 'Дмитриевна', 'Евгеньевна', 'Игоревна', 'Ильинична', 'Константиновна', 'Леонидовна', 'Максимовна', 'Олеговна', 'Павловна', 'Романовна', 'Семёновна', 'Степановна', 'Фёдоровна', 'Юрьевна', 'Рустамовна', 'Тимуровна', 'Маратовна', 'Ринатовна', 'Анваровна', 'Каримовна', 'Фаридовна'];
+var SURN = ['Смирнов', 'Ковалёв', 'Морозов', 'Сафин', 'Белов', 'Захаров', 'Каримов', 'Орлов', 'Яковлев', 'Гусев', 'Абдуллаев', 'Лебедев', 'Иванов', 'Кузнецов', 'Попов', 'Васильев', 'Петров', 'Соколов', 'Михайлов', 'Новиков', 'Фёдоров', 'Волков', 'Алексеев', 'Степанов', 'Семёнов', 'Павлов', 'Голубев', 'Виноградов', 'Богданов', 'Воробьёв', 'Фролов', 'Медведев', 'Беляев', 'Тарасов', 'Беляков', 'Комаров', 'Киселёв', 'Макаров', 'Андреев', 'Ильин', 'Гаврилов', 'Никитин', 'Соловьёв', 'Тимофеев', 'Афанасьев', 'Власов', 'Маслов', 'Исаев', 'Тихонов', 'Аксёнов', 'Гаврилин', 'Родионов', 'Котов', 'Горбунов', 'Кудряшов', 'Быков', 'Зуев', 'Третьяков', 'Савельев', 'Панов', 'Рыбаков', 'Суворов', 'Абрамов', 'Воронов', 'Мухин', 'Архипов', 'Трофимов', 'Мартынов', 'Емельянов', 'Горшков', 'Чернов', 'Овчинников', 'Селезнёв', 'Панфилов', 'Копылов', 'Михеев', 'Галкин', 'Назаров', 'Лобанов', 'Лукин', 'Белоусов', 'Потапов', 'Некрасов', 'Хохлов', 'Жданов', 'Наумов', 'Шилов', 'Воронцов', 'Ермаков', 'Дроздов', 'Игнатьев', 'Савин', 'Логинов', 'Сафонов', 'Капустин', 'Кириллов', 'Моисеев', 'Елисеев', 'Кошелев', 'Костин', 'Горбачёв', 'Орехов', 'Ефимов', 'Исаков', 'Евдокимов', 'Калашников', 'Кабанов', 'Носков', 'Юдин', 'Кулагин', 'Лапин', 'Прохоров', 'Нестеров', 'Харитонов', 'Агафонов', 'Муравьёв', 'Ларионов', 'Федосеев', 'Зимин', 'Пахомов', 'Шубин', 'Игнатов', 'Филатов', 'Крюков', 'Рогов', 'Кулаков', 'Терентьев', 'Молчанов', 'Владимиров', 'Артемьев', 'Гурьев', 'Зиновьев', 'Гришин', 'Кононов', 'Дементьев', 'Ситников', 'Симонов', 'Мишин', 'Фадеев', 'Комиссаров', 'Мамонтов', 'Носов', 'Гуляев', 'Шаров', 'Устинов', 'Вишняков', 'Евсеев', 'Лаврентьев', 'Брагин', 'Константинов', 'Корнилов', 'Авдеев', 'Зыков', 'Бирюков', 'Шарапов', 'Никонов', 'Щукин', 'Дьячков', 'Одинцов', 'Сазонов', 'Якушев', 'Красильников', 'Гордеев', 'Самойлов', 'Князев', 'Беспалов', 'Уваров', 'Шашков', 'Бобылёв', 'Доронин', 'Белозёров', 'Рожков', 'Самсонов', 'Мясников', 'Лихачёв', 'Буров', 'Сысоев', 'Фомичёв', 'Русаков', 'Стрелков', 'Гущин', 'Тетерин', 'Колобов', 'Субботин', 'Фокин', 'Блохин', 'Селиверстов', 'Пестов', 'Кондратьев', 'Силин', 'Меркушев', 'Лыткин', 'Туров', 'Юсупов', 'Рахимов', 'Хасанов', 'Насыров', 'Гарипов', 'Валиев', 'Ахметов', 'Зарипов', 'Шарипов', 'Мирзоев', 'Алиев', 'Исмаилов', 'Хакимов', 'Турсунов', 'Расулов', 'Султанов', 'Мусин', 'Галиев', 'Ибрагимов', 'Нуриев'];
 var ROLES = {
   pension: { m: 'пенсионер', f: 'пенсионерка', old: true, pal: { shirt: '#7a6a5a', shirtS: '#5a4a3a', pants: '#3a3a40', hair: '#c8c8c8', hairH: '#e8e8e8' } },
   worker: { m: 'рабочий', f: 'рабочая', pal: { shirt: '#e8742a', shirtS: '#b8541a', pants: '#2a3a5a', cap: '#f2c418' } },
@@ -11064,7 +11064,7 @@ var STAFF_KIND = {
 };
 function hero() {
   if (G.hero) return G.hero; var R = mulberry((G.seed | 0) + 1977), born = START_YEAR - 30;
-  G.hero = { born: born, health: 100, dies: (2075 - START_YEAR) * 360 + Math.floor(R() * 5.6 * 360), staff: [], heir: null, gen: 1, rulers: [{ n: G.player.name, from: START_DAY }], warned: {}, cand: null, candDay: -999, ended: null, look: null };
+  G.hero = { born: born, health: 100, dies: 49 * 360 + Math.floor(R() * 5.6 * 360), staff: [], heir: null, gen: 1, rulers: [{ n: G.player.name, from: START_DAY }], warned: {}, cand: null, candDay: -999, ended: null, look: null };
   return G.hero;
 }
 function sx(m, f) { return G && G.player && G.player.sex === 'f' ? f : m; }
@@ -13042,7 +13042,11 @@ function mindGifts(p) {
 function mindSkill(p) { return (0.6 + 0.4 * (p.iq - 70) / 60) * (1 + 0.25 * p.ed) * (0.8 + 0.4 * p.C) * (1 + clamp(pAge(p) - 20, 0, 25) * 0.012); }
 function mindIncome(p) { var k = ROLE_PAY[p.r] || 1, base = 700 * priceIdx(); if (p.r === 'biz') k *= 0.4 + mindSkill(p) * 1.3; return Math.round(base * k * (p.job || p.r === 'pension' || p.r === 'student' || p.r === 'mother' || p.r === 'jobless' ? mindSkill(p) : 1)); }
 function wealthWord(p) { var w = p.w / priceIdx(); return w > 400e3 ? 'богатая' : w > 120e3 ? 'зажиточная' : w > 30e3 ? 'средняя' : w > 5e3 ? 'небогатая' : 'бедная'; }
-var _newPerson2 = newPerson; newPerson = function (ti, R, o) { var p = _newPerson2(ti, R, o); if (G.mind) mindGifts(p); return p; };
+var _newPerson2 = newPerson; newPerson = function (ti, R, o) {
+  var p = _newPerson2(ti, R, o);
+  if (G.mind) { var used = {}; G.mind.people.forEach(function (q) { used[q.n + ' ' + famKey(q)] = 1; }); for (var t = 0; t < 8 && used[p.n + ' ' + famKey(p)]; t++) p.s = pick(SURN, R()) + (p.f ? 'а' : ''); mindGifts(p); }
+  return p;
+};
 var _mindInit2 = mindInit; mindInit = function () { _mindInit2(); G.mind.people.forEach(mindGifts); };
 // ---- the strict month: money, work, housing, leaving — by rank, not by dice ----
 var _mindMonth2 = mindMonth;
@@ -13093,6 +13097,173 @@ var _mindLife2 = mindLife; mindLife = function (p) {
   var add = ' ' + (p.r === 'student' ? '' : p.ed === 2 ? V(p, 'Окончил университет.', 'Окончила университет.') : p.ed === 1 ? V(p, 'Окончил колледж.', 'Окончила колледж.') : V(p, 'Учился только в школе.', 'Училась только в школе.')) + ' Семья ' + F.n + 'ых у нас ' + wealthWord(p) + (F.old ? ', род старый, известный.' : '.');
   return s + add;
 };
+
+
+// ============================================================================================
+// A BIGGER GAME: the country you serve, the year you start in (1930–2026), the inventions of
+// the eras, achievements, and at the top — the strategy of the country: the economy (GDP,
+// budget), military factories, the army, the air force and the fleet, research by years.
+// ============================================================================================
+var COUNTRIES = [
+  { k: 'rep', n: 'Республика', hd: 'РЕСПУБЛИКА', d: 'Обычная страна: всего понемногу.', iq: 0, edu: 0, money: 1, sci: 1, army: 24, gdpK: 1, birth: 0, temper: 0, ftr: 1, navy: 0.6 },
+  { k: 'alv', n: 'Технократия Альвен', hd: 'ТЕХНОКРАТИЯ АЛЬВЕН', d: 'Учёные и инженеры: люди образованнее, наука быстрее, но армия мала и всё дорого.', iq: 7, edu: 0.45, money: 0.85, sci: 1.5, army: 14, gdpK: 1.3, birth: -0.3, temper: -0.1, ftr: 1.2, navy: 0.5 },
+  { k: 'stp', n: 'Степной союз', hd: 'СТЕПНОЙ СОЮЗ', d: 'Нефть и простор: денег больше, большая армия, много детей, но учёных мало.', iq: -3, edu: -0.35, money: 1.3, sci: 0.8, army: 34, gdpK: 0.9, birth: 0.5, temper: 0.2, ftr: 0.9, navy: 0.2 },
+  { k: 'isl', n: 'Островная федерация', hd: 'ОСТРОВНАЯ ФЕДЕРАЦИЯ', d: 'Торговля и флот: сильный флот, богатые порты, хорошее образование.', iq: 3, edu: 0.2, money: 1.1, sci: 1.1, army: 16, gdpK: 1.2, birth: -0.1, temper: -0.05, ftr: 1, navy: 1.6 },
+  { k: 'mnt', n: 'Горная конфедерация', hd: 'ГОРНАЯ КОНФЕДЕРАЦИЯ', d: 'Горы и крепости: оборона сильнее, люди упорные, но земли мало.', iq: 2, edu: 0.1, money: 0.95, sci: 1, army: 20, gdpK: 1.05, birth: 0, temper: -0.1, ftr: 1, navy: 0.1, def: 0.3 },
+  { k: 'sth', n: 'Южная республика', hd: 'ЮЖНАЯ РЕСПУБЛИКА', d: 'Тёплые края и поля: дешёвый хлеб, много людей, но страна беднее.', iq: -2, edu: -0.2, money: 0.8, sci: 0.85, army: 22, gdpK: 0.75, birth: 0.6, temper: 0.15, ftr: 0.9, navy: 0.7 },
+];
+function country() { var k = (G && G.country) || 'rep'; return COUNTRIES.filter(function (c) { return c.k === k; })[0] || COUNTRIES[0]; }
+function curYear() { return dateParts(dayNow()).y; }
+// ---- the eras: what has been invented by the year ----
+var ERA = { airfield: 1925, aircraft_plant: 1930, airport: 1935, airbase: 1936, aa: 1935, skyscraper: 1931, tower: 1955, supermarket: 1950, mall: 1965, car_dealer: 1925, rocket_plant: 1950, science_center: 1950, observatory: 1930,
+  it_park: 1990, datacenter: 1996, solar: 1978, wind: 1985, gasplant: 1950, desal: 1965, drip: 1965, oilrig: 1950, gasrig: 1960, drone_works: 2008, fusion_plant: 2035, greenhouse: 1950, treatment: 1935, bank: 1900, car_plant: 1930 };
+var _placeProblemE = placeProblem; placeProblem = function (type, x, y) { var Y = ERA[type]; if (Y && G && !G.demo && curYear() < Y) return 'Ещё не изобретено: появится около ' + Y + ' года'; return _placeProblemE(type, x, y); };
+function eraNews(day) { var y = curYear(); if (G.eraSeen === undefined) G.eraSeen = y; if (y <= G.eraSeen) return; for (var k in ERA) if (ERA[k] > G.eraSeen && ERA[k] <= y && BT[k]) addNews('🔬 Новое изобретение (' + ERA[k] + '): теперь можно строить «' + BT[k].name + '».', 'good'); TECH.forEach(function (t) { if (t.y > G.eraSeen && t.y <= y) addNews('🔬 В мире появилось: ' + t.n + '. Президент может начать исследование.', 'gov'); }); G.eraSeen = y; }
+// the year, the country — set before the map is made
+var _newGameG = newGame; newGame = function (o) {
+  var demo = o.seed === 20270501; START_YEAR = demo ? 2026 : (o.year || APP.newYear || 2026);
+  var g = _newGameG(o); if (demo) return g;
+  g.year0 = START_YEAR; g.country = o.country || APP.newCountry || 'rep';
+  var C = COUNTRIES.filter(function (c) { return c.k === g.country; })[0] || COUNTRIES[0]; g.money = Math.round(g.money * C.money); g.start = g.money; g.goal.worth = Math.round(g.goal.worth * C.money);
+  return g;
+};
+var _startGameG = startGame; startGame = function (g, fresh) { START_YEAR = g.year0 || 2026; _startGameG(g, fresh); };
+// the people: the country and the era change education and gifts
+var _famG = fam; fam = function (p) { var M = mind(), had = M.fams && M.fams[famKey(p)], F = _famG(p); if (!had) F.iq += country().iq; return F; };
+var _mindGiftsG = mindGifts; mindGifts = function (p) {
+  if (p.iq !== undefined) return p;
+  var C0 = p.C, era = clamp((START_YEAR - 2026) * 0.012, -1.2, 0); p.C = clamp(p.C + (country().edu + era) * 0.8, 0, 1.4);   // a stronger push to study, a weaker one in old times
+  _mindGiftsG(p); p.C = C0; return p;
+};
+// the letter carries the name of the country
+var _showLetterG = showLetter; showLetter = function (first) { _showLetterG(first); var m = $('#modal'); if (!m || !G) return; var C = country(); if (C.k === 'rep') return; m.querySelectorAll('div').forEach(function (d) { if (d.childNodes.length === 1 && d.textContent === 'РЕСПУБЛИКА') d.textContent = C.hd; }); };
+// ---- the strategy of the country ----
+var TECH = [
+  { k: 'tank1', n: 'Лёгкие танки', y: 1930, m: 4, fx: { tank: 0.15 } }, { k: 'radio', n: 'Радиосвязь в войсках', y: 1932, m: 4, fx: { army: 0.06 } },
+  { k: 'radar', n: 'Радар', y: 1938, m: 6, fx: { ftr: 0.2 } }, { k: 'tank2', n: 'Средние танки', y: 1940, m: 6, fx: { tank: 0.25 } },
+  { k: 'jet', n: 'Реактивный двигатель', y: 1944, m: 8, fx: { ftr: 0.35, bmb: 0.2 } }, { k: 'heli', n: 'Вертолёты', y: 1950, m: 6, fx: { army: 0.08 } },
+  { k: 'nuke', n: 'Атомная энергия', y: 1954, m: 10, fx: { gdp: 0.004 } }, { k: 'missile', n: 'Ракеты', y: 1957, m: 10, fx: { bmb: 0.3, aa: 0.3 } },
+  { k: 'sat', n: 'Спутники', y: 1960, m: 8, fx: { sci: 0.15, gdp: 0.002 } }, { k: 'comp', n: 'Компьютеры', y: 1965, m: 8, fx: { gdp: 0.004, sci: 0.15 } },
+  { k: 'mbt', n: 'Основной боевой танк', y: 1970, m: 8, fx: { tank: 0.3 } }, { k: 'stealth', n: 'Самолёты-невидимки', y: 1985, m: 12, fx: { ftr: 0.4, bmb: 0.3 } },
+  { k: 'net', n: 'Интернет', y: 1993, m: 8, fx: { gdp: 0.006 } }, { k: 'gps', n: 'Спутниковая навигация', y: 1995, m: 6, fx: { army: 0.1, bmb: 0.15 } },
+  { k: 'drone', n: 'Ударные дроны', y: 2008, m: 8, fx: { bmb: 0.3, army: 0.08 } }, { k: 'ai', n: 'Искусственный интеллект', y: 2020, m: 12, fx: { gdp: 0.008, sci: 0.25 } },
+];
+var EQUIP = [['inf', 'Стрелковое оружие', 40, 0.4e6], ['tank', 'Танки', 6, 4e6], ['ftr', 'Истребители', 3, 8e6], ['bmb', 'Бомбардировщики', 1.5, 14e6], ['ship', 'Корабли', 0.15, 120e6]];   // [key, name, made per factory per month, cost of one]
+function mil() {
+  var N = G.nation; if (!N) return null;
+  if (!N.mil) { var C = country(), y = START_YEAR, k = y < 1945 ? 0.5 : y < 1990 ? 0.8 : 1; N.mil = { fac: Math.round(10 + C.army * 0.3), lines: { inf: 3, tank: 3, ftr: 3, bmb: 1, ship: 1 }, stock: { inf: 3000, tank: Math.round(C.army * 25 * k), ftr: Math.round(C.army * 9 * C.ftr), bmb: Math.round(C.army * 3), ship: Math.round(20 * C.navy) }, tech: { done: {}, cur: null, left: 0 } };
+    TECH.forEach(function (t) { if (t.y <= y - 3) N.mil.tech.done[t.k] = 1; }); }
+  return N.mil;
+}
+function techFx(key) { var M = mil(), s = 0; if (!M) return 0; TECH.forEach(function (t) { if (M.tech.done[t.k] && t.fx[key]) s += t.fx[key]; }); return s; }
+function airPower(M) { return M.stock.ftr * (1 + techFx('ftr')) * country().ftr; }
+function enemyAir(i) { var nb = car().nb[i]; return (nb ? nb.army : 40) * 3.2 * (1 + Math.max(0, curYear() - 1940) * 0.01); }
+function armyPower() { var N = G.nation, M = mil(); return N.army.div * (1 + Math.min(1, M.stock.tank / Math.max(1, N.army.div * 40)) * (0.5 + techFx('tank'))) * (1 + techFx('army')) * (1 + (country().def || 0)) * Math.min(1, M.stock.inf / Math.max(1, N.army.div * 120)); }
+function milMonth(day) {
+  var N = G.nation, M = mil(); if (!M) return; var sci = (N.spend.science || 0.1) * 10 * country().sci * (1 + techFx('sci'));
+  // factories make equipment; every unit is paid from the treasury
+  var tot = 0; for (var k in M.lines) tot += M.lines[k];
+  if (tot > M.fac) { var f = M.fac / tot; for (var k2 in M.lines) M.lines[k2] = Math.floor(M.lines[k2] * f); }
+  EQUIP.forEach(function (e) { var n = (M.lines[e[0]] || 0) * e[2] * (curYear() < 1945 && e[0] === 'ship' ? 0.6 : 1), cost = n * e[3] * priceIdx(); if (cost > 0 && N.treasury > cost * 3) { N.treasury -= cost; M.stock[e[0]] += n; } });
+  M.stock.inf = Math.max(0, M.stock.inf - N.army.div * 8);                                     // wear
+  // research
+  if (M.tech.cur) { M.tech.left -= 30 * clamp(sci, 0.4, 3); if (M.tech.left <= 0) { var T = TECH.filter(function (t) { return t.k === M.tech.cur; })[0]; M.tech.done[T.k] = day; M.tech.cur = null; if (T.fx.gdp) addMod('gdp', T.fx.gdp); addNews('🔬 Исследование завершено: ' + T.n + '.', 'good'); } }
+  // war: the air decides much — superiority in the air helps the front, bombers hit the enemy
+  if (N.war) {
+    var ea = enemyAir(N.war.i), ap = airPower(M), sup = ap / (ap + ea + 1), bomb = M.stock.bmb * (1 + techFx('bmb')) * sup;
+    N.war.front = clamp(N.war.front + (sup - 0.5) * 10 + Math.min(6, bomb / 40) + (armyPower() / Math.max(1, N.army.div) - 1) * 4, -100, 100);
+    M.stock.ftr = Math.max(0, Math.round(M.stock.ftr * (1 - 0.04 * (1.2 - sup)))); M.stock.bmb = Math.max(0, Math.round(M.stock.bmb * (1 - 0.05 * (1.2 - sup)))); M.stock.tank = Math.max(0, Math.round(M.stock.tank * 0.96)); M.stock.inf = Math.max(0, M.stock.inf - N.army.div * 30);
+    N.war.sup = sup; if (N.war.front >= 60) achGive('victory');
+  }
+}
+var _nationMonthG = nationMonth; nationMonth = function (day, S) { _nationMonthG(day, S); milMonth(day); };
+function careerArmy(body) {
+  var N = G.nation; if (!N) { body.appendChild(h('p', { class: 'note', text: 'Армия, авиация и экономика страны откроются, когда вы станете президентом.' })); return; }
+  nationRecount(); var M = mil(), C = country(), hist = N.gdpHist, g1 = hist.length > 12 ? hist[hist.length - 1] / Math.max(1, hist[hist.length - 13]) - 1 : 0, taxR = [0.16, 0.22, 0.28][N.tax] || 0.22, inc = N.gdp * taxR, armyCost = N.army.div * 70e6 * 12;
+  body.appendChild(h('p', { class: 'sec-title', text: 'ЭКОНОМИКА: ' + C.n.toUpperCase() + ', ' + curYear() + ' ГОД' }));
+  body.appendChild(kvLine([['ВВП', moneyShort(N.gdp) + '/год'], ['на человека', moneyShort(N.gdp / Math.max(1, N.pop))], ['рост за год', pct(g1, 1), g1 >= 0 ? 'pos' : 'neg'], ['доходы казны', moneyShort(inc) + '/год'], ['армия стоит', moneyShort(armyCost) + '/год'], ['казна', moneyShort(N.treasury), N.treasury >= 0 ? 'pos' : 'neg']]));
+  body.appendChild(h('p', { class: 'sec-title', text: 'ВОЕННЫЕ ЗАВОДЫ: ' + M.fac }));
+  body.appendChild(h('p', { class: 'note', text: 'Распределите заводы по линиям. Каждый месяц они выпускают технику, а казна за неё платит.' }));
+  var used = 0; for (var k in M.lines) used += M.lines[k];
+  var tb = h('table', { class: 'tbl' });
+  EQUIP.forEach(function (e) { tb.appendChild(h('tr', {}, [h('td', { text: e[1] }), h('td', { text: 'на складе: ' + num(Math.round(M.stock[e[0]])) }), h('td', { text: 'заводов: ' + (M.lines[e[0]] || 0) }),
+    h('td', {}, [h('button', { class: 'pbtn small', text: '−', onclick: function () { if (M.lines[e[0]] > 0) M.lines[e[0]]--; renderPanel(); } }), h('button', { class: 'pbtn small', text: '+', disabled: used >= M.fac ? true : null, onclick: function () { M.lines[e[0]] = (M.lines[e[0]] || 0) + 1; renderPanel(); } })])])); });
+  body.appendChild(tb);
+  var facCost = 0.6e9 * priceIdx();
+  body.appendChild(h('div', { class: 'acts' }, [h('button', { class: 'pbtn small', text: 'Построить военный завод · ' + moneyShort(facCost), onclick: function () { if (N.treasury < facCost) { toast('В казне не хватает денег.', 'bad'); return; } N.treasury -= facCost; M.fac++; toast('Военный завод построен: теперь их ' + M.fac + '.', 'good'); renderPanel(); } })]));
+  var ap = Math.round(airPower(M)), ar = Math.round(armyPower());
+  body.appendChild(h('p', { class: 'sec-title', text: 'СИЛЫ' }));
+  body.appendChild(kvLine([['дивизий', String(N.army.div)], ['сила армии', String(ar)], ['сила авиации', num(ap)], ['флот', num(M.stock.ship) + ' кораблей']]));
+  STATES.forEach(function (st, i) { var ea = Math.round(enemyAir(i)), sup = ap / (ap + ea + 1); body.appendChild(h('p', { class: 'note', text: st.n + ': авиация ' + num(ea) + ' → господство в воздухе было бы ' + Math.round(sup * 100) + '%' + (N.war && N.war.i === i ? ' (ИДЁТ ВОЙНА, фронт ' + Math.round(N.war.front) + ')' : '') })); });
+  body.appendChild(h('p', { class: 'sec-title', text: 'ИССЛЕДОВАНИЯ' }));
+  if (M.tech.cur) { var T = TECH.filter(function (t) { return t.k === M.tech.cur; })[0]; body.appendChild(h('p', { class: 'note', text: 'Идёт: ' + T.n + ' — осталось около ' + Math.max(1, Math.round(M.tech.left / 30 / clamp((N.spend.science || 0.1) * 10 * C.sci, 0.4, 3))) + ' мес. Быстрее — больше денег на науку.' })); }
+  var y = curYear(), list = h('div', { class: 'acts' });
+  TECH.forEach(function (t) { var done = M.tech.done[t.k], can = !done && !M.tech.cur && t.y <= y + 2; list.appendChild(h('button', { class: 'pbtn small' + (done ? ' on' : ''), disabled: can ? null : true, title: t.y + ' г.', text: (done ? '✓ ' : t.y > y + 2 ? '🔒 ' : '') + t.n + ' (' + t.y + ')', onclick: function () { M.tech.cur = t.k; M.tech.left = t.m * 30; toast('Начато исследование: ' + t.n + '.', 'good'); renderPanel(); } })); });
+  body.appendChild(list);
+}
+// ---- achievements ----
+var ACH = [
+  ['founder', 'Основатель', 'Поднять город в пустыне до 5 000 жителей'],
+  ['metro', 'Мегаполис', '250 000 жителей и 10 заводов: урбанизация'],
+  ['indus', 'Индустриализация', '20 промышленных зданий'],
+  ['avia', 'Авиация', 'Аэропорт и авиазавод в области'],
+  ['space', 'Космонавтика', 'Ракетный завод и обсерватория'],
+  ['eng', 'Инженерия', 'Канал, водохранилище и очистные сооружения'],
+  ['science', 'Развитие науки', 'Университет, научный центр и IT-парк'],
+  ['fusion', 'Термоядерный век', 'Построить термоядерную станцию'],
+  ['green', 'Зелёный край', '300 клеток озеленено'],
+  ['love', 'Народный любимец', 'Рейтинг 80% и выше'],
+  ['gov', 'Губернатор', 'Выиграть выборы губернатора'],
+  ['pres', 'Президент', 'Стать президентом'],
+  ['rich', 'Миллиардер', 'Капитал фонда в 5 раз больше начального'],
+  ['victory', 'Победитель', 'Отбросить врага на войне'],
+  ['judge', 'Правда на вашей стороне', 'Выиграть 3 суда'],
+];
+function achGive(k) { if (!G || G.demo) return; G.ach = G.ach || {}; if (G.ach[k]) return; G.ach[k] = dayNow(); var A = ACH.filter(function (a) { return a[0] === k; })[0]; if (!A) return; addNews('🏆 Достижение: «' + A[1] + '» — ' + A[2] + '.', 'good'); toast('🏆 Достижение: «' + A[1] + '»', 'good'); var all = lsGet('province_ach', {}); all[k] = 1; lsSet('province_ach', all); }
+function countB(pred) { var n = 0; G.M.buildings.forEach(function (b) { if (!b.gone && (b.prog === undefined || b.prog >= 1) && pred(b)) n++; }); return n; }
+function hasB(t) { return countB(function (b) { return b.t === t; }) > 0; }
+function achMonth(day, S) {
+  var C = G.career;
+  if (G.M.empty && G.pop >= 5000) achGive('founder');
+  var ind = countB(function (b) { return BT[b.t] && BT[b.t].cat === 'ind'; });
+  if (G.pop >= 250000 && countB(function (b) { return /factory|plant|works/.test(b.t); }) >= 10) achGive('metro');
+  if (ind >= 20) achGive('indus');
+  if (hasB('airport') && hasB('aircraft_plant')) achGive('avia');
+  if (hasB('rocket_plant') && hasB('observatory')) achGive('space');
+  if (hasB('canal') && hasB('reservoir') && hasB('treatment')) achGive('eng');
+  if (hasB('university') && hasB('science_center') && hasB('it_park')) achGive('science');
+  if (hasB('fusion_plant')) achGive('fusion');
+  if (((G.pol && G.pol.greenN) || 0) >= 300) achGive('green');
+  if (C && C.approval >= 80) achGive('love'); if (C && C.rank >= 1) achGive('gov'); if (C && C.rank >= 3) achGive('pres');
+  if (netWorth() >= G.start * 5) achGive('rich');
+  if (G.rivals && G.rivals.cases.filter(function (c) { return c.done && c.win; }).length >= 3) achGive('judge');
+}
+var _careerMonthA = careerMonth; careerMonth = function (day, S) { _careerMonthA(day, S); if (G && !G.demo) { achMonth(day, S); eraNews(day); } };
+function careerAch(body) {
+  G.ach = G.ach || {}; var all = lsGet('province_ach', {}), got = Object.keys(G.ach).length;
+  body.appendChild(h('p', { class: 'sec-title', text: 'ДОСТИЖЕНИЯ: ' + got + ' ИЗ ' + ACH.length }));
+  ACH.forEach(function (a) { var d = G.ach[a[0]]; body.appendChild(h('div', { class: 'card' + (d ? '' : ' dim') }, [h('h3', { text: (d ? '🏆 ' : all[a[0]] ? '☆ ' : '🔒 ') + a[1] }), h('small', { class: 'label', text: a[2] + (d ? ' — получено ' + dateStr(d) : all[a[0]] ? ' — было в другой игре' : '') })])); });
+}
+CAR_TABS.push(['army', 'Армия и экономика'], ['ach', 'Достижения']);
+var _panelCareerG = panelCareer; panelCareer = function (body) {
+  if (UI.carTab === 'army' || UI.carTab === 'ach') { var chips = h('div', { class: 'chips' }), C = car(); CAR_TABS.forEach(function (t2) { if (t2[0] === 'council' && C.rank < 2) return; if (t2[0] === 'country' && C.rank < 3) return; chips.appendChild(h('button', { class: 'pbtn' + (UI.carTab === t2[0] ? ' on' : ''), text: t2[1], onclick: function () { UI.carTab = t2[0]; renderPanel(); } })); }); body.appendChild(chips); if (UI.carTab === 'army') careerArmy(body); else careerAch(body); return; }
+  _panelCareerG(body);
+};
+PANELS.career[1] = panelCareer;
+// ---- the new game: the country and the year ----
+var _newGameScreenG = newGameScreen; newGameScreen = function () {
+  _newGameScreenG(); var body = $('#newgame .body'); if (!body) return; APP.newCountry = APP.newCountry || 'rep'; APP.newYear = APP.newYear || 2026;
+  var box = h('div', {}), cs = h('div', { class: 'ngopts' }), info = h('p', { class: 'note' });
+  function showC() { var C = COUNTRIES.filter(function (c) { return c.k === APP.newCountry; })[0]; info.textContent = C.d; }
+  COUNTRIES.forEach(function (C) { var b = h('button', { class: 'pbtn ngopt cty' + (APP.newCountry === C.k ? ' on' : ''), onclick: function () { APP.newCountry = C.k; $$('.cty', cs).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); showC(); sfx('click'); } }, [h('b', { text: C.n }), h('small', { text: (C.iq >= 0 ? 'ум +' : 'ум ') + C.iq + ' · деньги ×' + C.money + ' · наука ×' + C.sci })]); cs.appendChild(b); });
+  var yl = h('b', { text: String(APP.newYear) }), en = h('p', { class: 'note' });
+  function era(y) { return y < 1945 ? 'Время первых самолётов и танков. Нет телевизоров, компьютеров, реактивных двигателей. Мало кто учился в университете.' : y < 1970 ? 'Реактивные самолёты, первые ракеты и спутники, атомная энергия. Образование растёт.' : y < 1995 ? 'Компьютеры, большие заводы, космос. Нет интернета и мобильной связи.' : y < 2015 ? 'Интернет, мобильная связь, первые дроны.' : 'Наши дни: всё, что есть сейчас.'; }
+  var rng = h('input', { type: 'range', min: 1930, max: 2026, step: 1, value: APP.newYear, oninput: function () { APP.newYear = +rng.value; yl.textContent = rng.value; en.textContent = era(APP.newYear); } });
+  box.appendChild(h('p', { class: 'sec-title', text: 'СТРАНА' })); box.appendChild(cs); box.appendChild(info);
+  box.appendChild(h('p', { class: 'sec-title', text: 'ГОД НАЧАЛА: 1930–2026' })); box.appendChild(h('div', { class: 'row' }, [rng, yl])); box.appendChild(en);
+  body.insertBefore(box, body.firstChild); showC(); en.textContent = era(APP.newYear);
+};
+var _nationInitG = nationInit; nationInit = function () { _nationInitG(); var N = G.nation, C = country(); N.army.div = C.army; N.regs.forEach(function (r, i) { if (i) r.gdp *= C.gdpK; }); N.treasury *= C.gdpK; nationRecount(); mil(); };
 
 </script>
 
