@@ -1,0 +1,254 @@
++ D=/home/runner/work/Province/Province/bench-models
++ mkdir -p /home/runner/work/Province/Province/bench-models
++ echo '['
++ first=1
++ for spec in "onnx-community/Qwen2.5-0.5B-Instruct:quantized,q4" "onnx-community/Qwen2.5-1.5B-Instruct:q4,quantized" "onnx-community/gemma-3-1b-it-ONNX:q4,quantized" "onnx-community/Qwen2.5-0.5B-Instruct:q4"
++ MID=onnx-community/Qwen2.5-0.5B-Instruct
++ PREF=quantized,q4
++ M=/home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct
++ mkdir -p /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx
++ curl -sL https://huggingface.co/api/models/onnx-community/Qwen2.5-0.5B-Instruct
++ python3 -c 'import json,sys;d=json.load(sys.stdin);print('\''\n'\''.join(s['\''rfilename'\''] for s in d.get('\''siblings'\'',[])))'
++ cat /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
+.gitattributes
+README.md
+added_tokens.json
+config.json
+generation_config.json
+merges.txt
+onnx/model.onnx
+onnx/model_bnb4.onnx
+onnx/model_fp16.onnx
+onnx/model_int8.onnx
+onnx/model_q4.onnx
+onnx/model_q4f16.onnx
+onnx/model_quantized.onnx
+onnx/model_uint8.onnx
+quantize_config.json
+special_tokens_map.json
+tokenizer.json
+tokenizer_config.json
+vocab.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx generation_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/generation_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/generation_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/tokenizer.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/tokenizer.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/tokenizer_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/tokenizer_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx special_tokens_map.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/special_tokens_map.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/special_tokens_map.json
++ for n in ${PREF//,/ }
++ grep -qx onnx/model_quantized.onnx /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/onnx/model_quantized.onnx -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx/model_quantized.onnx
++ grep -qx onnx/model_quantized.onnx_data /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ dt=quantized
++ '[' quantized = quantized ']'
++ dt=q8
++ ns=false
++ [[ onnx-community/Qwen2.5-0.5B-Instruct == *gemma* ]]
++ '[' 1 = 1 ']'
++ first=0
+++ du -m /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx/model_quantized.onnx
+++ cut -f1
++ echo '{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q8","nosys":false,"mb":489}'
++ break
++ for spec in "onnx-community/Qwen2.5-0.5B-Instruct:quantized,q4" "onnx-community/Qwen2.5-1.5B-Instruct:q4,quantized" "onnx-community/gemma-3-1b-it-ONNX:q4,quantized" "onnx-community/Qwen2.5-0.5B-Instruct:q4"
++ MID=onnx-community/Qwen2.5-1.5B-Instruct
++ PREF=q4,quantized
++ M=/home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct
++ mkdir -p /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/onnx
++ curl -sL https://huggingface.co/api/models/onnx-community/Qwen2.5-1.5B-Instruct
++ python3 -c 'import json,sys;d=json.load(sys.stdin);print('\''\n'\''.join(s['\''rfilename'\''] for s in d.get('\''siblings'\'',[])))'
++ cat /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
+.gitattributes
+README.md
+added_tokens.json
+config.json
+generation_config.json
+merges.txt
+onnx/model.onnx
+onnx/model.onnx_data
+onnx/model_bnb4.onnx
+onnx/model_fp16.onnx
+onnx/model_fp16.onnx_data
+onnx/model_int8.onnx
+onnx/model_q4.onnx
+onnx/model_q4f16.onnx
+onnx/model_quantized.onnx
+onnx/model_uint8.onnx
+quantize_config.json
+special_tokens_map.json
+tokenizer.json
+tokenizer_config.json
+vocab.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx generation_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/generation_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/generation_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/tokenizer.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/tokenizer.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/tokenizer_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/tokenizer_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx special_tokens_map.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/special_tokens_map.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/special_tokens_map.json
++ for n in ${PREF//,/ }
++ grep -qx onnx/model_q4.onnx /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/resolve/main/onnx/model_q4.onnx -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/onnx/model_q4.onnx
++ grep -qx onnx/model_q4.onnx_data /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/files.txt
++ dt=q4
++ '[' q4 = quantized ']'
++ ns=false
++ [[ onnx-community/Qwen2.5-1.5B-Instruct == *gemma* ]]
++ '[' 0 = 1 ']'
++ echo ,
++ first=0
+++ du -m /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct/onnx/model_q4.onnx
+++ cut -f1
++ echo '{"id":"onnx-community/Qwen2.5-1.5B-Instruct","dtype":"q4","nosys":false,"mb":1705}'
++ break
++ for spec in "onnx-community/Qwen2.5-0.5B-Instruct:quantized,q4" "onnx-community/Qwen2.5-1.5B-Instruct:q4,quantized" "onnx-community/gemma-3-1b-it-ONNX:q4,quantized" "onnx-community/Qwen2.5-0.5B-Instruct:q4"
++ MID=onnx-community/gemma-3-1b-it-ONNX
++ PREF=q4,quantized
++ M=/home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX
++ mkdir -p /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/onnx
++ curl -sL https://huggingface.co/api/models/onnx-community/gemma-3-1b-it-ONNX
++ python3 -c 'import json,sys;d=json.load(sys.stdin);print('\''\n'\''.join(s['\''rfilename'\''] for s in d.get('\''siblings'\'',[])))'
++ cat /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
+.gitattributes
+README.md
+chat_template.jinja
+config.json
+generation_config.json
+onnx/model.onnx
+onnx/model.onnx_data
+onnx/model.onnx_data_1
+onnx/model_bnb4.onnx
+onnx/model_fp16.onnx
+onnx/model_fp16.onnx_data
+onnx/model_int8.onnx
+onnx/model_q4.onnx
+onnx/model_q4.onnx_data
+onnx/model_q4f16.onnx
+onnx/model_q4f16.onnx_data
+onnx/model_quantized.onnx
+onnx/model_quantized.onnx_data
+onnx/model_uint8.onnx
+special_tokens_map.json
+tokenizer.json
+tokenizer_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx config.json /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx generation_config.json /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/generation_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/generation_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer.json /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/tokenizer.json -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/tokenizer.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer_config.json /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/tokenizer_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/tokenizer_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx special_tokens_map.json /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/special_tokens_map.json -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/special_tokens_map.json
++ for n in ${PREF//,/ }
++ grep -qx onnx/model_q4.onnx /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/onnx/model_q4.onnx -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/onnx/model_q4.onnx
++ grep -qx onnx/model_q4.onnx_data /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/files.txt
++ curl -sfL https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX/resolve/main/onnx/model_q4.onnx_data -o /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/onnx/model_q4.onnx_data
++ dt=q4
++ '[' q4 = quantized ']'
++ ns=false
++ [[ onnx-community/gemma-3-1b-it-ONNX == *gemma* ]]
++ ns=true
++ '[' 0 = 1 ']'
++ echo ,
++ first=0
+++ du -m /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX/onnx/model_q4.onnx
+++ cut -f1
++ echo '{"id":"onnx-community/gemma-3-1b-it-ONNX","dtype":"q4","nosys":true,"mb":1}'
++ break
++ for spec in "onnx-community/Qwen2.5-0.5B-Instruct:quantized,q4" "onnx-community/Qwen2.5-1.5B-Instruct:q4,quantized" "onnx-community/gemma-3-1b-it-ONNX:q4,quantized" "onnx-community/Qwen2.5-0.5B-Instruct:q4"
++ MID=onnx-community/Qwen2.5-0.5B-Instruct
++ PREF=q4
++ M=/home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct
++ mkdir -p /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx
++ curl -sL https://huggingface.co/api/models/onnx-community/Qwen2.5-0.5B-Instruct
++ python3 -c 'import json,sys;d=json.load(sys.stdin);print('\''\n'\''.join(s['\''rfilename'\''] for s in d.get('\''siblings'\'',[])))'
++ cat /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
+.gitattributes
+README.md
+added_tokens.json
+config.json
+generation_config.json
+merges.txt
+onnx/model.onnx
+onnx/model_bnb4.onnx
+onnx/model_fp16.onnx
+onnx/model_int8.onnx
+onnx/model_q4.onnx
+onnx/model_q4f16.onnx
+onnx/model_quantized.onnx
+onnx/model_uint8.onnx
+quantize_config.json
+special_tokens_map.json
+tokenizer.json
+tokenizer_config.json
+vocab.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx generation_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/generation_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/generation_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/tokenizer.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/tokenizer.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx tokenizer_config.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/tokenizer_config.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/tokenizer_config.json
++ for f in config.json generation_config.json tokenizer.json tokenizer_config.json special_tokens_map.json
++ grep -qx special_tokens_map.json /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/special_tokens_map.json -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/special_tokens_map.json
++ for n in ${PREF//,/ }
++ grep -qx onnx/model_q4.onnx /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ curl -sfL https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/onnx/model_q4.onnx -o /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx/model_q4.onnx
++ grep -qx onnx/model_q4.onnx_data /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/files.txt
++ dt=q4
++ '[' q4 = quantized ']'
++ ns=false
++ [[ onnx-community/Qwen2.5-0.5B-Instruct == *gemma* ]]
++ '[' 0 = 1 ']'
++ echo ,
++ first=0
+++ du -m /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct/onnx/model_q4.onnx
+++ cut -f1
++ echo '{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q4","nosys":false,"mb":750}'
++ break
++ echo ']'
++ cat models.json
+[
+{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q8","nosys":false,"mb":489}
+,
+{"id":"onnx-community/Qwen2.5-1.5B-Instruct","dtype":"q4","nosys":false,"mb":1705}
+,
+{"id":"onnx-community/gemma-3-1b-it-ONNX","dtype":"q4","nosys":true,"mb":1}
+,
+{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q4","nosys":false,"mb":750}
+]
++ du -sh /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct /home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct /home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX
+1.3G	/home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-0.5B-Instruct
+1.7G	/home/runner/work/Province/Province/bench-models/onnx-community/Qwen2.5-1.5B-Instruct
+840M	/home/runner/work/Province/Province/bench-models/onnx-community/gemma-3-1b-it-ONNX

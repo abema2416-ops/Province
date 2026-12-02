@@ -1,0 +1,9 @@
+[
+{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q8","nosys":false,"mb":489}
+,
+{"id":"onnx-community/Qwen2.5-1.5B-Instruct","dtype":"q4","nosys":false,"mb":1705}
+,
+{"id":"onnx-community/gemma-3-1b-it-ONNX","dtype":"q4","nosys":true,"mb":1}
+,
+{"id":"onnx-community/Qwen2.5-0.5B-Instruct","dtype":"q4","nosys":false,"mb":750}
+]
