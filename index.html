@@ -3956,6 +3956,8 @@ function wallMat(wall) {
 }
 // HD×4: the helpers below work for any K (2 or 4). Big areas (walls, roofs, lawns) are written straight into the pixels:
 // that is many times faster than one fillRect per pixel, and at ×4 there are 16 pixels in every pixel of the old picture.
+// memory: the pictures of the other seasons are thrown away when the season changes (they are drawn again in a moment when needed)
+function spritesKeepSeason(s) { for (var k in ART.sprites) { var p = k.split(':'), ks = p[p.length - 1]; if (ks !== s && /^(summer|autumn|winter|spring)$/.test(ks)) delete ART.sprites[k]; } if (typeof LANDC !== 'undefined' && LANDC.colors) LANDC.colors = {}; }
 function hdBlit(m, X, Y, W, H, fn) {
   X = Math.round(X); Y = Math.round(Y); W = Math.round(W); H = Math.round(H); if (W <= 0 || H <= 0) return;
   var id = m.g.getImageData(X, Y, W, H), d = id.data, out = [0, 0, 0], o = 0;
@@ -4445,7 +4447,7 @@ function paintChunk(c, cx, cy, season) {
 function refreshLand(force) {                                           // a new season: the pieces are repainted one by one, the nearest first
   var s = seasonNow();
   if (force || VIEW.season === null) { VIEW.season = s; landReset(); return; }
-  if (s !== VIEW.season) { VIEW.season = s; LANDC.mid.clear(); LANDC.ovVer = ''; }
+  if (s !== VIEW.season) { VIEW.season = s; LANDC.mid.clear(); LANDC.ovVer = ''; spritesKeepSeason(s); }
 }
 function repaintTiles(list) {
   var keys = {}; list.forEach(function (i) { var x = i % MW, y = (i / MW) | 0; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= MW || Y >= MH) continue; keys[((Y / LCH) | 0) * 4096 + ((X / LCH) | 0)] = 1; } });
@@ -13000,6 +13002,96 @@ sprite = function (type, variant, season) {
   if (!DRAW64[type] || !HD.on || HD.K < 4) return _sprite64(type, variant, season);
   var key = 'x4:' + type + ':' + (variant || 0) + ':' + season, sp = ART.sprites[key]; if (sp) return sp;
   sp = sprite64(type, variant, season); ART.sprites[key] = sp; return sp;
+};
+
+
+// ============================================================================================
+// THE MIND OF THE PEOPLE, STRICT: every resident has a family (род) with its own capital and
+// gifts, an intelligence (IQ), an education, an income and savings. Wealth is not random: it
+// comes from the family, the age, the mind, the education, the diligence and the work.
+// Decisions follow fixed rules: the most skilled jobless get the jobs first, the least skilled
+// lose them first, the richest move into new flats first, the able young leave first when
+// life is bad, a tax hurts a person by the share of his own income. The family inherits.
+// ============================================================================================
+var ROLE_PAY = { worker: 1, clerk: 1.2, seller: 0.9, teacher: 1.1, doctor: 1.7, biz: 2.6, farmer: 0.8, soldier: 1.2, pilot: 2.3, pension: 0.45, student: 0.2, mother: 0.3, jobless: 0.25, settler: 0.7 };
+var ROLE_EDU = { doctor: 2, teacher: 2, pilot: 2, clerk: 1, biz: 0 };          // the education a job needs
+var EDU_N = ['школа', 'колледж', 'университет'];
+function famKey(p) { return p.f && /а$/.test(p.s) ? p.s.slice(0, -1) : p.s; }
+function fam(p) {
+  var M = mind(); M.fams = M.fams || {}; var k = famKey(p), F = M.fams[k];
+  if (!F) { var R = mulberry(hashStr(k) + (G.seed | 0)); F = M.fams[k] = { n: k, iq: Math.round(100 + (R() + R() + R() - 1.5) * 12), cap: Math.round(Math.exp(9.8 + (R() + R() - 1) * 1.8)), old: R() < 0.15 }; if (F.old) F.cap *= 4; }
+  return F;
+}
+function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+// the gifts of a person: IQ from the family and the luck of birth; education from IQ, diligence and the family's money
+function mindGifts(p) {
+  if (p.iq !== undefined) return p;
+  var R = mulberry(p.sd + 4141), F = fam(p), age = pAge(p);
+  p.iq = Math.round(clamp(F.iq * 0.5 + 50 + (R() + R() + R() - 1.5) * 18, 62, 150));
+  var chance = (p.iq - 85) / 30 + (p.C - 0.5) * 0.8 + Math.log10(Math.max(1, F.cap)) * 0.12 - 0.5;
+  p.ed = age < 19 ? 0 : chance > 1.0 ? 2 : chance > 0.25 ? 1 : 0;
+  // a job the person cannot hold falls to one he can: a doctor without a university is a nurse... here, a worker
+  if (ROLE_EDU[p.r] && p.ed < ROLE_EDU[p.r]) p.r = p.ed >= 1 ? 'clerk' : 'worker';
+  if (p.r === 'clerk' && p.ed < 1) p.r = 'worker';
+  if (p.r === 'biz' && p.iq < 95 && p.C < 0.4 && F.cap < 60e3) p.r = 'seller';
+  p.inc = mindIncome(p);
+  var work = Math.max(0, Math.min(age, 64) - 20), save = 0.05 + p.C * 0.15;              // savings of the years of work, the share of the family capital
+  p.w = Math.round(p.inc * 12 * work * save * 0.6 + F.cap * (0.25 + (age > 45 ? 0.35 : 0)));
+  return p;
+}
+function mindSkill(p) { return (0.6 + 0.4 * (p.iq - 70) / 60) * (1 + 0.25 * p.ed) * (0.8 + 0.4 * p.C) * (1 + clamp(pAge(p) - 20, 0, 25) * 0.012); }
+function mindIncome(p) { var k = ROLE_PAY[p.r] || 1, base = 700 * priceIdx(); if (p.r === 'biz') k *= 0.4 + mindSkill(p) * 1.3; return Math.round(base * k * (p.job || p.r === 'pension' || p.r === 'student' || p.r === 'mother' || p.r === 'jobless' ? mindSkill(p) : 1)); }
+function wealthWord(p) { var w = p.w / priceIdx(); return w > 400e3 ? 'богатая' : w > 120e3 ? 'зажиточная' : w > 30e3 ? 'средняя' : w > 5e3 ? 'небогатая' : 'бедная'; }
+var _newPerson2 = newPerson; newPerson = function (ti, R, o) { var p = _newPerson2(ti, R, o); if (G.mind) mindGifts(p); return p; };
+var _mindInit2 = mindInit; mindInit = function () { _mindInit2(); G.mind.people.forEach(mindGifts); };
+// ---- the strict month: money, work, housing, leaving — by rank, not by dice ----
+var _mindMonth2 = mindMonth;
+mindMonth = function (day, S) {
+  var M = mind(); M.people.forEach(mindGifts);
+  // the dice of the old month decide nothing about work and housing: remember who had what
+  var before = {}; M.people.forEach(function (p) { before[p.id] = [p.r, p.job, p.home]; });
+  _mindMonth2(day, S);
+  M.people.forEach(function (p) { var b = before[p.id]; if (!b || p.r === 'pension') return; if (b[0] === 'jobless' && p.r !== 'jobless' || b[1] && !p.job || b[2] !== p.home) { p.r = b[0]; p.job = b[1]; p.home = b[2]; } });
+  var byTown = {}; M.people.forEach(function (p) { (byTown[p.ti] = byTown[p.ti] || []).push(p); });
+  Object.keys(byTown).forEach(function (ti) {
+    var o = S.towns && S.towns[ti], ps = byTown[ti]; if (!o) return;
+    // work: free places = what the town's job ratio allows; the most skilled jobless are hired first
+    var able = ps.filter(function (p) { return p.r !== 'pension' && p.r !== 'student' && p.r !== 'mother'; }), want = Math.round(able.length * clamp(o.jobR, 0, 1.2) / 1.05), have = able.filter(function (p) { return p.job; }).length;
+    var jobless = able.filter(function (p) { return !p.job; }).sort(function (a, b) { return mindSkill(b) - mindSkill(a); });
+    for (var i = 0; i < jobless.length && have < want && i < 3; i++) { var p = jobless[i]; p.r = p.ed >= 2 && p.iq > 110 ? pick(['clerk', 'teacher', 'doctor'], hash2(p.id, day, 5)) : p.ed >= 1 ? pick(['clerk', 'seller', 'worker'], hash2(p.id, day, 6)) : pick(['worker', 'seller'], hash2(p.id, day, 7)); p.job = 1; have++; remember(p, 'job'); trust(p, 6); p.md += 10; if (p.g === 'job') p.g = personGoal(p, Math.random); mindEvent('job', { name: p.n, f: p.f, ti: p.ti }, 2); }
+    var working = able.filter(function (p) { return p.job; }).sort(function (a, b) { return mindSkill(a) - mindSkill(b); });
+    for (var j = 0; j < working.length && have > want + 1 && j < 2; j++) { var q = working[j]; q.r = 'jobless'; q.job = 0; have--; remember(q, 'lost'); q.g = 'job'; trust(q, -4); }
+    // housing: new flats go to those who can pay — the richest of the old houses, barracks and tents first
+    if (o.capMod > 0 && o.occRes < 0.98) { var movers = ps.filter(function (p) { return p.home === 'barracks' || p.home === 'old' || p.home === 'tent'; }).sort(function (a, b) { return b.w - a.w; }); var nm = Math.max(1, Math.round(movers.length * 0.04)); movers.slice(0, nm).forEach(function (p) { if (p.w < 8000 * priceIdx() && p.home !== 'barracks') return; p.home = 'new'; p.w -= Math.round(Math.min(p.w * 0.4, 25e3 * priceIdx())); remember(p, 'moved'); trust(p, 5); p.md += 10; mindEvent('moved', { name: p.n, f: p.f, ti: p.ti }, 2); if (p.g === 'flat') p.g = personGoal(p, Math.random); }); }
+  });
+  // money: income in, living out (more with children and high prices), the rest saved by diligence
+  M.people.forEach(function (p) {
+    p.inc = mindIncome(p); var cost = 450 * priceIdx() * (1 + p.kids * 0.35) * (p.home === 'new' ? 1.15 : 1), save = p.inc - cost;
+    p.w = Math.max(0, Math.round(p.w + (save > 0 ? save * (0.3 + p.C * 0.7) : save)));
+    if (p.w <= 0 && !p.job && p.r !== 'pension' && p.r !== 'student') p.md = clamp(p.md - 4, 0, 100);
+    if (p.w > 0 && p.r !== 'pension') p.w = Math.round(p.w * (1 + (p.iq - 100) * 0.0004));   // a clever person invests a little better
+  });
+  // leaving: when life is bad, the able (skill above the town's middle) leave first — they will find work elsewhere
+  var leave = M.people.filter(function (p) { return p.md < 30 && p.tr < 35 && pAge(p) < 50 && mindSkill(p) > 1.05; }).slice(0, 2);
+  leave.forEach(function (p) { mindEvent('left', { name: p.n, f: p.f, ti: p.ti }, 3); mindGone(p); });
+};
+// a person gone: the savings stay with the spouse, or go back to the family
+function mindGone(p) {
+  var M = mind(), sp = p.sp >= 0 ? person(p.sp) : null;
+  if (sp) { sp.w += p.w; sp.sp = -1; } else fam(p).cap += Math.round(p.w * 0.8);
+  M.people.splice(M.people.indexOf(p), 1); M.people.forEach(function (q) { var i = q.fr.indexOf(p.id); if (i >= 0) q.fr.splice(i, 1); });
+}
+// taxes: each one feels it by the share of his own income it takes
+var _mindEvent2 = mindEvent; mindEvent = function (kind, d, seeds) {
+  var r = _mindEvent2(kind, d, seeds);
+  if (kind === 'tax' && G.mind && d) G.mind.people.forEach(function (p) { mindGifts(p); var share = p.r === 'biz' ? 1.6 : p.job ? 1 : 0.3, rich = clamp(Math.log10(Math.max(1000, p.w)) - 4, 0, 2); trust(p, (d.up ? -1 : 1) * (1.5 * share + rich * 0.8 + (p.v === 'money' ? 1.5 : 0))); });
+  return r;
+};
+// what a person says about himself now includes the family, the education and the money
+var _mindLife2 = mindLife; mindLife = function (p) {
+  mindGifts(p); var F = fam(p), s = _mindLife2(p);
+  var add = ' ' + (p.r === 'student' ? '' : p.ed === 2 ? V(p, 'Окончил университет.', 'Окончила университет.') : p.ed === 1 ? V(p, 'Окончил колледж.', 'Окончила колледж.') : V(p, 'Учился только в школе.', 'Училась только в школе.')) + ' Семья ' + F.n + 'ых у нас ' + wealthWord(p) + (F.old ? ', род старый, известный.' : '.');
+  return s + add;
 };
 
 </script>
