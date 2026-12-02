@@ -24,9 +24,9 @@ jobs:
         run: gradle build --no-daemon --stacktrace 2>&1 | tee build-log.txt; test -f build/libs/kosmos-1.0.0.jar
       - name: Reports and the mod on the branch «kosmos-build»
         if: always()
+        env: { TOKEN: '${{ github.token }}' }
         run: |
-          mkdir /tmp/o; cp build-log.txt versions.txt /tmp/o/ 2>/dev/null; cp build/libs/kosmos-1.0.0.jar /tmp/o/Kosmos-Java-1.21.1.jar 2>/dev/null || true
-          grep -E "error:|warning: \[|FAILED|BUILD" build-log.txt > /tmp/o/errors.txt || true
-          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
-          git checkout --orphan kosmos-build; git rm -rf --cached . >/dev/null; git clean -fdq
-          cp /tmp/o/* .; git add -f *.txt *.jar 2>/dev/null; git commit -m "build ${GITHUB_SHA::7}"; git push -f origin kosmos-build
+          mkdir -p /tmp/o; cp build-log.txt versions.txt /tmp/o/ 2>/dev/null || true; cp build/libs/kosmos-1.0.0.jar /tmp/o/Kosmos-Java-1.21.1.jar 2>/dev/null || true
+          grep -E "error:|warning: \[|FAILED|BUILD|Could not|What went wrong" -A3 build-log.txt > /tmp/o/errors.txt || true
+          cd /tmp/o && git init -q -b kosmos-build && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "build ${GITHUB_SHA::7}" && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:kosmos-build
