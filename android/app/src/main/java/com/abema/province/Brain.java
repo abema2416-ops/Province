@@ -60,7 +60,7 @@ public class Brain {
       try {
         JSONArray a = new JSONArray(msgsJson); String[] roles = new String[a.length()], cont = new String[a.length()];
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); roles[i] = o.getString("role"); cont[i] = o.getString("content"); }
-        String all = nGenerate(roles, cont, maxTokens > 0 ? maxTokens : 80, 0.6f, new Piece() { public void onPiece(String s) { js("window.brainPiece&&brainPiece(" + id + "," + JSONObject.quote(s) + ")"); } });
+        String all = nGenerate(roles, cont, maxTokens > 0 ? maxTokens : 80, 0.5f, new Piece() { public void onPiece(String s) { js("window.brainPiece&&brainPiece(" + id + "," + JSONObject.quote(s) + ")"); } });
         js("window.brainDone&&brainDone(" + id + "," + JSONObject.quote(all) + ")");
       } catch (Throwable t) { js("window.brainDone&&brainDone(" + id + ",null)"); }
     } });

@@ -13483,9 +13483,16 @@ function rulesReply(p, q) {
   for (var i = 0; i < Q_MAP.length; i++) if (Q_MAP[i][0].test(s)) { var T = TOPICS.filter(function (t) { return t.k === Q_MAP[i][1]; })[0]; if (T) return T.a(p); }
   return pickV(p, 'unk' + s.length, [p.iq >= 110 ? 'Интересный вопрос. Я бы подумал' + V(p, '', 'а') + ' ещё, но с ходу скажу: всё упирается в работу и жильё.' : 'Не знаю даже, что сказать.', 'Хм. Спросите лучше про жизнь здесь — про это я знаю.', 'Это вы у кого-нибудь поумнее спросите.', mindLife(p).split('. ').slice(0, 2).join('. ') + '.']);
 }
+// what the rules answer better than a small network: insults, thanks, sums, the name, advice on the province
+function rulesFirst(p, q) {
+  var s = q.toLowerCase();
+  if (/(дурак|идиот|тупой|тупая|заткнись|урод|отстань|лох)/.test(s) || /(спасибо|благодар)/.test(s) || /(как тебя зовут|как вас зовут|кто ты|кто вы)/.test(s) || /(совет|что делать|что строить|что посоветуе|посоветуй|в первую очередь)/.test(s) || /\d+\s*[-+*x×\/:]\s*\d+|умножить на|разделить на|плюс|минус/.test(s)) return rulesReply(p, q);
+  if (p.iq >= 110 && /(почему|зачем|как устроен|что такое)/.test(s) && /(неб|звезд|космос|погод|днк|свет)/.test(s)) return rulesReply(p, q);
+  return null;
+}
 function cleanReply(t) {
   t = String(t || '').replace(/^["«\s]+|["»\s]+$/g, '').replace(/\s+/g, ' ').trim();
-  var parts = t.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [t]; if (parts.length > 4) t = parts.slice(0, 4).join(' ').trim();
+  var parts = t.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [t]; if (parts.length > 3) t = parts.slice(0, 3).join(' ').trim(); else if (parts.length > 1 && !/[.!?…]$/.test(parts[parts.length - 1].trim())) t = parts.slice(0, -1).join(' ').trim();
   return t || '…';
 }
 // ask the best brain; onText shows the answer as it is written
@@ -13499,11 +13506,12 @@ function brainAsk(p, q, onText, onStatus) {
     return BRAIN.claude.json(turns, { modelTier: 'quick', cache: false }).then(function (r) { var a = cleanReply(r && r.reply); onText(a); return { a: a, d: clamp(Number(r && r.trust) || 0, -3, 3) }; })
       .catch(function (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled' || e.code === 'not_declared')) BRAIN.claude = null; var a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) }; });
   }
+  var fast = (BRAIN.native || BRAIN.locOk) ? rulesFirst(p, q) : null; if (fast) { onText(fast); return Promise.resolve({ a: fast, d: wordsTrust(q) }); }
   if (BRAIN.native && AndroidBrain.status() === 'ready') {
     var sysN = LOCAL_RULES + '\n\nКто ты:\n' + card + '\n\nПример, как ты говоришь:\n— Как жизнь?\n— Да помаленьку. Работы выше крыши, а зарплата всё та же.';
     var mN = [{ role: 'system', content: sysN }]; hist.forEach(function (x) { mN.push({ role: 'user', content: x.q }); mN.push({ role: 'assistant', content: x.a }); }); mN.push({ role: 'user', content: q });
     onStatus && onStatus('думает…');
-    return new Promise(function (res) { var id = BRAIN_ID++; BRAIN_CB[id] = { acc: '', onText: onText, resolve: res }; AndroidBrain.ask(id, JSON.stringify(mN), 90); }).then(function (all) {
+    return new Promise(function (res) { var id = BRAIN_ID++; BRAIN_CB[id] = { acc: '', onText: onText, resolve: res }; AndroidBrain.ask(id, JSON.stringify(mN), 64); }).then(function (all) {
       var a = cleanReply(all || ''); if (!all || /ИИ|искусствен|языков(ая|ой) модел|assistant|помочь вам|чем могу помочь/i.test(a) || a.trim() === q.trim() || a.length < 2) a = rulesReply(p, q); onText(a); return { a: a, d: wordsTrust(q) };
     });
   }
