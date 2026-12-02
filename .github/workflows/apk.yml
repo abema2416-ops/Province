@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LLAMA_TAG: b5500
+      LLAMA_TAG: b5502
       MODEL_MAIN: Qwen/Qwen2.5-1.5B-Instruct-GGUF
       MODEL_ALT: Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF
     steps:
