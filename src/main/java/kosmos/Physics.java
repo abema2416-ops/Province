@@ -74,20 +74,27 @@ public final class Physics {
 
 	// ---- bodies pull each other; the smaller one that touches the bigger one is swallowed ----
 	static void bodies(SpaceBody b, ServerWorld w, Kind k, double R, Vec3d c) {
+		// v50: only something at least as heavy pulls a body (never a lighter one, never a player). If nothing does, the body
+		// stands exactly where it is; if something does, it falls towards it, or circles it once it got sideways speed.
 		SpaceBody best = null; double bestA = 0;
 		for (SpaceBody o : SpaceBody.ALL) {
 			if (o == b || o.isRemoved() || o.getWorld() != w) continue;
 			double d = o.getPos().distanceTo(c); if (d > Math.max(o.kind().reach, 200) * 2) continue;
+			if (o.mass < b.mass) continue;                                   // a lighter body does not move a heavier one
+			// collision: the heavier one takes the lighter one
+			if (d < Math.max(R, o.radius()) && b.kind().type != Kind.Type.PLANET) { collide(o, b, w); return; }
 			double a = GRAVITY * G * o.mass / Math.max(d * d, 25);
 			if (a > bestA) { bestA = a; best = o; }
-			// collision: the heavier one takes the lighter one
-			if (d < Math.max(R, o.radius()) && b.mass <= o.mass && b.kind().type != Kind.Type.PLANET) { collide(o, b, w); return; }
 		}
-		if (best != null && k.type != Kind.Type.PLANET) {
-			Vec3d dir = best.getPos().subtract(c).normalize();
-			b.vel = b.vel.add(dir.multiply(Math.min(bestA * CEL_FACTOR * 5, 0.05)));
-			if (b.vel.length() > MAX_V) b.vel = b.vel.normalize().multiply(MAX_V);
+		if (best == null) { b.vel = Vec3d.ZERO; b.orbiting = -1; return; }   // alone: it stands at its point
+		Vec3d to = best.getPos().subtract(c); double d = Math.max(to.length(), 1e-3); Vec3d dir = to.multiply(1 / d);
+		double acc = Math.min(bestA * CEL_FACTOR, 0.01);                     // blocks / tick² (applied for 5 ticks below)
+		if (b.orbiting != best.getId()) {                                    // newly caught: the speed of a circular orbit, sideways
+			Vec3d side = new Vec3d(-dir.z, 0, dir.x); if (side.lengthSquared() < 1e-6) side = new Vec3d(1, 0, 0);
+			b.vel = side.normalize().multiply(Math.min(Math.sqrt(acc * d), MAX_V * 0.8)); b.orbiting = best.getId();
 		}
+		b.vel = b.vel.add(dir.multiply(acc * 5));
+		if (b.vel.length() > MAX_V) b.vel = b.vel.normalize().multiply(MAX_V);
 	}
 
 	static void collide(SpaceBody big, SpaceBody small, ServerWorld w) {

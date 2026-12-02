@@ -41,6 +41,7 @@ public class SpaceBody extends Entity {
 	public double eaten;         // blocks eaten (levels for stars)
 	public double life;          // ticks lived (not Entity.age)
 	public Vec3d vel = Vec3d.ZERO;
+	public int orbiting = -1;     // the id of the body it circles (not saved: found again after a restart)
 	private int seed;
 
 	public SpaceBody(EntityType<?> type, World world) {
