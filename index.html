@@ -4191,6 +4191,13 @@ function daylight() {                                               // 0 night â
   return { k: k, dusk: dusk };
 }
 // ---- a frame ---------------------------------------------------------------------------------------------------------------------------------
+// a soft drop shadow for a building: its silhouette in black, cached on the sprite, cast to the lower right
+function spriteShadow(sp) {
+  if (sp.shadowC) return sp.shadowC;
+  var w = sp.c.width, hh = sp.c.height, c = document.createElement('canvas'); c.width = w; c.height = hh; var g2 = c.getContext('2d');
+  g2.drawImage(sp.c, 0, 0); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#0a0e1c'; g2.fillRect(0, 0, w, hh);
+  return (sp.shadowC = c);
+}
 function drawView(dt) {
   if (!G) return;
   var g = VIEW.g, z = VIEW.z, W = VIEW.w, Hh = VIEW.h; VIEW.t += dt;
@@ -4240,6 +4247,7 @@ function drawView(dt) {
         if (G.speed) drawWorkers(g, b, sz, VIEW.t + b.id); else drawWorkers(g, b, sz, b.id);
         continue;
       }
+      if (SET.shadows !== false && t.size >= 1 && !/park|field|farm|crop|pasture|lot|plaza|square/.test(b.t)) { var shc = spriteShadow(sp), sho = Math.max(2, Math.round(sp.h * 0.12)); g.globalAlpha = 0.28; g.drawImage(shc, bx + sho, by + Math.round(sho * 0.6), sp.w, sp.h); g.globalAlpha = 1; }
       g.drawImage(sp.c, bx, by, sp.w, sp.h);
       if (b.t === 'park' || b.t === 'old_park') drawFountain(g, b, VIEW.t);
       if (sp.hubs.length) sp.hubs.forEach(function (hb, j) { drawRotor(g, bx + hb[0], by + hb[1], VIEW.t * 2.4 + j * 1.7 + b.id); });
