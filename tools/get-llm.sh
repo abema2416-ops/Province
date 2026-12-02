@@ -18,7 +18,7 @@ done
 echo "{\"model\":\"$MODEL\",\"dtype\":\"$DT\"}" > $A/brain.json
 ls -la $M $M/onnx
 W=$PWD
-mkdir -p /tmp/tjs && cd /tmp/tjs && npm init -y >/dev/null && npm i @huggingface/transformers@3.7.6 || exit 2
+mkdir -p /tmp/tjs && cd /tmp/tjs && npm init -y >/dev/null && ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.7.6 || exit 2
 ls node_modules/@huggingface/transformers/dist/
 cp node_modules/@huggingface/transformers/dist/transformers.min.js $W/$A/ || exit 3
 cp node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.* $W/$A/ || exit 4
