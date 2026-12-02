@@ -12824,6 +12824,123 @@ PANELS.career[1] = panelCareer;
 var _careerMonthR = careerMonth; careerMonth = function (day, S) { _careerMonthR(day, S); if (G && !G.demo) rivalsMonth(day, S); };
 var _electionChanceR = electionChance; electionChance = function () { var p = _electionChanceR(); if (!G || !G.rivals) return p; var s = G.rivals.list.reduce(function (m, r) { return Math.max(m, r.pow); }, 0); return clamp(p - (s - 25) / 150, 0.04, 0.96); };
 
+
+// ============================================================================================
+// ×4 DETAIL: a building drawn by hand at 64×64 pixels per tile (four times the usual 16).
+// The first one is the village house: planks, shingles, a brick chimney, curtains in the
+// windows, a picket fence, a path of stones, a garden bed and an apple tree. If it looks good,
+// more buildings get drawn the same way.
+// ============================================================================================
+var DRAW64 = {};
+function px64(g, x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+function vary64(col, k) { var c = rgb(col); return 'rgb(' + Math.max(0, Math.min(255, c[0] * k | 0)) + ',' + Math.max(0, Math.min(255, c[1] * k | 0)) + ',' + Math.max(0, Math.min(255, c[2] * k | 0)) + ')'; }
+function outline64(m, W, Hh) {
+  var d = m.g.getImageData(0, 0, W, Hh), a = d.data, out = new Uint8ClampedArray(a);
+  for (var y = 0; y < Hh; y++) for (var x = 0; x < W; x++) {
+    var o = (y * W + x) * 4;
+    if (a[o + 3] > 0) { var up = y === 0 || a[o - W * 4 + 3] === 0, lf = x === 0 || a[o - 1] === 0, rt = x === W - 1 || a[o + 7] === 0, k = 1; if (up) k *= 1.12; if (lf) k *= 1.06; if (rt) k *= 0.88; if (k !== 1) { out[o] = Math.min(255, a[o] * k); out[o + 1] = Math.min(255, a[o + 1] * k); out[o + 2] = Math.min(255, a[o + 2] * k); } continue; }
+    if ((x > 0 && a[o - 1] > 0) || (x < W - 1 && a[o + 7] > 0) || (y > 0 && a[o - W * 4 + 3] > 0) || (y < Hh - 1 && a[o + W * 4 + 3] > 0)) { out[o] = 28; out[o + 1] = 30; out[o + 2] = 36; out[o + 3] = 200; }
+  }
+  d.data.set(out); m.g.putImageData(d, 0, 0);
+}
+DRAW64.village_house = [1, 14, function (gn, bd, lt, R, season, v) {
+  var win = season === 'winter', K = 4, GY = 14 * K;           // fine pixels: the ground tile starts at y = 56
+  var grass = LAND.grass[season] || LAND.grass.summer, gA = grass[0], gB = grass[1];
+  // ---- the lawn: base, tufts of grass, a few flowers ----
+  for (var y = 0; y < 64; y++) for (var x = 0; x < 64; x++) { var n = hash2(x, y, 71), n2 = hash2(x >> 2, y >> 2, 73); px64(gn, x, GY + y, 1, 1, vary64(mixh(gA, gB, 0.3 + n2 * 0.3), 0.92 + n * 0.14)); }
+  if (!win) for (var t = 0; t < 140; t++) { var tx = Math.floor(R() * 64), ty = Math.floor(R() * 62); px64(gn, tx, GY + ty, 1, 2, vary64(gA, 0.78)); px64(gn, tx, GY + ty, 1, 1, vary64(gB, 1.12)); }
+  if (season === 'summer' || season === 'spring') for (var f = 0; f < 10; f++) { var fx = 4 + Math.floor(R() * 56), fy = 44 + Math.floor(R() * 16); px64(gn, fx, GY + fy, 2, 2, pick(['#f2f2f2', '#f0d24a', '#e07a9a', '#a08ae0'], R())); px64(gn, fx, GY + fy, 1, 1, '#ffffff'); }
+  // ---- the shadow of the house and the tree (light from the upper left) ----
+  px64(gn, 46, GY + 16, 22, 22, 'rgba(10,20,30,0.18)'); px64(gn, 46, GY + 18, 16, 18, 'rgba(10,20,30,0.14)');
+  px64(gn, 10, GY + 37, 38, 3, 'rgba(10,20,30,0.22)');
+  // ---- the path of flat stones from the door to the gate ----
+  for (var py = 38; py < 64; py += 5) { var ox = (py / 5 | 0) % 2 ? 0 : 2, sc = win ? '#c9d0d8' : '#b4ad9c'; px64(gn, 33 + ox, GY + py, 5, 4, sc); px64(gn, 33 + ox, GY + py, 5, 1, vary64(sc, 1.12)); px64(gn, 33 + ox, GY + py + 3, 5, 1, vary64(sc, 0.8)); px64(gn, 38 + ox, GY + py + 1, 2, 2, vary64(sc, 0.92)); }
+  // ---- the garden bed: dark soil and rows of cabbage ----
+  if (!win) { px64(gn, 44, GY + 44, 16, 14, '#5a3e2a'); for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++) { var cx = 46 + c * 4, cy = GY + 46 + r * 4; px64(gn, cx, cy, 3, 3, '#4f8a3a'); px64(gn, cx, cy, 2, 1, '#7ab85a'); px64(gn, cx + 2, cy + 2, 1, 1, '#2f5a26'); } }
+  // ---- the picket fence around the yard, a gate at the path ----
+  var wood = win ? '#7a5a40' : '#8a6a48';
+  function picket(x, y) { px64(bd, x, y - 5, 2, 6, wood); px64(bd, x, y - 5, 1, 6, vary64(wood, 1.2)); px64(bd, x, y - 6, 2, 1, vary64(wood, 0.8)); if (win) px64(bd, x, y - 6, 2, 1, '#f1f5f9'); }
+  for (var fx2 = 4; fx2 <= 58; fx2 += 4) { if (fx2 >= 32 && fx2 <= 38) continue; picket(fx2, GY + 62); }
+  px64(bd, 4, GY + 59, 28, 1, vary64(wood, 0.85)); px64(bd, 40, GY + 59, 20, 1, vary64(wood, 0.85));
+  for (var fy2 = 10; fy2 < 62; fy2 += 4) { picket(4, GY + fy2); picket(58, GY + fy2); }
+  // ---- the house: walls ----
+  var walls = [WALL.wood, WALL.white, WALL.cream], roofs = [ROOF.red, ROOF.brown, ROOF.green], wall = walls[v % 3], roof = roofs[Math.floor(v / 2) % 3];
+  var X0 = 12, X1 = 44, WT = 72, WB = 92;                     // wall: x 12..44, y 72..92
+  for (var wy = WT; wy < WB; wy++) for (var wx = X0; wx < X1; wx++) {
+    var k = 1.05 - 0.12 * (wy - WT) / (WB - WT);
+    if (wall === WALL.wood) { var plank = (wy - WT) % 4; k *= plank === 0 ? 1.12 : plank === 3 ? 0.8 : 1; k *= 0.95 + hash2(wx >> 3, wy >> 2, 77) * 0.1; if (hash2(wx, wy, 78) > 0.93) k *= 0.88; }
+    else { k *= 0.97 + hash2(wx, wy, 79) * 0.06; }
+    px64(bd, wx, wy, 1, 1, vary64(wall, k));
+  }
+  px64(bd, X0, WT, 1, WB - WT, vary64(wall, 1.15)); px64(bd, X1 - 2, WT, 2, WB - WT, vary64(wall, 0.8));   // corner boards
+  if (wall !== WALL.wood) { px64(bd, X0, WT, 2, WB - WT, '#8a6a48'); px64(bd, X1 - 2, WT, 2, WB - WT, '#6a4a30'); }
+  for (var sx = X0; sx < X1; sx++) { px64(bd, sx, WB - 3, 1, 3, vary64('#8a8a86', 0.85 + hash2(sx, 3, 80) * 0.25)); }                 // a stone base
+  px64(bd, X0, WB - 3, X1 - X0, 1, '#a8a8a2');
+  // ---- the window: frame, sill, shutters, curtains, a flower pot ----
+  function windowAt(x, y) {
+    px64(bd, x - 3, y - 1, 3, 11, '#3f6a4a'); px64(bd, x + 9, y - 1, 3, 11, '#3f6a4a'); px64(bd, x - 2, y, 1, 9, '#5a8a62'); px64(bd, x + 10, y, 1, 9, '#5a8a62');
+    px64(bd, x - 1, y - 1, 11, 11, '#f0ece2'); px64(bd, x, y, 9, 9, WIN);
+    px64(bd, x, y, 4, 4, '#3a4a68'); px64(bd, x + 1, y + 1, 2, 1, '#8aa2c8');                  // glass with sky
+    px64(bd, x + 4, y, 1, 9, '#f0ece2'); px64(bd, x, y + 4, 9, 1, '#f0ece2');                  // the cross
+    px64(bd, x, y, 2, 8, '#e8d8c8'); px64(bd, x + 7, y, 2, 8, '#e8d8c8');                      // curtains
+    px64(bd, x - 2, y + 10, 13, 2, '#d8d0c0'); px64(bd, x - 2, y + 11, 13, 1, '#9a9282');
+    if (!win) { px64(bd, x + 1, y + 8, 7, 2, '#a8563a'); px64(bd, x + 2, y + 6, 1, 2, '#d84a4a'); px64(bd, x + 4, y + 6, 1, 2, '#f0d24a'); px64(bd, x + 6, y + 6, 1, 2, '#d84a4a'); }
+    px64(lt, x, y, 9, 9, WINL); px64(lt, x + 4, y, 1, 9, 'rgba(0,0,0,0)'); px64(lt, x + 1, y + 1, 3, 3, WINL2);
+  }
+  windowAt(17, 76);
+  // ---- the door with a small porch ----
+  px64(bd, 31, 76, 10, 16, '#e8e0d0'); px64(bd, 32, 77, 8, 15, '#5a3a26');
+  for (var dy = 78; dy < 92; dy += 4) px64(bd, 33, dy, 6, 3, '#6e4a32');
+  px64(bd, 38, 84, 1, 2, '#e8d08a'); px64(bd, 33, 78, 6, 2, '#2a3247'); px64(lt, 33, 78, 6, 2, WINL);
+  px64(bd, 29, 74, 14, 2, '#7a5a40'); px64(bd, 29, 73, 14, 1, '#9a7a58');              // the little roof over the door
+  px64(bd, 30, 92, 12, 2, '#a8a294'); px64(bd, 30, 92, 12, 1, '#c8c2b4');             // the step
+  px64(bd, 42, 78, 2, 2, '#ffe08a'); px64(lt, 41, 77, 4, 4, 'rgba(255,224,138,0.9)'); // a lamp by the door
+  // ---- the roof: shingles, a lighter ridge, a gutter ----
+  var RT = 36, RM = 54, RB = 72, RX0 = 8, RX1 = 48;
+  var rB = win ? '#d3dce6' : roof[0], rF = win ? '#f1f5f9' : roof[1];
+  for (var ry = RT; ry < RB; ry++) {
+    var back = ry < RM, row = back ? (ry - RT) >> 1 : (ry - RM) / 3 | 0, inRow = back ? (ry - RT) & 1 : (ry - RM) % 3, base = back ? rB : rF;
+    for (var rx = RX0; rx < RX1; rx++) {
+      var k2 = back ? 0.9 + (ry - RT) / (RM - RT) * 0.12 : 1.06 - (ry - RM) / (RB - RM) * 0.14;
+      if (!win) { var off = (row % 2) * 3; if ((rx + off) % 6 === 0) k2 *= 0.8; if (inRow === 0) k2 *= 1.1; if (!back && inRow === 2) k2 *= 0.86; k2 *= 0.95 + hash2((rx + off) / 6 | 0, row, 81) * 0.1; }
+      else k2 *= 0.97 + hash2(rx, ry, 82) * 0.05;
+      px64(bd, rx, ry, 1, 1, vary64(base, k2));
+    }
+  }
+  px64(bd, RX0, RM - 1, RX1 - RX0, 2, vary64(rF, win ? 1 : 1.22));                      // the ridge
+  px64(bd, RX0, RB - 1, RX1 - RX0, 2, win ? '#b8c4d0' : '#6a6e76'); px64(bd, RX0, RB, RX1 - RX0, 1, 'rgba(0,0,0,0.25)');   // the gutter
+  px64(bd, RX1 - 2, RT, 2, RB - RT, 'rgba(0,0,0,0.12)'); px64(bd, RX0, RT, 1, RB - RT, 'rgba(255,255,255,0.12)');
+  // ---- the brick chimney on the back slope ----
+  for (var cy2 = 38; cy2 < 54; cy2++) for (var cx2 = 19; cx2 < 25; cx2++) { var br = (cy2 % 3 === 0) || ((cx2 + ((cy2 / 3 | 0) % 2) * 2) % 4 === 0); px64(bd, cx2, cy2, 1, 1, br ? '#c8b8a8' : vary64('#9a4a36', 0.92 + hash2(cx2, cy2, 83) * 0.16)); }
+  px64(bd, 18, 37, 8, 2, '#4a4a4e'); px64(bd, 19, 38, 6, 1, '#2a2a2e'); if (win) px64(bd, 18, 36, 8, 1, '#f1f5f9');
+  // ---- the apple tree at the right ----
+  var TX = 54, TY = GY + 26;
+  px64(gn, TX - 6, TY + 1, 16, 4, 'rgba(10,20,30,0.25)');
+  px64(bd, TX - 1, TY - 10, 3, 11, '#5a3e2a'); px64(bd, TX - 1, TY - 10, 1, 11, '#7a5a40');
+  var leaf = win ? ['#5a4a3e', '#6a5a4a', '#4a3a30'] : season === 'autumn' ? ['#b8742a', '#d89a3a', '#8a5420'] : ['#3f7a34', '#5a9a44', '#2c5a26'];
+  if (!win) {
+    var blobs = [[0, -18, 9], [-6, -14, 7], [6, -14, 7], [-3, -22, 6], [4, -22, 6]];
+    blobs.forEach(function (bb) { for (var yy = -bb[2]; yy <= bb[2]; yy++) for (var xx = -bb[2]; xx <= bb[2]; xx++) { var dd = xx * xx + yy * yy; if (dd > bb[2] * bb[2]) continue; var hl = (xx + yy) < -bb[2] * 0.5, sh = (xx + yy) > bb[2] * 0.6, nn = hash2(TX + bb[0] + xx, TY + bb[1] + yy, 84); px64(bd, TX + bb[0] + xx, TY + bb[1] + yy, 1, 1, nn > 0.85 ? leaf[1] : hl ? leaf[1] : sh ? leaf[2] : leaf[0]); } });
+    if (season === 'summer' || season === 'autumn') for (var ap = 0; ap < 7; ap++) { var ax = TX - 8 + Math.floor(R() * 16), ay = TY - 26 + Math.floor(R() * 14); px64(bd, ax, ay, 2, 2, '#d8402e'); px64(bd, ax, ay, 1, 1, '#ff8a6a'); }
+  } else { [[-6, -18], [6, -18], [0, -24], [-3, -14], [4, -13]].forEach(function (br2) { var sx2 = TX, sy2 = TY - 10; for (var i = 0; i < 10; i++) { var t2 = i / 10; px64(bd, Math.round(sx2 + br2[0] * t2), Math.round(sy2 + (br2[1] + 10) * t2), 1, 1, leaf[i % 3]); } }); }
+}];
+function sprite64(type, variant, season) {
+  var d = DRAW64[type], K = 4, W = TS * d[0], TH = W + d[1], gn = mk(W * K, TH * K), bd = mk(W * K, TH * K), lt = mk(W * K, TH * K);
+  d[2](gn.g, bd.g, lt.g, mulberry(1000 + (variant || 0) * 7 + type.length * 131), season, variant || 0);
+  outline64(bd, W * K, TH * K);
+  var fin = mk(W * K, TH * K); fin.g.drawImage(gn.c, 0, 0); fin.g.drawImage(bd.c, 0, 0);
+  var smoke = type === 'village_house' ? [[5.5, 8.5, 0.25]] : [];
+  return { c: fin.c, body: bd.c, lit: lt.c, w: W, h: TH, k: K, H: d[1], size: d[0], smoke: smoke, hubs: [], anim: null, x4: true };
+}
+function x4Variants() { if (!G || !G.M) return; G.M.buildings.forEach(function (b) { if (b && DRAW64[b.t] && b.v === undefined) b.v = Math.floor(hash2(b.x, b.y, 91) * 6); }); }
+var _startGame64 = startGame; startGame = function (g, fresh) { _startGame64(g, fresh); x4Variants(); VIEW.ver = -1; };
+var _sprite64 = sprite;
+sprite = function (type, variant, season) {
+  if (!DRAW64[type] || !HD.on || SET.hd64 === false) return _sprite64(type, variant, season);
+  var key = 'x4:' + type + ':' + (variant || 0) + ':' + season, sp = ART.sprites[key]; if (sp) return sp;
+  sp = sprite64(type, variant, season); ART.sprites[key] = sp; return sp;
+};
+
 </script>
 
 </body></html>
