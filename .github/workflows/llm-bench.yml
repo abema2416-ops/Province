@@ -1,0 +1,28 @@
+name: LLM bench
+on:
+  push:
+    branches: [main]
+    paths: ['tools/bench/**', '.github/workflows/llm-bench.yml']
+permissions:
+  contents: write
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Get models
+        run: bash tools/bench/get.sh 2>&1 | tee bench-log.txt
+      - name: Run
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/tjs && cd /tmp/tjs && npm init -y >/dev/null && ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.7.6 >/dev/null
+          cp $GITHUB_WORKSPACE/tools/bench/bench.mjs . && node bench.mjs $GITHUB_WORKSPACE/bench-models/ $GITHUB_WORKSPACE/models.json 2>&1 | tail -80; cp bench.txt $GITHUB_WORKSPACE/ || true
+      - name: Save results on the branch «bench»
+        if: always()
+        run: |
+          mkdir /tmp/o; touch bench.txt; cp bench.txt bench-log.txt models.json /tmp/o/ 2>/dev/null
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan bench; git rm -rf --cached . >/dev/null; rm -rf bench-models
+          cp /tmp/o/* .; git add -f bench.txt bench-log.txt models.json; git commit -m "bench"; git push -f origin bench
