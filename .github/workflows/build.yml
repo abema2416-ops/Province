@@ -1,0 +1,32 @@
+name: Kosmos Java
+on:
+  push:
+    branches: [kosmos-java]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10' }
+      - name: Newest Fabric versions for 1.21.1
+        run: |
+          Y=$(curl -s https://meta.fabricmc.net/v2/versions/yarn/1.21.1 | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['version'])")
+          L=$(curl -s https://meta.fabricmc.net/v2/versions/loader | python3 -c "import json,sys;print([v['version'] for v in json.load(sys.stdin) if v['stable']][0])")
+          F=$(curl -s https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | python3 -c "import sys,re;v=[x for x in re.findall(r'<version>([^<]+)</version>',sys.stdin.read()) if x.endswith('+1.21.1')];print(v[-1])")
+          echo "yarn=$Y loader=$L fabric=$F" | tee versions.txt
+          sed -i "s/^yarn_mappings=.*/yarn_mappings=$Y/; s/^loader_version=.*/loader_version=$L/; s/^fabric_version=.*/fabric_version=$F/" gradle.properties
+      - name: Build
+        run: gradle build --no-daemon --stacktrace 2>&1 | tee build-log.txt; test -f build/libs/kosmos-1.0.0.jar
+      - name: Reports and the mod on the branch «kosmos-build»
+        if: always()
+        run: |
+          mkdir /tmp/o; cp build-log.txt versions.txt /tmp/o/ 2>/dev/null; cp build/libs/kosmos-1.0.0.jar /tmp/o/Kosmos-Java-1.21.1.jar 2>/dev/null || true
+          grep -E "error:|warning: \[|FAILED|BUILD" build-log.txt > /tmp/o/errors.txt || true
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan kosmos-build; git rm -rf --cached . >/dev/null; git clean -fdq
+          cp /tmp/o/* .; git add -f *.txt *.jar 2>/dev/null; git commit -m "build ${GITHUB_SHA::7}"; git push -f origin kosmos-build
