@@ -1,0 +1,11 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.abema.province'
+  compileSdk 34
+  defaultConfig { applicationId 'com.abema.province'; minSdk 21; targetSdk 34; versionCode 7; versionName '7.0' }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+// the game itself: one HTML file, copied from the root of the repository
+tasks.register('copyGame', Copy) { from '../../index.html'; into 'src/main/assets' }
+preBuild.dependsOn copyGame
