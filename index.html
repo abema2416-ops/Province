@@ -12679,6 +12679,151 @@ function boot(data) {
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data ? hot.data : {});
 })();
 
+
+// ============================================================================================
+// RIVALS: other politicians — an opposition deputy, a neighbouring governor, a populist mayor,
+// a businessman with ambitions. They give speeches against you (true or not), sue you, and the
+// strongest one runs against you in the elections. You can answer with facts, promise to fix
+// things, sue for slander, or keep silent. Courts decide the cases.
+// ============================================================================================
+var RIVAL_ROLES = [
+  { k: 'opp', n: 'Депутат-оппозиционер', party: 'Справедливый край' },
+  { k: 'gov', n: 'Губернатор соседней области', party: 'Партия порядка' },
+  { k: 'mayor', n: 'Мэр-популист', party: 'Новая сила' },
+  { k: 'biz', n: 'Бизнесмен-политик', party: 'Земля и труд' }
+];
+var RIVAL_TEMPERS = { agg: 'резкий, бьёт по больному', pop: 'популист, обещает всё всем', tech: 'технократ, говорит цифрами', sly: 'хитрый, любит слухи' };
+// topics of attacks: when the attack is true, and what is said
+var RIVAL_TOPICS = [
+  { k: 'happy', t: function (S) { return S.happy < 55; }, says: ['Люди в области недовольны жизнью — спросите любого на улице!', 'Настроение людей падает, а фонд делает вид, что всё хорошо.'], fixed: function (S) { return S.happy >= 60; } },
+  { k: 'unemp', t: function (S) { return S.unemp > 0.1; }, says: ['Где работа? Молодёжь уезжает, заводы стоят!', 'Безработица растёт, а управляющий строит себе отчёты.'], fixed: function (S) { return S.unemp < 0.08; } },
+  { k: 'poll', t: function (S) { return S.poll > 2; }, says: ['Область задыхается от дыма — а фонд считает прибыль!', 'Экология хуже некуда, дети болеют.'], fixed: function (S) { return S.poll < 1.5; } },
+  { k: 'money', t: function () { return G.money < 0; }, says: ['Фонд в долгах! Куда ушли государственные деньги?', 'Деньги области растрачены, скоро нечем будет платить.'], fixed: function () { return G.money > 0; } },
+  { k: 'shrink', t: function () { var g = growth12(); return g.pop < 0; }, says: ['Население уезжает — область пустеет!', 'Люди голосуют ногами: за год область потеряла жителей.'], fixed: function () { return growth12().pop > 0; } },
+  { k: 'health', t: function (S) { return S.health < 8; }, says: ['Больницы переполнены, врачей не хватает!'], fixed: function (S) { return S.health >= 12; } },
+  { k: 'graft', t: function () { return false; }, says: ['У управляющего фондом тайные сделки с подрядчиками — я это докажу!', 'Говорят, часть денег фонда уходит родственникам управляющего.'], fixed: function () { return true; } }
+];
+function rivalPal(R) {
+  var skins = [['#f1c9a5', '#d9a67f'], ['#e0b08a', '#c48c64'], ['#c68a5e', '#a06a42'], ['#8d5a3a', '#6e4228']], hairs = [['#2a1e16', '#4a3626'], ['#5a3a22', '#7a5636'], ['#b8b8b8', '#dedede'], ['#1a1a1e', '#3a3a44'], ['#8a5a2a', '#b07a40']], shirts = ['#2a3a5a', '#5a2a2a', '#2a4a3a', '#3a3a3a', '#4a3a6a', '#6a5a3a'];
+  var sk = skins[Math.floor(R() * skins.length)], hr = hairs[Math.floor(R() * hairs.length)], sh = shirts[Math.floor(R() * shirts.length)];
+  return { skin: sk[0], skinS: sk[1], hair: hr[0], hairH: hr[1], eye: '#2a2018', mouth: '#8a3a3a', shirt: sh, shirtS: shade(sh, -0.25), blush: null, longHair: false };
+}
+function rivalsInit() {
+  var R = mulberry((G.seed | 0) + 4242);
+  G.rivals = { list: RIVAL_ROLES.map(function (ro, i) {
+    var fem = R() < 0.35, first = fem ? NAMES_F[Math.floor(R() * NAMES_F.length)] : NAMES_M[Math.floor(R() * NAMES_M.length)], sur = SURN[Math.floor(R() * SURN.length)] + (fem ? 'а' : '');
+    var tk = Object.keys(RIVAL_TEMPERS)[Math.floor(R() * 4)], pal = rivalPal(R); if (fem) pal.longHair = R() < 0.7;
+    return { id: i, role: ro.k, rn: ro.n, party: ro.party, name: first + ' ' + sur, fem: fem, temper: tk, pow: 12 + Math.round(R() * 18), pal: pal, last: null, reply: null };
+  }), cases: [], promises: [], nid: 1 };
+}
+function rivals() { if (!G.rivals) rivalsInit(); return G.rivals; }
+var RIVAL_PORT = {}; function rivalPortrait(r) { var k = r.name + r.id; return RIVAL_PORT[k] || (RIVAL_PORT[k] = facePortrait(r.pal, { mouth: 'smile' })); }
+function rivalById(id) { return rivals().list.filter(function (r) { return r.id === id; })[0]; }
+function topicByK(k) { return RIVAL_TOPICS.filter(function (t) { return t.k === k; })[0]; }
+function lawyerCost() { return Math.max(20000, Math.round(G.start * 0.002 / 1000) * 1000); }
+// ---- every month: speeches, lawsuits, hearings, promises ----
+function rivalsMonth(day, S) {
+  var RV = rivals(), C = car();
+  RV.list.forEach(function (r) {
+    // strength drifts to 20 and grows when you are weak
+    r.pow = clamp(r.pow + (20 - r.pow) * 0.04 + (50 - C.approval) * 0.04 + (Math.random() - 0.5) * 1.5, 3, 70);
+    var chance = 0.16 + (r.temper === 'agg' ? 0.1 : 0) + (C.elect ? 0.25 : 0);
+    if (Math.random() < chance) {
+      var trueOnes = RIVAL_TOPICS.filter(function (t) { return t.t(S); }), useTrue = trueOnes.length && Math.random() < (r.temper === 'sly' ? 0.45 : 0.75);
+      var pool = useTrue ? trueOnes : RIVAL_TOPICS.filter(function (t) { return !t.t(S); });
+      if (!pool.length) return;
+      var tp = pool[Math.floor(Math.random() * pool.length)], text = tp.says[Math.floor(Math.random() * tp.says.length)], truth = !!tp.t(S);
+      var hit = (truth ? 0.7 : 0.35) * r.pow / 30; C.approval = clamp(C.approval - hit, 0, 100); r.pow = clamp(r.pow + (truth ? 1 : 0.3), 3, 70);
+      r.last = { day: day, text: text, k: tp.k, truth: truth, hit: hit }; r.reply = { day: day, k: tp.k, truth: truth };
+      addNews('🎤 ' + r.name + ' (' + r.rn.toLowerCase() + '): «' + text + '» Ваш рейтинг −' + hit.toFixed(1).replace('.', ',') + '. Ответить — «Карьера → Соперники».', 'bad'); if (C.elect || r.pow > 35) toast(r.name + ' выступил' + (r.fem ? 'а' : '') + ' против вас: «' + text + '»', 'bad', ['Ответить', function () { UI.carTab = 'rivals'; openPanel('career'); }]);
+    }
+    if (r.reply && day - r.reply.day > 60) r.reply = null;
+    // a lawsuit against the fund
+    var guilty = G.money < 0 || S.poll > 2.5 || (G.unrest || 0) > 40;
+    if (guilty && Math.random() < (r.temper === 'agg' ? 0.08 : 0.04) && RV.cases.filter(function (c) { return !c.done && c.vs === 'me'; }).length < 2) {
+      var why = G.money < 0 ? 'нецелевое расходование средств фонда' : S.poll > 2.5 ? 'вред здоровью жителей от загрязнения' : 'нарушения при подавлении протестов';
+      RV.cases.push({ id: RV.nid++, by: r.id, vs: 'me', why: why, day: day + 60, lawyer: false, fine: Math.round(G.start * 0.01), done: false });
+      addNews('⚖ ' + r.name + ' подал' + (r.fem ? 'а' : '') + ' в суд на фонд: ' + why + '. Заседание через 2 месяца. Можно нанять адвокатов.', 'bad');
+    }
+  });
+  // court hearings
+  RV.cases.forEach(function (c) {
+    if (c.done || day < c.day) return; c.done = true; var r = rivalById(c.by);
+    if (c.vs === 'me') {
+      var p = c.lawyer ? 0.7 : 0.4; c.win = Math.random() < p;
+      if (c.win) { C.approval = clamp(C.approval + 1, 0, 100); if (r) r.pow = clamp(r.pow - 3, 3, 70); addNews('⚖ Суд отклонил иск ' + (r ? r.name : '') + ' (' + c.why + '). Фонд прав.', 'good'); }
+      else { addMoney(-c.fine, 'Штраф по решению суда'); C.approval = clamp(C.approval - 2, 0, 100); if (r) r.pow = clamp(r.pow + 3, 3, 70); addNews('⚖ Суд удовлетворил иск ' + (r ? r.name : '') + ': штраф ' + money(c.fine) + '.', 'bad'); }
+    } else {
+      var p2 = c.truth ? 0.15 : 0.75; c.win = Math.random() < p2;
+      if (c.win) { addMoney(Math.round(c.cost * 1.5), 'Компенсация по иску о клевете'); C.approval = clamp(C.approval + 1.5, 0, 100); if (r) r.pow = clamp(r.pow - 6, 3, 70); addNews('⚖ Суд признал слова ' + (r ? r.name : '') + ' клеветой. Компенсация ' + money(Math.round(c.cost * 1.5)) + '.', 'good'); }
+      else { C.approval = clamp(C.approval - 1.5, 0, 100); if (r) r.pow = clamp(r.pow + 2, 3, 70); addNews('⚖ Суд отказал в иске о клевете против ' + (r ? r.name : '') + '. ' + (c.truth ? 'Его слова оказались правдой.' : 'Доказательств не хватило.'), 'bad'); }
+    }
+  });
+  RV.cases = RV.cases.filter(function (c) { return !c.done || day - c.day < 360; });
+  // promises
+  RV.promises.forEach(function (pr) {
+    if (pr.done) return; var tp = topicByK(pr.k);
+    if (tp && tp.fixed(S)) { pr.done = 'kept'; C.approval = clamp(C.approval + 2, 0, 100); addNews('✔ Обещание выполнено: «' + pr.what + '». Люди это заметили, рейтинг +2.', 'good'); }
+    else if (day > pr.until) { pr.done = 'broken'; C.approval = clamp(C.approval - 3, 0, 100); addNews('✗ Обещание не выполнено: «' + pr.what + '». Соперники напоминают об этом, рейтинг −3.', 'bad'); }
+  });
+}
+var RIVAL_FIX = { happy: 'поднять настроение людей до 60', unemp: 'снизить безработицу ниже 8%', poll: 'очистить воздух', money: 'вывести фонд из долгов', shrink: 'остановить отток жителей', health: 'наладить больницы', graft: 'опубликовать все расходы фонда' };
+function rivalAnswer(r, how) {
+  var C = car(), RP = r.reply; if (!RP) return; r.reply = null;
+  if (how === 'facts') {
+    if (!RP.truth) { C.approval = clamp(C.approval + 1.5, 0, 100); r.pow = clamp(r.pow - 3, 3, 70); toast('Факты убедили людей: рейтинг +1,5, ' + r.name + ' слабеет.', 'good'); }
+    else { C.approval = clamp(C.approval - 1, 0, 100); toast('Оправдания не убедили: соперник говорил правду. Рейтинг −1.', 'bad'); }
+  } else if (how === 'promise') {
+    var RV = rivals(); RV.promises.push({ k: RP.k, what: RIVAL_FIX[RP.k] || 'исправить ситуацию', until: dayNow() + 120, done: null });
+    C.approval = clamp(C.approval + 1, 0, 100); toast('Вы пообещали ' + (RIVAL_FIX[RP.k] || 'исправить ситуацию') + ' за 4 месяца. Не выполните — рейтинг упадёт.', 'info');
+  } else if (how === 'sue') {
+    var cost = lawyerCost(); addMoney(-cost, 'Юристы: иск о клевете');
+    rivals().cases.push({ id: rivals().nid++, by: r.id, vs: 'rival', why: 'клевета: «' + (r.last ? r.last.text : '') + '»', day: dayNow() + 45, truth: RP.truth, cost: cost, done: false });
+    toast('Иск о клевете подан. Суд через 45 дней. Если слова — правда, суд почти наверняка откажет.', 'info');
+  } else toast('Вы промолчали. Иногда это мудро.', 'info');
+  renderPanel();
+}
+function careerRivals(body) {
+  var RV = rivals(), C = car();
+  body.appendChild(h('p', { class: 'sec-title', text: 'СОПЕРНИКИ' }));
+  body.appendChild(h('p', { class: 'note', text: 'Соперники выступают против вас: иногда по делу, иногда клевещут. Отвечайте фактами, давайте обещания или подавайте в суд. Самый сильный пойдёт против вас на выборы.' }));
+  var strongest = RV.list.slice().sort(function (a, b) { return b.pow - a.pow; })[0];
+  RV.list.forEach(function (r) {
+    var card = h('div', { class: 'card' }, [h('img', { class: 'thumb', src: rivalPortrait(r), alt: '', style: 'image-rendering:pixelated' }), h('h3', { text: r.name + (r === strongest ? ' ★' : '') }),
+      h('small', { class: 'label', text: r.rn + ' · «' + r.party + '» · ' + RIVAL_TEMPERS[r.temper] })]);
+    card.appendChild(h('div', { class: 'demand px' }, [h('span', { text: 'Влияние' }), h('div', { class: 'bar ' + (r.pow > 40 ? 'red' : r.pow > 25 ? 'amber' : '') }, [h('i', { style: 'width:' + Math.round(r.pow) + '%' })]), h('span', { text: Math.round(r.pow) + '%' })]));
+    if (r.last) card.appendChild(h('p', { class: 'note', text: dateStr(r.last.day) + ': «' + r.last.text + '»' }));
+    if (r.reply) {
+      card.appendChild(h('div', { class: 'acts' }, [
+        h('button', { class: 'pbtn small green', text: 'Ответить фактами', onclick: function () { rivalAnswer(r, 'facts'); } }),
+        h('button', { class: 'pbtn small', text: 'Пообещать исправить', onclick: function () { rivalAnswer(r, 'promise'); } }),
+        h('button', { class: 'pbtn small', text: 'В суд за клевету (' + moneyShort(lawyerCost()) + ')', onclick: function () { rivalAnswer(r, 'sue'); } }),
+        h('button', { class: 'pbtn small', text: 'Промолчать', onclick: function () { rivalAnswer(r, 'silent'); } })]));
+    }
+    body.appendChild(card);
+  });
+  var open = RV.cases.filter(function (c) { return !c.done; });
+  body.appendChild(h('p', { class: 'sec-title', text: 'СУДЫ' }));
+  if (!open.length) body.appendChild(h('p', { class: 'note', text: 'Открытых дел нет.' }));
+  open.forEach(function (c) {
+    var r = rivalById(c.by), row = h('div', { class: 'card' }, [h('h3', { text: (c.vs === 'me' ? 'Иск против фонда' : 'Ваш иск о клевете') + ' — ' + dateStr(c.day) }), h('small', { class: 'label', text: (r ? r.name : '') + ': ' + c.why })]);
+    if (c.vs === 'me' && !c.lawyer) row.appendChild(h('div', { class: 'acts' }, [h('button', { class: 'pbtn small green', text: 'Нанять адвокатов (' + moneyShort(lawyerCost()) + ')', onclick: function () { addMoney(-lawyerCost(), 'Адвокаты фонда'); c.lawyer = true; toast('Адвокаты наняты: шанс выиграть 70% вместо 40%.', 'good'); renderPanel(); } })]));
+    if (c.vs === 'me' && c.lawyer) row.appendChild(h('p', { class: 'note', text: 'Адвокаты наняты, шанс выиграть 70%.' }));
+    body.appendChild(row);
+  });
+  var prs = RV.promises.filter(function (p) { return !p.done; });
+  if (prs.length) { body.appendChild(h('p', { class: 'sec-title', text: 'ВАШИ ОБЕЩАНИЯ' })); prs.forEach(function (p) { body.appendChild(h('p', { class: 'note', text: '• ' + p.what + ' — до ' + dateStr(p.until) })); }); }
+  if (C.elect && strongest) body.appendChild(h('p', { class: 'note', text: 'На выборах против вас: ' + strongest.name + ' («' + strongest.party + '»), влияние ' + Math.round(strongest.pow) + '%.' }));
+}
+CAR_TABS.splice(1, 0, ['rivals', 'Соперники']);
+var _panelCareerR = panelCareer; panelCareer = function (body) {
+  if (UI.carTab === 'rivals') { var chips = h('div', { class: 'chips' }), C = car(); CAR_TABS.forEach(function (t2) { if (t2[0] === 'council' && C.rank < 2) return; if (t2[0] === 'country' && C.rank < 3) return; var RV = rivals(), pend = t2[0] === 'rivals' && RV.list.some(function (r) { return r.reply; }); chips.appendChild(h('button', { class: 'pbtn' + (UI.carTab === t2[0] ? ' on' : ''), text: t2[1] + (pend ? ' !' : ''), onclick: function () { UI.carTab = t2[0]; renderPanel(); } })); }); body.appendChild(chips); careerRivals(body); return; }
+  _panelCareerR(body);
+};
+PANELS.career[1] = panelCareer;
+var _careerMonthR = careerMonth; careerMonth = function (day, S) { _careerMonthR(day, S); if (G && !G.demo) rivalsMonth(day, S); };
+var _electionChanceR = electionChance; electionChance = function () { var p = _electionChanceR(); if (!G || !G.rivals) return p; var s = G.rivals.list.reduce(function (m, r) { return Math.max(m, r.pow); }, 0); return clamp(p - (s - 25) / 150, 0.04, 0.96); };
+
 </script>
 
 </body></html>
