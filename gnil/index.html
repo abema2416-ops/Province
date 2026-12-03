@@ -2440,7 +2440,7 @@ const AI = {
   async start(onProgress) {
     if (this.state === 'loading' || this.state === 'ready') return;
     const say = t => { this.note = t; onProgress && onProgress(t); };
-    if (this.onArtifact()) { this.state = 'blocked'; say('Здесь ИИ не скачать: включи его в версии игры на GitHub Pages.'); return; }
+    if (this.onArtifact()) { this.state = 'blocked'; say('Здесь модель не скачать. Открой версию игры со своим ИИ: abema2416-ops.github.io/Province/gnil/'); return; }
     const kind = await this.gpu(); if (!kind) { this.state = 'nogpu'; say('Нужен браузер с WebGPU (Chrome или Edge на компьютере).'); return; }
     this.state = 'loading'; say('Загружаю ИИ… 0%');
     try {
