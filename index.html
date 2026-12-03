@@ -5076,8 +5076,24 @@ function drawHeadMap(g, map, x, y, P, flip, o) {                      // x, y: t
     g.fillStyle = col; g.fillRect(flip ? x + 8 - c : x + c, y + r, 1, 1);
   }
   if (o.mouth === 'smile' && map === HEAD_FRONT) { g.fillStyle = P.mouth; g.fillRect(x + 3, y + 7, 1, 1); g.fillRect(x + 6, y + 7, 1, 1); }
-  if (P.cap) { g.fillStyle = P.cap; g.fillRect(x, y, 9, 3); g.fillRect(flip ? x - 2 : x + 7, y + 2, 4, 1); }
-  if (P.longHair) {
+  if (P.bigHair && !P.cap) {                                         // the 1960s beehive, the 1980s perm: a cloud of hair
+    g.fillStyle = P.hair; g.fillRect(x - 1, y - 2, 11, 4); g.fillRect(x - 2, y, 2, map === HEAD_SIDE ? 3 : 8); g.fillRect(x + 9, y, 2, map === HEAD_SIDE ? 3 : 8);
+    if (map === HEAD_SIDE) g.fillRect(flip ? x + 6 : x - 1, y + 2, 4, 7);
+    g.fillStyle = P.hairH; g.fillRect(x + 1, y - 2, 4, 1);
+  }
+  if (P.hood && !P.cap) {                                            // a hoodie: the hood lies around the head
+    g.fillStyle = P.shirtS || P.shirt;
+    if (map === HEAD_SIDE) g.fillRect(flip ? x + 7 : x - 2, y + 2, 3, 8); else if (map === HEAD_BACK) g.fillRect(x - 1, y + 1, 11, 10); else { g.fillRect(x - 1, y + 1, 1, 9); g.fillRect(x + 9, y + 1, 1, 9); }
+  }
+  if (P.cap && P.hatStyle === 'brim') {                              // a hat with a brim, as men wore it until the 1960s
+    g.fillStyle = P.cap; g.fillRect(x + 1, y - 2, 7, 4); g.fillRect(x - 1, y + 1, 11, 1); g.fillStyle = shade(P.cap, -0.35); g.fillRect(x + 1, y, 7, 1);
+  } else if (P.cap && P.hatStyle === 'scarf') {                      // a kerchief over the hair
+    g.fillStyle = P.cap; g.fillRect(x, y, 9, 3);
+    if (map === HEAD_FRONT) { g.fillRect(x - 1, y + 2, 1, 6); g.fillRect(x + 9, y + 2, 1, 6); }
+    else if (map === HEAD_SIDE) g.fillRect(flip ? x + 6 : x, y + 2, 3, 6); else g.fillRect(x, y + 2, 9, 5);
+    g.fillStyle = shade(P.cap, 0.2); g.fillRect(x + 2, y, 3, 1);
+  } else if (P.cap) { g.fillStyle = P.cap; g.fillRect(x, y, 9, 3); g.fillRect(flip ? x - 2 : x + 7, y + 2, 4, 1); }
+  if (P.longHair && P.hatStyle !== 'scarf') {
     g.fillStyle = P.hair;
     if (map === HEAD_FRONT) { g.fillRect(x - 1, y + 2, 2, 9); g.fillRect(x + 8, y + 2, 2, 9); g.fillStyle = P.hairH; g.fillRect(x - 1, y + 3, 1, 4); }
     else if (map === HEAD_BACK) { g.fillRect(x, y + 5, 9, 6); }
@@ -5115,12 +5131,15 @@ function sideBody(h, ox, oy, P, ps, dir, X) {
     var pc = far ? P.pantsS : P.pants, ps2 = far ? '#151a2a' : P.pantsS;
     if (P.dress && !far) return;
     hseg(h, X(hipX), hipY, X(kx), ky, 4, pc, ps2); hseg(h, X(kx), ky, X(ax), ay, 3, pc, ps2);
+    if (P.flare) { h.fillStyle = pc; h.fillRect(Math.round(X(ax)) - 2, Math.round(ay) - 4, 5, 3); }
+    if (P.stripe && !far) { hseg(h, X(hipX), hipY, X(kx), ky, 1, P.stripe); hseg(h, X(kx), ky, X(ax), ay - 1, 1, P.stripe); }
     h.fillStyle = far ? shade(P.shoe, -0.3) : P.shoe; var fx = X(ax), fy = Math.round(ay); h.fillRect(Math.min(fx - dir, fx + dir * 3), fy - 1, 5, 2); h.fillStyle = shade(P.shoe, 0.25); h.fillRect(Math.min(fx, fx + dir * 2), fy - 1, 2, 1);
   }
   function arm(A, far, hold) {
     var c2 = A[0], e = A[1], ex = shX + Math.sin(c2) * 7, ey = shY + 1 + Math.cos(c2) * 7, f = c2 + e, wx = ex + Math.sin(f) * 6, wy = ey + Math.cos(f) * 6;
     hseg(h, X(shX), shY + 1, X(ex), ey, 3, far ? P.shirtS : P.shirt, far ? shade(P.shirtS, -0.2) : P.shirtS);
     hseg(h, X(ex), ey, X(wx), wy, 2, far ? P.skinS : (P.sleeve === 'rolled' ? P.skin : P.shirt));
+    if (P.stripe && !far) hseg(h, X(shX), shY + 1, X(ex), ey, 1, P.stripe);
     h.fillStyle = far ? P.skinS : P.skin; h.fillRect(Math.round(X(wx)) - 1, Math.round(wy) - 1, 2, 2);
     if (hold) holdThing(h, X(wx), wy, hold, dir);
   }
@@ -5130,6 +5149,7 @@ function sideBody(h, ox, oy, P, ps, dir, X) {
   hseg(h, X(hipX), hipY - 1, X(shX), shY + 2, 7, P.shirt, P.shirtS);
   h.fillStyle = P.shirt; h.fillRect(Math.round(X(shX + 1.5)) - 2, shY, 4, 2);
   h.fillStyle = P.belt; h.fillRect(Math.round(X(hipX)) - 3, Math.round(hipY) - 1, 7, 2);
+  if (P.tie) { h.fillStyle = P.tie; for (var ti = 1; ti < 9; ti++) h.fillRect(Math.round(X(shX + (hipX - shX) * ti / 12 + 2.6)), shY + 1 + ti, 1, 1); }
   if (P.dress) { h.fillStyle = P.shirtS; for (var r = 0; r < (sit ? 6 : 18); r++) { var w = 6 + Math.floor(r / 2.2); h.fillRect(Math.round(X(hipX + (sit ? r * 0.6 : 0))) - Math.floor(w / 2), Math.round(hipY) + r, w, 1); } h.fillStyle = P.shirt; for (var r2 = 0; r2 < (sit ? 6 : 18); r2 += 3) h.fillRect(Math.round(X(hipX)) - 1, Math.round(hipY) + r2, 1, 2); }
   if (ps.legs) leg(ps.legs[0], false);
   if (P.skirt && ps.legs) {
@@ -5149,6 +5169,8 @@ function frontBody(h, ox, oy, P, ps) {
     var a = L[0] * sd, b = L[1] * sd, x0 = ox + hx + sd * 2, kx = x0 + Math.sin(a) * 10, ky = hipY + Math.cos(L[0]) * 10, s = a - b, ax = kx + Math.sin(s) * 9, ay = ky + Math.cos(L[0] - L[1]) * 9;
     if (sit) { kx = x0 + sd * 1; ky = hipY + 3; ax = kx; ay = oy; }
     hseg(h, x0, hipY, kx, ky, 4, P.pants, P.pantsS); hseg(h, kx, ky, ax, ay, 3, P.pants, P.pantsS);
+    if (P.flare && !sit) { h.fillStyle = P.pants; h.fillRect(Math.round(ax) - 2, Math.round(ay) - 4, 5, 3); }
+    if (P.stripe) { hseg(h, x0 + sd * 1.5, hipY, kx + sd * 1.5, ky, 1, P.stripe); hseg(h, kx + sd * 1.5, ky, ax + sd * 1.5, ay - 1, 1, P.stripe); }
     h.fillStyle = P.shoe; h.fillRect(Math.round(ax) - 2, Math.round(ay) - 1, 4, 2);
   }
   function arm(sd, A, hold) {
@@ -5164,6 +5186,7 @@ function frontBody(h, ox, oy, P, ps) {
   // the torso: wide shoulders, a narrower waist
   for (var r3 = 0; r3 < 13; r3++) { var t = r3 / 12, w2 = Math.round(lerp(11, 8, t)), cx = Math.round(ox + lerp(sx, hx, t)); h.fillStyle = r3 < 2 ? P.shirt : (r3 > 9 ? P.shirtS : P.shirt); h.fillRect(cx - Math.floor(w2 / 2), Math.round(shY + r3), w2, 1); h.fillStyle = P.shirtS; h.fillRect(cx + Math.ceil(w2 / 2) - 2, Math.round(shY + r3), 1, 1); }
   if (ps.view !== 'back') { h.fillStyle = P.white; h.fillRect(ox + sx - 1, Math.round(shY), 1, 2); h.fillRect(ox + sx + 1, Math.round(shY), 1, 2); h.fillStyle = P.shirtS; for (var bt = 3; bt < 11; bt += 3) h.fillRect(ox + Math.round(lerp(sx, hx, bt / 12)), Math.round(shY + bt), 1, 1); }
+  if (P.tie && ps.view !== 'back') { h.fillStyle = P.tie; h.fillRect(ox + sx - 1, Math.round(shY) + 1, 2, 1); h.fillRect(ox + sx, Math.round(shY) + 2, 1, 7); h.fillRect(ox + sx - 1, Math.round(shY) + 8, 2, 1); }
   h.fillStyle = P.belt; h.fillRect(ox + hx - 4, Math.round(hipY) - 1, 8, 2);
   h.fillStyle = P.skinS; h.fillRect(ox + sx - 1, Math.round(shY) - 2, 3, 2);
   var hm = ps.view === 'back' ? HEAD_BACK : ps.head === 'side' ? HEAD_SIDE : HEAD_FRONT;
@@ -5172,6 +5195,8 @@ function frontBody(h, ox, oy, P, ps) {
 }
 function holdThing(h, x, y, what, dir) {
   x = Math.round(x); y = Math.round(y);
+  if (what === 'paper') { h.fillStyle = '#e8e4d6'; h.fillRect(x - 4, y - 6, 8, 6); h.fillStyle = '#9a968a'; h.fillRect(x - 3, y - 5, 6, 1); h.fillRect(x - 3, y - 3, 3, 1); h.fillRect(x + 1, y - 3, 2, 2); h.fillStyle = '#c8c4b6'; h.fillRect(x, y - 6, 1, 6); return; }
+  if (what === 'mobile') { h.fillStyle = '#5a5e66'; h.fillRect(x - 1, y - 4, 2, 5); h.fillStyle = '#9ad89a'; h.fillRect(x - 1, y - 3, 2, 1); h.fillStyle = '#3a3e46'; h.fillRect(x, y - 5, 1, 1); return; }
   if (what === 'phone') { h.fillStyle = '#1a1c24'; h.fillRect(x - 1, y - 3, 3, 4); h.fillStyle = '#7ad8ff'; h.fillRect(x, y - 2, 1, 2); return; }
   if (what === 'pen') { h.fillStyle = '#2a3a8a'; h.fillRect(x + dir, y, 1, 1); h.fillRect(x, y - 1, 1, 1); h.fillRect(x - dir, y - 2, 1, 1); h.fillStyle = '#d8dce0'; h.fillRect(x + 2 * dir, y + 1, 1, 1); return; }
   if (what === 'cup') { h.fillStyle = '#f4f2ec'; h.fillRect(x - 1, y - 3, 3, 3); h.fillStyle = '#6a3a22'; h.fillRect(x - 1, y - 3, 3, 1); }
@@ -6764,7 +6789,7 @@ function drawStreet(dt) {
   // the moving things go on their own layer, so the night darkens them less than the houses
   var pl = ST.ppl && ST.ppl.w === VW ? ST.ppl : (ST.ppl = mk(VW, SH)), arts = a; pl.g.clearRect(0, 0, VW, SH); pl.g.imageSmoothingEnabled = false; a = pl.g;
   if (!I) {
-    ST.cars.forEach(function (c) { var x = Math.round(c.x - ox), y = c.dir > 0 ? FLOOR + 16 : FLOOR + 10; if (x < -30 || x > VW + 30) return; R_(a, x - 11, y - 6, 22, 5, c.col); R_(a, x - 6, y - 10, 12, 4, shade(c.col, 0.1)); R_(a, x - 5, y - 9, 4, 3, '#9ac8e8'); R_(a, x + 1, y - 9, 4, 3, '#9ac8e8'); R_(a, x - 9, y - 1, 4, 3, '#1a1a1e'); R_(a, x + 5, y - 1, 4, 3, '#1a1a1e'); R_(a, x + (c.dir > 0 ? 10 : -11), y - 5, 1, 2, dark > 0.3 ? '#fff6c0' : '#f2f2e8'); });
+    ST.cars.forEach(function (c) { var x = Math.round(c.x - ox), y = c.dir > 0 ? FLOOR + 16 : FLOOR + 10; if (x < -30 || x > VW + 30) return; drawStreetCar(a, c, x, y, dark); });
   }
   // people and the hero
   var near = null, nd = 1e9;
@@ -6773,7 +6798,7 @@ function drawStreet(dt) {
     var x = n.x - ox; if (x < -20 || x > VW + 20 || n.swim) return;
     if (n.lie) { drawPuppet(a, x, GROUND - 4, n.pal, { view: 'side', dir: 1, rot: -Math.PI / 2, closed: true, mouth: 'smile', head: 'side', legs: [[0, 0], [0.05, 0]], arms: [[0.15, 0.2], [0.1, 0.2]] }); var dd0 = Math.abs(n.x - ST.hx); if (dd0 < 20 && dd0 < nd) { nd = dd0; near = { kind: 'npc', o: n }; } return; }
     var talking = WORLD.dlg && WORLD.dlg.npc === n, dir = talking ? (ST.hx < n.x ? -1 : 1) : n.dir, moving = (n.v || n.walk) && !talking && !I && !(n.wait > 0 && !n.walk), ps = moving ? walkPose(n.wph || n.phase, dir, 1, clamp((n.walk ? 30 : n.v) / 18, 0.6, 1.1)) : standPose(t + n.phase, dir);
-    if (!moving && !talking && !n.chat && !(ST.speech && n.listen !== null && n.listen !== undefined)) idlePose(ps, t, n.idle !== undefined ? n.idle : (n.phase * 10 | 0) % 6, n.phase);
+    if (!moving && !talking && !n.chat && !(ST.speech && n.listen !== null && n.listen !== undefined)) { idlePose(ps, t, n.idle !== undefined ? n.idle : (n.phase * 10 | 0) % 6, n.phase); if (ps.hold === 'phone' && n.pal.gadget) ps.hold = n.pal.gadget; }
     if (ST.speech && n.listen !== null && n.listen !== undefined && !n.walk) { var rc = ST.speech.reacts.filter(function (q) { return q.n === n && ST.t < q.until; })[0]; if (rc && rc.up) { ps.arms = [[2.6 + Math.sin(t * 9 + n.phase) * 0.3, 0.4], [2.4, 0.5]]; ps.mouth = 'open'; } else if (rc && rc.txt) { ps.mouth = 'open'; } }
     var mouth0 = ps.mouth; if (n.fem && ps.view === 'side') ps.head = 'side'; ps.mouth = talking && WORLD.dlg.typing ? (Math.sin(t * 20) > 0 ? 'open' : 'flat') : mouth0 === 'open' ? 'open' : 'smile';
     if (n.chat && !I) chatPose(n, ps, t);
@@ -7184,7 +7209,7 @@ function speechStep(T) {
   speechLines(T.k, T.round).forEach(function (L, i) {
     list.appendChild(h('button', { class: 'pbtn dopt', onclick: function () {
       var v = L[1] * (L[1] > 0 ? T.crowd : 1) + (L[2] === 'pop' && ST.npcs.some(function (n) { return n.rk === 'jobless'; }) ? 0.8 : 0); T.score += v; T.round++; sfx(v >= 1 ? 'note' : 'click');
-      var good = ['Правильно!', 'Вот это по делу!', 'Браво!', 'Наконец-то честно!', 'Поддерживаем!'], bad = ['Слышали уже!', 'Враньё!', 'Где обещанное?', 'Позор!', 'Да ну…'], mid = ['Посмотрим…', 'Ну-ну.', 'Хм.'];
+      var good = ['Правильно!', 'Вот это по делу!', 'Браво!', 'Наконец-то честно!', 'Поддерживаем!'], bad = ['Слышали уже!', 'Враньё!', 'Где обещанное?', 'Позор!', 'Да ну…'], mid = ['Посмотрим…', 'Ну-ну.', 'Хм.']; var CRY = { 1930: ['Славно!', 'Ложь!'], 1940: ['Верно!', 'Брехня!'], 1950: ['Правильно, товарищ!', 'Болтовня!'], 1960: ['Железно!', 'Липа!'], 1970: ['Клёво!', 'Туфта!'], 1980: ['Классно!', 'Лапша!'], 1990: ['Чётко!', 'Гонишь!'], 2000: ['Респект!', 'Отстой!'], 2010: ['Зачёт!', 'Фейк!'], 2020: ['Имба!', 'Кринж!'] }[decadeOf(curYear())]; if (CRY) { good = good.concat([CRY[0], CRY[0]]); bad = bad.concat([CRY[1], CRY[1]]); }
       if (!ST.speech) return;
       ST.speech.reacts = ST.npcs.map(function (n) { var r = Math.random(); return { n: n, txt: v >= 1.2 ? (r < 0.6 ? pick(good, Math.random()) : '') : v <= -0.5 ? (r < 0.6 ? pick(bad, Math.random()) : '') : (r < 0.3 ? pick(mid, Math.random()) : ''), up: v >= 1.2, until: ST.t + 3.5 }; });
       T.last = '«' + L[0] + '» — ' + (v >= 1.5 ? 'аплодисменты.' : v >= 0.5 ? 'одобрительный гул.' : v > -0.5 ? 'тишина, кто-то пожал плечами.' : 'свист и выкрики.');
@@ -7552,7 +7577,7 @@ function chatLines(a, b) {
   if (news) { var r = rumorById(news[0]); if (r) { var t = rumorText(r); t = t.length > 46 ? t.slice(0, 44).replace(/[ ,—-]+$/, '') + '…' : t; out.push([a, pick(['Слышал' + V(pa, '', 'а') + '? ' + cap(t), 'Знаешь, ' + t, 'Говорят, ' + t], Math.random())]); out.push([b, rumorFeel(pb, r) || pick(['Да ну?', 'Вот как.', 'Не может быть!'], Math.random())]); know(pb, r.id, pa.id); return out; } }
   var se = ST.season, small = se === 'winter' ? ['Холодина сегодня!', 'Да уж, мороз.'] : se === 'summer' ? ['Жара-то какая!', 'Хоть бы дождь.'] : se === 'autumn' ? ['Опять дождь…', 'Осень, что поделать.'] : ['Весна наконец!', 'Скоро огород.'];
   if (Math.random() < 0.5) return [[a, small[0]], [b, small[1]]];
-  return [[a, pick(['Как дети?', 'Как работа?', 'Давно не виделись!', 'Ты на рынок?'], Math.random())], [b, pick(['Растут!', 'Потихоньку.', 'Да, закрутился' + V(pb, '', 'ась') + '.', 'Ага, за хлебом.'], Math.random())]];
+  return [[a, pick(['Как дети?', 'Как работа?', 'Давно не виделись!', 'Ты на рынок?'], Math.random())], [b, pick(['Растут!', 'Потихоньку.', 'Да, закрутил' + V(pb, 'ся', 'ась') + '.', 'Ага, за хлебом.'], Math.random())]];
 }
 function streetChats(dt) {
   if (ST.inside || ST.speech) return; var people = ST.npcs;
@@ -13595,6 +13620,182 @@ var _mindRootB = mindRoot; mindRoot = function (n, p, m, greet) {
 var _closeAllB = closeAll; closeAll = function () { _closeAllB(); var t = $('#npcTalk'); if (t) t.remove(); };
 setTimeout(brainInit, 2000);
 
+
+// ============================================================================================
+// THE ERAS: every decade from the 1930s to the 2020s has its own clothes, cars, gadgets and words.
+// The change is slow: young people take up the new first, the old keep the fashion and the words of
+// their youth, so in 1985 a pensioner still dresses like the 1960s while a student wears a perm and jeans.
+// ============================================================================================
+var DECADES = [1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+function decadeOf(y) { return clamp(Math.floor(y / 10) * 10, 1930, 2020); }
+// how many years a person lags behind the time: from about 25 the fashion of youth stays with you
+function eraLag(age, R) { return clamp((age - 24) * 0.45, 0, 28) + (R ? (R() - 0.5) * 6 : 0); }
+function eraFor(age, R) { return decadeOf(curYear() - eraLag(age || 30, R)); }
+var DENIM = ['#3a5a8a', '#2a4268'];
+// the clothes of each decade: shirts, trousers, hats, ties, skirts; flare — wide trousers, stripe — a tracksuit
+var ERA_LOOK = {
+  1930: { name: '1930-е', m: { shirt: ['#5a5048', '#4a4a52', '#6a5a42', '#3a3a40', '#7a6a52', '#e8e2d0'], pants: ['#3a3a40', '#4a4038', '#2e2e34'], hat: 0.75, hatStyle: ['brim', 'brim', 'kepka'], hatCol: ['#2a2a2e', '#4a4038', '#3a3a40'], tie: 0.35, tieCol: ['#5a2a2a', '#2a2a3a'] },
+          f: { shirt: ['#7a6a5a', '#5a5a6a', '#8a7a6a', '#6a4a4a', '#e8e2d0'], skirt: 0.55, dress: 0.4, scarf: 0.6, scarfCol: ['#e8e2d0', '#c84a4a', '#4a5a8a', '#d8c890'] }, gadget: 'paper' },
+  1940: { name: '1940-е', m: { shirt: ['#5a6a3a', '#6a6048', '#4a4a40', '#5a5448', '#3a4a3a'], pants: ['#3a3a30', '#4a4a3a', '#2e2e2a'], hat: 0.6, hatStyle: ['kepka', 'kepka', 'brim'], hatCol: ['#3a3a30', '#4a4a3a', '#2a2a2e'], tie: 0.1, tieCol: ['#2a2a3a'] },
+          f: { shirt: ['#6a6050', '#5a5a5a', '#7a6a5a', '#4a5a6a'], skirt: 0.6, dress: 0.35, scarf: 0.75, scarfCol: ['#e8e2d0', '#8a8a7a', '#c86a4a'] }, gadget: 'paper' },
+  1950: { name: '1950-е', m: { shirt: ['#5a5a62', '#6a5a4a', '#3a4258', '#e8e2d0', '#7a7a82'], pants: ['#3a3a42', '#4a4038', '#3a4258'], hat: 0.5, hatStyle: ['brim'], hatCol: ['#4a4038', '#3a3a40', '#6a6050'], tie: 0.5, tieCol: ['#8a2a2a', '#2a3a6a', '#3a3a3a'] },
+          f: { shirt: ['#d8a0a8', '#a8c8e0', '#e8d8a0', '#b8d8b0', '#e8e2d0'], skirt: 0.4, dress: 0.6, scarf: 0.25, scarfCol: ['#e8e2d0', '#d84a5a'] }, gadget: 'paper' },
+  1960: { name: '1960-е', m: { shirt: ['#e8e2d0', '#a8c0d8', '#c8d8c8', '#5a6a7a', '#3a3a42'], pants: ['#3a3a42', '#4a4a52', '#2a2e3a'], hat: 0.15, hatStyle: ['brim'], hatCol: ['#3a3a40'], tie: 0.4, tieCol: ['#2a2a3a', '#4a6a8a'] },
+          f: { shirt: ['#e86a4a', '#f2c44a', '#4ab0c8', '#e8e2d0', '#d84a8a'], skirt: 0.5, dress: 0.55, big: 0.45, scarf: 0.1, scarfCol: ['#f2f0ea'] }, gadget: 'paper' },
+  1970: { name: '1970-е', m: { shirt: ['#c87a3a', '#a86a3a', '#d8b04a', '#7a5a3a', '#5a7a4a', '#e8e2d0'], pants: ['#5a4a3a', '#3a3a42', DENIM[0]], flare: 0.65, jeans: 0.4, hat: 0.03, tie: 0.12, tieCol: ['#8a5a2a'] },
+          f: { shirt: ['#c87a3a', '#d8b04a', '#8a4a2a', '#e8a04a', '#6a8a4a', '#e8e2d0'], skirt: 0.3, dress: 0.45, flare: 0.5, big: 0.2 }, gadget: 'paper' },
+  1980: { name: '1980-е', m: { shirt: ['#d23a5a', '#3a6ad8', '#f2f2ea', '#2ab0a0', '#8a4ac8', DENIM[0]], pants: [DENIM[0], '#3a3a42', '#e8e2d0'], jeans: 0.6, stripe: 0.15, hat: 0.03, tie: 0.05, tieCol: ['#d23a5a'] },
+          f: { shirt: ['#f24a9a', '#4ad8f2', '#f2e84a', '#8a4ac8', '#f2f2ea', DENIM[0]], skirt: 0.4, dress: 0.2, big: 0.7 }, gadget: 'paper' },
+  1990: { name: '1990-е', m: { shirt: ['#1a1a1e', '#4a2a1a', '#2a3a8a', '#5a2a6a', '#2a6a5a', '#8a8a92'], pants: [DENIM[0], '#1a1a1e', '#2a3a8a'], jeans: 0.5, stripe: 0.45, track: 0.45, hat: 0.1, hatStyle: ['kepka'], hatCol: ['#1a1a1e'] },
+          f: { shirt: ['#2ab0a0', '#8a4ac8', '#d84a6a', '#1a1a1e', '#f2f2ea'], skirt: 0.3, dress: 0.15, big: 0.3, stripe: 0.15 }, gadget: 'paper', rich: 'mobile' },
+  2000: { name: '2000-е', m: { shirt: ['#8a8a92', '#3a3a40', '#c84a3a', '#2a6ab0', '#e8e2d0', '#4a6a3a'], pants: [DENIM[0], '#3a3a40', '#6a6a72'], jeans: 0.7, stripe: 0.08, hat: 0.15, hatStyle: ['kepka'], hatCol: ['#2a2a2e', '#c84a3a', '#2a6ab0'] },
+          f: { shirt: ['#e86aa8', '#f2f2ea', '#8ad8e8', '#d84a3a', '#1a1a1e'], skirt: 0.3, dress: 0.15, jeans: 0.5 }, gadget: 'mobile' },
+  2010: { name: '2010-е', m: { shirt: ['#2a3046', '#6a6a72', '#1a1a1e', '#f2f0ea', '#8a2a2a', '#4a6a8a'], pants: ['#2a2e3a', DENIM[1], '#1a1a1e', '#8a7a5a'], jeans: 0.5, hat: 0.08, hatStyle: ['kepka'], hatCol: ['#1a1a1e'] },
+          f: { shirt: ['#e8c8c8', '#f2f0ea', '#a8b8c8', '#1a1a1e', '#d8a87a'], skirt: 0.3, dress: 0.2, jeans: 0.5 }, gadget: 'phone' },
+  2020: { name: '2020-е', m: { shirt: ['#d8ccb0', '#6a7a5a', '#1a1a1e', '#f2f0ea', '#a8b8c8', '#8a6a9a'], pants: ['#1a1a1e', '#d8ccb0', '#4a4a52', DENIM[1]], hood: 0.4, jeans: 0.3, hat: 0.1, hatStyle: ['kepka'], hatCol: ['#1a1a1e', '#f2f0ea'] },
+          f: { shirt: ['#d8ccb0', '#f2f0ea', '#a8b8c8', '#1a1a1e', '#c8a8d8'], skirt: 0.2, dress: 0.15, hood: 0.3, jeans: 0.4 }, gadget: 'phone' },
+};
+// work clothes change too: a worker in the 1950s wears a grey jacket and a cap, not an orange vest
+var UNIFORM = { soldier: 1, pilot: 1, doctor: 1, chef: 1 };
+function eraDress(pal, who) {
+  var R = mulberry(((who.sd || 7) * 2654435761 + 913) >>> 0), d = eraFor(who.age, R), L = ERA_LOOK[d], S = who.f ? L.f : L.m;
+  // things in the hand follow the year itself, a little slower for the old: a newspaper, then a mobile, then a smartphone
+  var gy = curYear() - eraLag(who.age) * 0.5, rich = who.rk === 'biz' || who.rk === 'clerk';
+  pal.era = d; pal.gadget = gy < (rich ? 1993 : 1997) ? 'paper' : gy < 2009 ? 'mobile' : 'phone';
+  if (UNIFORM[who.rk]) return pal;
+  if (who.rk === 'worker') { if (d < 1970) { pal.shirt = '#4a5a6a'; pal.shirtS = '#34404c'; pal.pants = '#3a3a42'; pal.pantsS = '#26262c'; pal.cap = '#3a3a40'; pal.hatStyle = 'kepka'; } else if (d < 1995) { pal.shirt = '#3a5a8a'; pal.shirtS = '#2a4268'; pal.pants = '#3a5a8a'; pal.pantsS = '#2a4268'; } return pal; }
+  var keep = who.rk === 'clerk' || who.rk === 'biz' ? 0.35 : 0.15;   // the office keeps its suits a little longer
+  if (R() > keep) { pal.shirt = pick(S.shirt, R()); pal.shirtS = shade(pal.shirt, -0.25); }
+  if (who.f && S.dress !== undefined) { pal.dress = false; pal.skirt = null; var r = R(); if (r < S.dress) pal.dress = true; else if (r < S.dress + S.skirt) pal.skirt = shade(pal.shirt, -0.35); }
+  if (pal.dress) { pal.pants = pal.shirt; pal.pantsS = pal.shirtS; }
+  else if (!pal.skirt || !who.f) {
+    if (S.jeans && R() < S.jeans) { pal.pants = DENIM[0]; pal.pantsS = DENIM[1]; }
+    else if (S.pants) { pal.pants = pick(S.pants, R()); pal.pantsS = shade(pal.pants, -0.3); }
+  }
+  if (S.track && !pal.dress && !pal.skirt && R() < S.track) { pal.pants = pal.shirt; pal.pantsS = pal.shirtS; pal.stripe = '#f2f2ea'; }
+  else if (S.stripe && R() < S.stripe) pal.stripe = '#f2f2ea';
+  if (S.flare && R() < S.flare && !pal.dress) pal.flare = true;
+  if (S.hood && R() < S.hood) pal.hood = true;
+  if (who.f) {
+    if (S.big && R() < S.big) pal.bigHair = true;
+    if (S.scarf && R() < S.scarf) { pal.cap = pick(S.scarfCol, R()); pal.hatStyle = 'scarf'; }
+  } else {
+    if (S.hat && R() < S.hat && !pal.cap) { pal.cap = pick(S.hatCol || ['#2a2a2e'], R()); pal.hatStyle = pick(S.hatStyle || ['kepka'], R()); }
+    if (S.tie && R() < (who.rk === 'clerk' || who.rk === 'biz' || who.rk === 'teacher' ? Math.min(0.9, S.tie * 2) : S.tie)) pal.tie = pick(S.tieCol || ['#2a2a3a'], R());
+  }
+  return pal;
+}
+var _personPalE = personPal; personPal = function (p) { return eraDress(_personPalE(p), { age: pAge(p), f: !!p.f, rk: p.r, sd: p.sd }); };
+var _makeResidentE = makeResident; makeResident = function (seed, roleK, x, home) { var n = _makeResidentE(seed, roleK, x, home); n.sd = seed; eraDress(n.pal, { age: n.age || 35, f: !!n.fem, rk: roleK, sd: seed }); return n; };
+// ---- the cars of each decade: high old cabins, rounded fifties, long seventies, boxy eighties, modern and tall ----
+var CAR_ERA = {
+  1930: ['#1a1a1e', '#2a3a2a', '#4a2a2a', '#2a2a3a'], 1950: ['#a8d8c8', '#e8e0c0', '#a8c0e0', '#e88a7a', '#1a1a1e'], 1960: ['#e8e0c0', '#d8b04a', '#a8c0e0', '#f2f0ea', '#8a2a2a'],
+  1970: ['#d8b04a', '#c87a3a', '#a8c0e0', '#f2f0ea', '#6a8a4a'], 1980: ['#d23a2a', '#f2f0ea', '#2a3a6a', '#c8c8d0', '#4a6a3a'], 1990: ['#c8c8d0', '#1a1a1e', '#2a4a3a', '#6a1a2a', '#f2f0ea'],
+  2000: ['#c8c8d0', '#1a1a1e', '#2a3a6a', '#f2f0ea', '#8a8a92'], 2010: ['#f2f0ea', '#1a1a1e', '#6a6a72', '#c8c8d0', '#8a2a2a'], 2020: ['#f2f0ea', '#1a1a1e', '#6a6a72', '#3a5a8a', '#c8c8d0'],
+};
+function carEraCol(d) { for (var k = d; k >= 1930; k -= 10) if (CAR_ERA[k]) return CAR_ERA[k]; return CAR_ERA[1930]; }
+function streetCarsEra() {
+  (ST.cars || []).forEach(function (c) { var d = decadeOf(curYear() - Math.floor(Math.random() * 14)); c.era = d; c.col = pick(carEraCol(d), Math.random()); c.tall = d >= 2010 && Math.random() < 0.35; });
+}
+function drawStreetCar(a, c, x, y, dark) {
+  var d = c.era || decadeOf(curYear()), col = c.col, glass = '#9ac8e8', fw = c.dir > 0 ? 10 : -11, tyre = '#1a1a1e';
+  if (d < 1950) {                                    // a tall cabin, separate mudguards, a spare wheel
+    R_(a, x - 10, y - 6, 20, 5, col); R_(a, x - 5, y - 13, 10, 7, col); R_(a, x - 4, y - 12, 3, 4, glass); R_(a, x + 1, y - 12, 3, 4, glass);
+    R_(a, x - 11, y - 3, 6, 2, shade(col, -0.3)); R_(a, x + 5, y - 3, 6, 2, shade(col, -0.3)); R_(a, x + (c.dir > 0 ? -12 : 10), y - 7, 2, 4, tyre);
+    R_(a, x - 9, y - 1, 4, 3, tyre); R_(a, x + 5, y - 1, 4, 3, tyre); R_(a, x + (c.dir > 0 ? 9 : -10), y - 5, 1, 2, dark > 0.3 ? '#fff0b0' : '#e8e2d0'); return;
+  }
+  if (d < 1960) {                                    // round, two colours, chrome
+    R_(a, x - 11, y - 6, 22, 5, col); R_(a, x - 6, y - 10, 12, 4, '#f2f0ea'); R_(a, x - 5, y - 9, 4, 3, glass); R_(a, x + 1, y - 9, 4, 3, glass); R_(a, x - 11, y - 4, 22, 1, '#d8dce0');
+    R_(a, x - 9, y - 1, 4, 3, tyre); R_(a, x + 5, y - 1, 4, 3, tyre); R_(a, x + fw, y - 5, 1, 2, dark > 0.3 ? '#fff6c0' : '#f2f2e8'); return;
+  }
+  if (d < 1980) {                                    // long and low
+    R_(a, x - 13, y - 5, 26, 4, col); R_(a, x - 6, y - 9, 13, 4, shade(col, 0.1)); R_(a, x - 5, y - 8, 5, 3, glass); R_(a, x + 1, y - 8, 5, 3, glass); R_(a, x - 13, y - 3, 26, 1, shade(col, -0.25));
+    R_(a, x - 10, y - 1, 4, 3, tyre); R_(a, x + 6, y - 1, 4, 3, tyre); R_(a, x + (c.dir > 0 ? 12 : -13), y - 4, 1, 2, dark > 0.3 ? '#fff6c0' : '#f2f2e8'); return;
+  }
+  if (d < 1995) {                                    // a box with corners
+    R_(a, x - 11, y - 6, 22, 5, col); R_(a, x - 7, y - 10, 13, 4, col); R_(a, x - 6, y - 9, 5, 3, glass); R_(a, x, y - 9, 5, 3, glass); R_(a, x - 11, y - 2, 22, 1, '#3a3a40');
+    R_(a, x - 9, y - 1, 4, 3, tyre); R_(a, x + 5, y - 1, 4, 3, tyre); R_(a, x + fw, y - 5, 1, 2, dark > 0.3 ? '#fff6c0' : '#f2f2e8'); return;
+  }
+  var hgt = c.tall ? 6 : 5;                         // modern: smooth, and some tall ones
+  R_(a, x - 11, y - 1 - hgt, 22, hgt, col); R_(a, x - 7, y - 5 - hgt, 14, 4, shade(col, 0.08)); R_(a, x - 6, y - 4 - hgt, 6, 3, '#6a8aa8'); R_(a, x + 1, y - 4 - hgt, 5, 3, '#6a8aa8');
+  R_(a, x - 9, y - 1, 4, 3, tyre); R_(a, x + 5, y - 1, 4, 3, tyre); R_(a, x + fw, y - 4, 1, 2, dark > 0.3 ? '#ffffff' : '#f2f2e8'); R_(a, x + (c.dir > 0 ? -11 : 10), y - 4, 1, 1, '#d23a2a');
+}
+var _streetPeopleE = streetPeople; streetPeople = function () { _streetPeopleE(); setTimeout(streetCarsEra, 0); };
+// ---- the words of each decade --------------------------------------------------------------------------------------------------------
+// hi — how the young greet; pre/post — the words people put before and after; swap — the word of the time for a plain word
+var VOICE = {
+  1930: { hi: 'Моё почтение', pre: ['Честное слово,', 'Будьте покойны,', 'Ей-богу,'], post: ['Вот так-то.', 'Такие дела, гражданин.'], swap: [['хорошо', 'славно'], ['отлично', 'превосходно']], d: 'говоришь вежливо и по-старому: «будьте любезны», «гражданин», «славно», «честное слово». Радио — чудо, телевизоров и компьютеров нет' },
+  1940: { hi: 'Здравия желаю', hiF: 'Здравствуйте', pre: ['Ничего,', 'Эх,', 'Да что там,'], post: ['Лишь бы не было войны.', 'Ничего, сдюжим.', 'Держимся.'], swap: [], d: 'время трудное: говоришь коротко и сурово, ценишь хлеб, работу и мир, «сдюжим», «лишь бы не было войны»' },
+  1950: { hi: 'Здравствуйте, товарищ', pre: ['Вот это да,', 'Скажу по совести,'], post: ['Жить стало веселее!', 'Красота!'], swap: [['хорошо', 'замечательно']], d: 'жизнь налаживается, ты бодрый и вежливый: «товарищ», «замечательно», «по совести»; в моде шляпы и танцы, мечтаешь о телевизоре' },
+  1960: { hi: 'Привет', pre: ['Законно,', 'Железно,'], post: ['Как в космосе!', 'Вот это по-нашему!'], swap: [['хорошо', 'законно']], d: 'время надежд: первые спутники и полёты в космос, твист, транзисторы; говоришь бодро: «железно», «законно», «по-нашему»' },
+  1970: { hi: 'Привет', pre: ['Слушай,', 'Ну ты даёшь,'], post: ['Клёво!', 'Железно.', 'Дефицит, что поделать.'], swap: [['хорошо', 'клёво'], ['отлично', 'клёво'], ['купить', 'достать']], d: 'спокойные годы: «клёво», «железно», «дефицит», «достать по блату»; модны клёш, джинсы, магнитофоны, дискотеки' },
+  1980: { hi: 'Привет', pre: ['Прикинь,', 'Обалдеть,', 'Слушай,'], post: ['Классно!', 'Во даёт!'], swap: [['хорошо', 'классно'], ['отлично', 'классно'], ['здорово', 'круто']], d: 'время перемен и дискотек: «классно», «круто», «обалдеть», «прикинь»; модны химия на голове, джинсы, кассеты и видик' },
+  1990: { hi: 'Здорово', hiF: 'Привет', pre: ['Короче,', 'Блин,', 'Слышь,', 'В натуре,'], post: ['Чисто конкретно.', 'Базара нет.', 'Такие дела.'], swap: [['хорошо', 'нормально'], ['отлично', 'конкретно'], ['очень', 'конкретно']], d: 'лихие времена: зарплаты задерживают, все торгуют на рынке; говоришь резко и просто: «короче», «блин», «в натуре», «конкретно», «базара нет»; модны спортивные костюмы и кожанки' },
+  2000: { hi: 'Привет', pre: ['Прикольно,', 'Жесть,', 'Короче,'], post: ['Респект!', 'Прикольно.', 'Это жесть.'], swap: [['интересно', 'прикольно'], ['плохо', 'отстойно']], d: 'нулевые: мобильники, эсэмэски, «аська»; говоришь: «прикольно», «жесть», «респект», «отстой»' },
+  2010: { hi: 'Хай', hiF: 'Привет', pre: ['Ну типа,', 'Лол,', 'Чесслово,'], post: ['Зачёт!', 'Это хайп.', 'Ну норм.'], swap: [['нормально', 'норм'], ['хорошо', 'норм'], ['отлично', 'топ']], d: 'смартфоны и соцсети: всё фоткают и выкладывают; говоришь: «норм», «зачёт», «лол», «хайп», «лайкнуть»' },
+  2020: { hi: 'Хай', hiF: 'Привет', pre: ['Рил,', 'Ну такое,', 'Чисто,'], post: ['Это имба!', 'Кринж, конечно.', 'Норм вайб.', 'Изи.'], swap: [['отлично', 'имба'], ['странно', 'кринж'], ['нормально', 'норм'], ['легко', 'изи']], d: 'двадцатые: смартфон всегда в руке, сторис, доставка; говоришь: «рил», «имба», «кринж», «вайб», «изи», «краш»' },
+};
+function whoOf(n) { if (n && n.pid !== undefined && typeof person === 'function') { var p = person(n.pid); if (p) return { age: pAge(p), f: !!p.f, sd: p.sd, id: 'p' + p.id }; } return n ? { age: n.age || 35, f: !!n.fem, sd: n.sd || ((n.id || '').length * 131 + (n.age || 0)), id: n.id || '' } : null; }
+function hashStr(t) { var h0 = 2166136261; for (var i = 0; i < t.length; i++) { h0 ^= t.charCodeAt(i); h0 = Math.imul(h0, 16777619); } return (h0 >>> 0) / 4294967296; }
+function eraSay(who, text) {
+  if (!who || !text || typeof text !== 'string') return text;
+  var R = mulberry(((who.sd || 7) * 2654435761 + 913) >>> 0), d = eraFor(who.age, R), V = VOICE[d], young = clamp(1 - (who.age - 18) / 55, 0.12, 1);
+  var all = V.pre.concat(V.post).concat(V.swap.map(function (s) { return s[1]; })); for (var i = 0; i < all.length; i++) if (text.toLowerCase().indexOf(all[i].toLowerCase().replace(/[,.!]$/, '')) >= 0) return text;   // already in the words of the time
+  var h1 = hashStr(who.id + '|' + text), h2 = hashStr(text + '|' + who.id + '|2'), out = text;
+  if (V.hi && who.age < 45) out = out.replace(/^(Здравствуйте|Добрый день|Доброе утро|Добрый вечер)(?=[,!. ]|$)([,!.]?)/, function (m0, g, pu) { return (who.f && V.hiF ? V.hiF : V.hi) + (pu || '!'); });
+  if (h2 < 0.6 * young) V.swap.forEach(function (sw) { out = out.replace(new RegExp('(^|[^а-яё])' + sw[0] + '(?=[^а-яё]|$)', 'i'), function (m0, b) { var w = m0.slice(b.length), r = sw[1]; if (w.charAt(0) !== w.charAt(0).toLowerCase()) r = r.charAt(0).toUpperCase() + r.slice(1); return b + r; }); });
+  if (h1 < 0.22 + 0.4 * young) {
+    var first = out.split(/[ ,!.?]/)[0], named = NAMES_M.indexOf(first) >= 0 || NAMES_F.indexOf(first) >= 0 || /^(Привет|Здорово|Хай|Моё|Здравия|Здравствуйте|Добр|Я |Мы |Вы )/.test(out);
+    if (h1 < (0.11 + 0.2 * young) && !named) { var pr = pick(V.pre, h2); out = pr + ' ' + (/,$/.test(pr) ? out.charAt(0).toLowerCase() + out.slice(1) : out); }
+    else out = out.replace(/\s*$/, '') + ' ' + pick(V.post, h2);
+  }
+  return out;
+}
+// the scripted talk on the street, the free talk by the rules, the little talks of two people, the shouts of a crowd
+var _showDlgE = showDlg; showDlg = function (node) { var n = WORLD.dlg && WORLD.dlg.npc; if (node && node.text && n && n.rk && ROLES[n.rk] && !node._era) { node.text = eraSay(whoOf(n), node.text); node._era = 1; } _showDlgE(node); };
+var _mindGreetE = mindGreet; mindGreet = function (p) { return eraSay({ age: pAge(p), f: !!p.f, sd: p.sd, id: 'p' + p.id }, _mindGreetE(p)); };
+var _rulesReplyE = rulesReply; rulesReply = function (p, q) { return eraSay({ age: pAge(p), f: !!p.f, sd: p.sd, id: 'p' + p.id }, _rulesReplyE(p, q)); };
+var _rulesFirstE = rulesFirst; rulesFirst = function (p, q) { var a = _rulesFirstE(p, q); return a ? eraSay({ age: pAge(p), f: !!p.f, sd: p.sd, id: 'p' + p.id }, a) : a; };
+// small talk of the time: two neighbours on the street
+var ERA_CHAT = {
+  1930: [['По радио передавали — новый завод открыли!', 'Славно, работа будет.'], ['Керосину бы достать.', 'В лавке обещали к четвергу.']],
+  1940: [['Хлеба сегодня дали?', 'Дали, по норме.'], ['Письмо от сына пришло!', 'Слава богу, живой.']],
+  1950: [['В кино новую картину крутят!', 'Пойдём в субботу.'], ['Сосед телевизор купил!', 'Вот это да, всем домом смотрим.']],
+  1960: [['Спутник вечером видел?', 'Видел! Летит, как звёздочка.'], ['Пойдёшь на танцы?', 'Твист танцевать — железно!']],
+  1970: [['Где джинсы достал?', 'По блату, через знакомого.'], ['На дискотеку пойдёшь?', 'Клёво, пойдём!']],
+  1980: [['У соседа видик появился!', 'Обалдеть! Позовёт на кино?'], ['Кассету новую переписал?', 'Ага, весь вечер слушаю.']],
+  1990: [['Зарплату опять задерживают.', 'Короче, беда. На рынке торгую.'], ['Видел, какой у него мобильник?', 'Новый русский, блин.']],
+  2000: [['Кинь мне эсэмэску!', 'Денег на счёте нет, жесть.'], ['Ты в аське?', 'Ага, вечером напишу.']],
+  2010: [['Видел пост в соцсетях?', 'Лайкнул уже, зачёт.'], ['Сделаем селфи?', 'Го, только с фильтром.']],
+  2020: [['Закажем доставку?', 'Изи, уже в приложении.'], ['Видел сторис мэра?', 'Кринж, конечно.']],
+};
+var _chatLinesE = chatLines; chatLines = function (a, b) {
+  var L = _chatLinesE(a, b); if (!L) return L;
+  var wa = whoOf(a), wb = whoOf(b), d = eraFor(Math.min(wa.age, wb.age), mulberry(((wa.sd || 7) * 2654435761 + 913) >>> 0));
+  if (Math.random() < 0.4 && ERA_CHAT[d]) { var c = pick(ERA_CHAT[d], Math.random()); return [[a, c[0]], [b, c[1]]]; }
+  return L.map(function (x) { var w = whoOf(x[0]); return [x[0], x[1].length < 40 ? eraSay(w, x[1]) : x[1]]; });
+};
+// the brain hears what time it is and how people speak in it
+var _personCardE = personCard; personCard = function (p) {
+  var age = pAge(p), d = eraFor(age, mulberry(((p.sd || 7) * 2654435761 + 913) >>> 0)), V = VOICE[d];
+  return _personCardE(p) + '\nТвоё время: ' + curYear() + ' год. Ты говоришь словами своего поколения (' + ERA_LOOK[d].name + '): ' + V.d + '. Не упоминай вещей, которых в ' + curYear() + ' году ещё нет.';
+};
+// a new decade comes into the news
+var ERA_NEWS = {
+  1940: 'Сороковые: время суровое. Люди ходят в простых куртках и кепках, женщины — в косынках.',
+  1950: 'Пятидесятые: жизнь налаживается. В моде шляпы, галстуки и платья в цветочек. Первые телевизоры!',
+  1960: 'Шестидесятые: спутники, твист и высокие причёски. Молодёжь говорит «железно» и «законно».',
+  1970: 'Семидесятые: брюки клёш, джинсы и дискотеки. «Клёво!» — говорит молодёжь.',
+  1980: 'Восьмидесятые: химия на голове, яркие цвета, кассеты и видики. Всё «классно» и «круто».',
+  1990: 'Девяностые: спортивные костюмы, кожанки и рынки. «Короче», «блин», «в натуре» — на каждом углу.',
+  2000: 'Нулевые: мобильники и эсэмэски. Молодёжь говорит «прикольно» и «жесть».',
+  2010: 'Десятые: смартфоны и соцсети. Все фотографируют, «лайкают» и говорят «норм».',
+  2020: 'Двадцатые: худи, доставка и сторис. Молодёжь говорит «имба», «кринж» и «вайб».',
+};
+var _eraNewsE = eraNews; eraNews = function (day) {
+  _eraNewsE(day); var d = decadeOf(curYear()); if (G.decSeen === undefined) { G.decSeen = d; return; }
+  if (d > G.decSeen) { G.decSeen = d; if (ERA_NEWS[d]) { addNews('🕰 ' + ERA_NEWS[d] + ' Старшие ещё долго одеваются и говорят по-старому.', 'good'); toast('🕰 Новая эпоха: ' + ERA_LOOK[d].name, 'good'); } }
+};
 </script>
 
 </body></html>
