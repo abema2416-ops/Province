@@ -15,7 +15,7 @@ import org.json.JSONObject;
 // The bridge between the game (JavaScript) and the residents' neural network (llama.cpp, C++).
 // window.AndroidBrain in the page: status(), prepare(), ask(id, messagesJson). Answers come back piece by piece.
 public class Brain {
-  static { System.loadLibrary("brain"); }
+  static { try { System.loadLibrary("brain"); } catch (Throwable t) { } }
   static native boolean nLoad(String path, int threads);
   static native String nGenerate(String[] roles, String[] contents, int maxTokens, float temp, Object cb);
 
@@ -29,7 +29,17 @@ public class Brain {
   private void js(final String code) { act.runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript(code, null); } }); }
 
   @JavascriptInterface public String status() { return status; }
-  @JavascriptInterface public boolean present() { try { act.getAssets().openFd(ASSET).close(); return true; } catch (Exception e) { try { act.getAssets().open(ASSET).close(); return true; } catch (Exception e2) { return false; } } }
+  // the network runs only on a 64-bit ARM phone with enough memory (about 1.2 GB for it alone); elsewhere the rules talk
+  static boolean canRun(Activity a) {
+    try {
+      if (android.os.Build.SUPPORTED_ABIS.length == 0 || !"arm64-v8a".equals(android.os.Build.SUPPORTED_ABIS[0])) return false;
+      android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+      android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
+      return mi.totalMem >= 2600L * 1024 * 1024;
+    } catch (Throwable t) { return false; }
+  }
+
+  @JavascriptInterface public boolean present() { if (!canRun(act)) return false; try { act.getAssets().openFd(ASSET).close(); return true; } catch (Exception e) { try { act.getAssets().open(ASSET).close(); return true; } catch (Exception e2) { return false; } } }
 
   // the weights are copied out of the APK once (llama.cpp reads a real file), then loaded
   @JavascriptInterface public void prepare() {

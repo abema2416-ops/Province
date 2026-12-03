@@ -10,6 +10,13 @@ set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+# The neural network runs only on 64-bit ARM phones (and on the computer, for the test). Older 32-bit phones and
+# x86 get a stub with the same functions: the game installs and plays everywhere, the residents talk by the rules.
+if(ANDROID AND NOT ANDROID_ABI STREQUAL "arm64-v8a")
+  add_library(brain SHARED brain_stub.cpp)
+  target_link_libraries(brain log)
+  return()
+endif()
 add_subdirectory(llama.cpp)
 if(ANDROID)
   add_library(brain SHARED brain_jni.cpp brain_core.cpp)

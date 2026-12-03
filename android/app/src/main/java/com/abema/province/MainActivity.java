@@ -59,12 +59,17 @@ public class MainActivity extends Activity {
     s.setTextZoom(100);
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
+      // the phone ran out of memory and closed the page: start the game again instead of closing the app
+      @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+        try { if (web != null) { ((android.view.ViewGroup) web.getParent()).removeView(web); web.destroy(); web = null; } } catch (Throwable t) { }
+        self.recreate(); return true;
+      }
     });
     web.setWebChromeClient(new WebChromeClient());
     try { web.addJavascriptInterface(new Brain(this, web), "AndroidBrain"); } catch (Throwable t) { }
     setContentView(web);
     hideBars();
-    if (b != null) web.restoreState(b); else web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    if (b == null || web.restoreState(b) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
   }
 
   private void hideBars() {
@@ -75,12 +80,13 @@ public class MainActivity extends Activity {
   }
 
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-  @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
-  @Override protected void onPause() { super.onPause(); web.evaluateJavascript("try{saveGame()}catch(e){}", null); web.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); if (web != null) web.saveState(o); }
+  @Override protected void onPause() { super.onPause(); if (web != null) { web.evaluateJavascript("try{saveGame()}catch(e){}", null); web.onPause(); } }
+  @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
 
   // «Назад» closes the open window in the game (like Esc), not the game itself
   @Override public void onBackPressed() {
+    if (web == null) return;
     web.evaluateJavascript("(function(){try{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));}catch(e){}return 1})()", null);
   }
 }

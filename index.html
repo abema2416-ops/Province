@@ -455,6 +455,36 @@ input.netcode { width: 12em; }
 #veil { position: absolute; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 18, 0.7); }
 #veil .win { padding: 1em 1.4em; max-width: 340px; text-align: center; }
 @media (max-width: 760px) { #layerLegend { top: calc(var(--topH, 5em) + 6px); right: max(8px, env(safe-area-inset-right, 0px)); font-size: 0.72em; padding: 0.4em 0.6em; max-width: 58vw; } }
+/* ---- a phone held sideways (the APK always is): one thin bar on top, a low dock below, the map in between ---- */
+@media (orientation: landscape) and (max-height: 500px) {
+  #top { flex-wrap: nowrap; gap: 4px; padding-top: max(4px, env(safe-area-inset-top, 0px)); padding-bottom: 4px; }
+  #top > * { order: 0 !important; }
+  #top .brk { display: none !important; }
+  #btnMenu, #btnLetter { height: auto; align-self: stretch; }
+  #moneyBox { flex: 0 1 auto; padding: 0.2em 0.55em; }
+  #moneyBox .label, #moneyDelta { display: none; }
+  #money { font-size: 1.35em; }
+  #clock { flex: 0 1 auto; min-width: 0; padding: 0.2em 0.5em; flex-direction: column; align-items: flex-start; gap: 0; }
+  #clock span { margin-top: 0.1em; }
+  #speed { gap: 3px; } #speed .pbtn { min-height: 0; height: auto; align-self: stretch; width: 1.9em; }
+  #hudStats { flex: 1 1 0; min-width: 0; overflow: hidden; gap: 0.5em; padding: 0.15em 0.45em; justify-content: space-around; }
+  .hs .bar { width: 1.8em; }
+  #modeSwitch { margin-left: 0; gap: 3px; } #modeSwitch .pbtn { min-height: 0; align-self: stretch; padding: 0.2em 0.45em; }
+  #dock { display: flex; bottom: max(6px, env(safe-area-inset-bottom, 0px)); padding: 3px; gap: 4px; width: auto; max-width: calc(100vw - 16px); }
+  #dock .pbtn { flex: 0 1 auto; min-height: 2.8em; min-width: 4.4em; font-size: 0.85em; padding: 0.15em 0.3em; gap: 0.1em; }
+  #dock .pbtn img.pi { width: 1.3em; height: 1.3em; }
+  #panel { top: calc(var(--topH, 3.4em) + 4px); bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 3.6em); left: auto; right: max(8px, env(safe-area-inset-right, 0px)); width: min(440px, 56vw); height: auto; }
+  #card, #placebar { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 3.6em); }
+  #zoomBtns, #minimap.show { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 3.8em); }
+  body #uiBtns { bottom: auto !important; top: calc(var(--topH, 3.4em) + 6px); }
+  #title { gap: 0.6em; justify-content: flex-start; overflow-y: auto; }
+  #title .logo { font-size: 2em; text-shadow: 3px 3px 0 #a8701a, 6px 6px 0 var(--ink); margin-top: auto; }
+  #title .tagline { font-size: 0.85em; }
+  #title .menu { display: grid; grid-template-columns: 1fr 1fr; width: min(560px, 100%); gap: 8px; }
+  #title .menu .pbtn { min-height: 2.6em; }
+  #title .ver { margin-bottom: auto; font-size: 0.8em; }
+  .modal { padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+}
 </style>
 <div id="app">
   <canvas id="map" aria-label="Карта области"></canvas>
@@ -12478,8 +12508,10 @@ var _setMode7l = setMode; setMode = function (m) { _setMode7l(m); if (typeof lay
 // ============================================================================================
 'use strict';
 var FONT_BODY = '"PixelUni", "Courier New", monospace';
-var SET_DEF = { music: 55, sfx: 70, daynight: true, clouds: true, hd: true, hd4: !(self.navigator && navigator.deviceMemory && navigator.deviceMemory < 4), report: false, confirm: true, autosave: true, gui: 1, autoNext: true };
+var SET_DEF = { music: 55, sfx: 70, daynight: true, clouds: true, hd: true, hd4: !(self.navigator && navigator.deviceMemory && navigator.deviceMemory < 4), report: false, confirm: true, autosave: true, gui: 1, autoNext: true, guiPhone: false };
 var SET = loadSettings(); if (typeof HD !== "undefined") { HD.on = !!SET.hd; HD.K = SET.hd4 ? 4 : 2; }
+// a phone: the first time, the interface is made a little smaller so the map is not hidden under the buttons (it can be changed in the settings)
+if (!SET.guiPhone && (function () { var m = Math.min(screen.width || innerWidth, screen.height || innerHeight); return m > 0 && m < 450; })()) { SET.guiPhone = true; if (SET.gui === 1) SET.gui = 0.85; lsSet('province_settings', SET); }
 function loadSettings() { var s = lsGet('province_settings', {}), o = {}; for (var k in SET_DEF) o[k] = s[k] !== undefined && typeof s[k] === typeof SET_DEF[k] ? s[k] : SET_DEF[k]; return o; }
 function saveSettings() { lsSet('province_settings', SET); document.documentElement.style.setProperty('--gui', SET.gui); applyVolumes(); if (typeof HD !== 'undefined' && (HD.on !== !!SET.hd || HD.K !== (SET.hd4 ? 4 : 2))) { HD.on = !!SET.hd; HD.K = SET.hd4 ? 4 : 2; ART.sprites = {}; if (typeof LANDC !== 'undefined') LANDC.colors = {}; } }
 var APP = { state: 'title', last: 0, hudT: 0, panelT: 0, miniT: 0, cardT: 0, saveKey: 'province_save_v1', energyT: 0, newDiff: 'normal', newPreset: 'valley', newTerm: 30, newSex: 'm', newStart: 'normal' };
@@ -13427,9 +13459,11 @@ function brainInit() {
   else BRAIN.locOk = false;
 }
 function brainName() { return BRAIN.claude ? 'Claude' : BRAIN.native ? (AndroidBrain.status() === 'ready' ? 'нейросеть в телефоне' : 'правила игры, пока ' + nativeStat()) : BRAIN.locOk ? 'нейросеть в телефоне' : 'правила игры'; }
+// import() written through Function: an old phone browser that does not know import() still runs the rest of the game
+function dynImport(u) { try { return (new Function('u', 'return import(u)'))(u); } catch (e) { return Promise.reject(e); } }
 function localLLM(onProgress) {
   if (BRAIN.loc) return BRAIN.loc;
-  BRAIN.loc = import('./llm/transformers.min.js').then(function (T) {
+  BRAIN.loc = dynImport('./llm/transformers.min.js').then(function (T) {
     T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('llm/models/', location.href).href;
     T.env.backends.onnx.wasm.wasmPaths = new URL('llm/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
     var seen = {};
