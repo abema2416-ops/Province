@@ -5,7 +5,7 @@
 Android · браузер · бесплатно</p>
 
 <p align="center">
-<a href="https://github.com/abema2416-ops/Province/releases/latest/download/Province-lite.apk"><b>⬇ Скачать для Android (7 МБ)</b></a>
+<a href="https://github.com/abema2416-ops/Province/releases/latest/download/Province-lite.apk"><b>⬇ Скачать для Android (7 МБ)</b></a> &nbsp;·&nbsp; <a href="https://abema2416-ops.github.io/Province/"><b>▶ Играть в браузере</b></a>
 </p>
 
 Государство выделяет вам от одного до пятнадцати миллиардов на развитие маленькой провинциальной области. Стройте жильё, заводы, школы и дороги, сдавайте здания в аренду, продавайте их компаниям — и следите, чтобы людям хватало работы, еды и света. Из управляющего фондом можно вырасти до губернатора и дальше.
@@ -35,7 +35,7 @@ Android · браузер · бесплатно</p>
 
 - **Android.** Скачайте [Province-lite.apk](https://github.com/abema2416-ops/Province/releases/latest/download/Province-lite.apk) и установите. Если старая версия уже стоит, сначала удалите её. Работает на любом Android от 7.0, в том числе на старых 32-битных телефонах.
 - **Версия с нейросетью** (жители отвечают своими словами, около 1 ГБ) — файл `Province.apk` на [странице выпусков](https://github.com/abema2416-ops/Province/releases/latest). На слабых телефонах нейросеть сама выключается, и жители говорят по правилам игры.
-- **Компьютер.** Скачайте файл `index.html` и откройте его в браузере.
+- **Браузер (компьютер или телефон).** Откройте [abema2416-ops.github.io/Province](https://abema2416-ops.github.io/Province/) — игра запустится сразу, ничего скачивать не нужно.
 
 ## Об игре
 
@@ -43,4 +43,4 @@ Android · браузер · бесплатно</p>
 
 ---
 
-**English.** A pixel-art economic simulator of a small region: the state gives you money to develop a provincial region — build, trade, do politics, walk the streets of your town and talk to its residents. Eras from 1930 to 2026, each with its own clothes, cars and slang. The game is in Russian. Download the Android APK above or open `index.html` in a browser.
+**English.** A pixel-art economic simulator of a small region: the state gives you money to develop a provincial region — build, trade, do politics, walk the streets of your town and talk to its residents. Eras from 1930 to 2026, each with its own clothes, cars and slang. The game is in Russian. Download the Android APK above or [play in the browser](https://abema2416-ops.github.io/Province/).
