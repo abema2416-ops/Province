@@ -1207,8 +1207,13 @@ const ITEMS = {
   work: { name: 'Рабочая одежда', kind: 'suit', slots: 4, protect: 0.85, color: 0x3e5ea3 },
   pack: { name: 'Рюкзак', kind: 'pack', slots: 10, color: 0x3f5a35 },
   iron: { name: 'Железо, 1 кг', kind: 'iron', color: 0x7b7f86 },
+  glock: { name: 'Пистолет', kind: 'gun', dmg: 2, cd: 0.32, range: 40, color: 0x2a2c2e },
+  ammo: { name: 'Патроны, 6 шт.', kind: 'ammo', n: 6, color: 0xc9a43a },
+  bandage: { name: 'Пластырь', kind: 'heal', hp: 1, color: 0xd8b48c },
+  cigar: { name: 'Сигара', kind: 'trade', color: 0x6b4426 },
 };
-const ITEM_TABLE = [['can', 28], ['water', 28], ['bug', 14], ['iron', 14], ['bone', 6], ['pills', 4], ['battery', 5], ['knife', 3], ['pack', 1.2], ['work', 1.2], ['hazmat', 0.8], ['rebar', 0.6]];
+const ITEM_TABLE = [['can', 28], ['water', 28], ['bug', 14], ['iron', 14], ['bone', 6], ['pills', 4], ['battery', 5], ['knife', 3], ['pack', 1.2], ['work', 1.2], ['hazmat', 0.8], ['rebar', 0.6],
+  ['ammo', 4], ['bandage', 5], ['cigar', 1.5], ['glock', 0.35]];
 function rollItem(h) {
   let tot = ITEM_TABLE.reduce((a, b) => a + b[1], 0), x = h * tot;
   for (const [id, w] of ITEM_TABLE) { if ((x -= w) <= 0) return id; } return 'can';
@@ -1262,6 +1267,18 @@ const Props = {
     if (id === 'water' && Models.ready.bottle) { const b = Models.instance('bottle'); b.rotation.z = Math.PI / 2; b.position.x = 0.15; b.position.y = 0.05; return onFloor(b); }
     if (id === 'pack' && Models.ready.pack) { const p = Models.instance('pack'); p.scale.setScalar(0.85); return onFloor(p); }
     if (id === 'rebar' && Models.ready.rebar) return onFloor(Models.instance('rebar'));
+    // новые модели: банка тушёнки, пластырь, сигара, пистолет, коробка патронов
+    if (id === 'can' && Models.ready.stew) return onFloor(Models.instance('stew'));
+    if (id === 'bandage' && Models.ready.bandage) { const b = Models.instance('bandage'); b.scale.setScalar(1.3); return onFloor(b); }
+    if (id === 'cigar' && Models.ready.cigar) { const b = Models.instance('cigar'); b.scale.setScalar(1.3); return onFloor(b); }
+    if (id === 'glock' && Models.ready.glock) { const b = Models.instance('glock'); b.rotation.z = Math.PI / 2; b.position.y = 0.02; return onFloor(b); }
+    if (id === 'ammo') {   // картонная пачка патронов, сверху — несколько гильз
+      const w = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.06), new THREE.MeshStandardMaterial({ color: 0x5b4a2c, roughness: 0.9 }));
+      box.position.y = 0.0175; w.add(box);
+      const brass = new THREE.MeshStandardMaterial({ color: 0xc9a23a, metalness: 0.8, roughness: 0.35 }), cg = new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 8);
+      for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(cg, brass); c.position.set(-0.03 + i * 0.02, 0.045, (i % 2) * 0.012 - 0.006); w.add(c); }
+      return onFloor(w);
+    }
     if (id === 'bone') {   // берцовая кость: стержень и утолщения на концах
       const w = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xd9cfb0, roughness: 0.8 });
       const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.34, 8), m); sh.rotation.z = Math.PI / 2; w.add(sh);
@@ -1288,11 +1305,32 @@ const Props = {
   },
   spawnCell(group, cx, cz, st, rot) {
     const X = cx * CELL, Z = cz * CELL, key = cx + ',' + cz;
-    // полка с едой и водой у стены
+    // полка с едой и водой у стены: старая деревянная или металлический стеллаж
     if (hash(cx, cz, SEED, 51) < 0.035 && Models.ready.shelf) {
-      const s = Models.instance('shelf'); s.position.set(X + 2, 0, Z + 0.45); group.add(s);
-      this.addBox(cx, cz, [X + 1.5, X + 2.5, Z + 0.15, Z + 0.75]);
-      group.userData.items.push({ key: key + ':shelf', id: 'shelf', x: X + 2, z: Z + 0.9, obj: s, uses: 3 });
+      if (Models.ready.rack && hash(cx, cz, 52) < 0.5) {
+        const s = Models.instance('rack'); s.scale.setScalar(0.85); s.position.set(X + 2, 0, Z + 0.4); group.add(s);
+        this.addBox(cx, cz, [X + 1.4, X + 2.6, Z + 0.15, Z + 0.65]);
+        group.userData.items.push({ key: key + ':shelf', id: 'shelf', x: X + 2, z: Z + 0.95, obj: s, uses: 4 });
+      } else {
+        const s = Models.instance('shelf'); s.position.set(X + 2, 0, Z + 0.45); group.add(s);
+        this.addBox(cx, cz, [X + 1.5, X + 2.5, Z + 0.15, Z + 0.75]);
+        group.userData.items.push({ key: key + ':shelf', id: 'shelf', x: X + 2, z: Z + 0.9, obj: s, uses: 3 });
+      }
+    }
+    // ящики с ломом: можно разобрать на железо
+    if (Models.ready.crates && World.wall(cx, cz, 0) === 1 && hash(cx, cz, SEED, 53) < 0.03 + st.li * 0.004 && !(Math.abs(cx) <= 1 && Math.abs(cz) <= 1)) {
+      const c = Models.instance('crates'), bx = X + CELL - 0.65, bz = Z + 0.7 + hash(cx, cz, 54) * 2.6; c.position.set(bx, 0, bz); c.rotation.y = -Math.PI / 2 + (hash(cx, cz, 59) - 0.5) * 0.3; c.scale.setScalar(0.8); group.add(c);
+      this.addBox(cx, cz, [bx - 0.38, bx + 0.38, bz - 0.4, bz + 0.4]);
+      const k = key + ':crates'; group.userData.items.push({ key: k, id: 'crates', x: bx - 0.85, z: bz, obj: c, uses: World.picked.has(k) ? 0 : 1, loot: 2 + Math.floor(hash(cx, cz, 79) * 2) });
+    }
+    // пустой костюм химзащиты стоит у стены — издалека похож на человека
+    if (Models.ready.hazsuit && World.wall(cx - 1, cz, 0) === 1 && hash(cx, cz, SEED, 87) < 0.004 + rot * 0.01 + st.li * 0.002 && !(Math.abs(cx) <= 2 && Math.abs(cz) <= 2)) {
+      const k = key + ':suit';
+      if (!World.picked.has(k)) {
+        const h = Models.instance('hazsuit'), hx = X + 0.45, hz = Z + 1 + hash(cx, cz, 88) * 2; h.position.set(hx, 0, hz); h.rotation.y = Math.PI / 2 + (hash(cx, cz, 89) - 0.5) * 0.5; group.add(h);
+        this.addBox(cx, cz, [hx - 0.25, hx + 0.25, hz - 0.3, hz + 0.3]);
+        group.userData.items.push({ key: k, id: 'hazsuit', x: hx + 0.7, z: hz, obj: h });
+      }
     }
     // кран на стене
     if (this.tapOK(cx, cz)) {
@@ -1333,7 +1371,8 @@ const Props = {
 
 /* ================= МОДЕЛИ ================= */
 const MODEL_FILES = { monster: 'monster', man: 'man', scientist: 'scientist', worker: 'worker', soldier: 'soldier', door: 'door', shelf: 'shelf', plant: 'plant', eyewall: 'eyewall', moth: 'moth', bottle: 'bottle', pack: 'pack', beetle: 'beetle',
-  bones: 'bones', locker: 'locker', rebar: 'rebar', barrier: 'barrier' };
+  bones: 'bones', locker: 'locker', rebar: 'rebar', barrier: 'barrier',
+  hands: 'hands', cat: 'cat', glock: 'glock', crates: 'crates', rack: 'rack', hazsuit: 'hazmat', stew: 'stew', bandage: 'bandage', cigar: 'cigar', humanoid: 'humanoid', crawler: 'crawler' };
 const TEX_FILES = { floor: 'concrete_floor.jpg', floorN: 'concrete_floor_n.jpg', wall: 'concrete_wall.jpg', wallN: 'concrete_wall_n.jpg' };
 const ASSET_EXT = '.glb';   // на странице Claude — текст base64; в версии для сайта — обычные .glb
 function b64bytes(s) {   // быстрое чтение base64 в байты
@@ -1347,7 +1386,7 @@ const Models = {
   gltf: {}, ready: {}, tex: {},
   async load(onProgress) {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const names = Object.keys(MODEL_FILES); let done = 0;
-    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
+    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant', 'hands', 'cat', 'glock', 'crates', 'rack', 'hazsuit', 'humanoid', 'crawler'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
     this.hd = !!Q().hd;
     const tl = new THREE.TextureLoader();
     await Promise.all(Object.entries(TEX_FILES).map(async ([k, f]) => { try { const t = await tl.loadAsync('assets/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!k.endsWith('N')) t.colorSpace = THREE.SRGBColorSpace; this.tex[k] = t; } catch (e) { console.warn('texture', f, e); } }));
@@ -1375,7 +1414,7 @@ const Models = {
     const mixer = new THREE.AnimationMixer(obj), actions = {};
     for (const clip of this.gltf[n].animations) actions[clip.name] = mixer.clipAction(clip);
     const rig = { obj, mixer, actions, cur: null,
-      play(name, fade = 0.25, once = false) {
+      play(name, fade = 0.35, once = false) {
         if (this.cur === name || !actions[name]) return; const a = actions[name];
         a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.play();
         if (this.cur && actions[this.cur]) actions[this.cur].crossFadeTo(a, fade, false);
@@ -1586,6 +1625,31 @@ const Audio2 = {
   scratch(x, z) { if (!this.ok) return; const out = this.at(x, z); for (let i = 0; i < 5; i++) setTimeout(() => this.burst('white', 3500, 5, 0.3, 0.25, out, 'bandpass'), i * 230); },
   growl(x, z) { if (!this.ok) return; const out = this.at(x, z), c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, t); o.frequency.linearRampToValueAtTime(70, t + 0.9); this.env(g, t, 0.05, 0.25, 1.0); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.1); },
   buzz(x, z) { if (!this.ok) return; const out = this.at(x, z), c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 180 + rand(-20, 20); this.env(g, t, 0.05, 0.03, 0.6); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.7); },
+  // выстрел: резкий хлопок, низкий удар и долгое эхо по коридорам
+  shot() {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime;
+    this.burst('white', 2600, 0.7, 1.4, 0.09, this.dry); this.burst('white', 900, 0.6, 1.0, 0.25, this.farBus); this.thud(1.0, this.dry);
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); this.env(g, t, 0.002, 0.5, 0.16); o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.2);
+    setTimeout(() => this.burst('pink', 500, 0.8, 0.35, 1.4, this.farBus), 90);
+  },
+  click() { if (this.ok) this.burst('white', 4200, 6, 0.25, 0.04, this.dry, 'bandpass'); },
+  clank() { if (!this.ok) return; for (let i = 0; i < 3; i++) setTimeout(() => { const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = rand(700, 1300); this.env(g, t, 0.002, 0.12, 0.35); o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.4); this.burst('white', 3000, 2, 0.1, 0.08, this.dry, 'bandpass'); }, i * 140 + rand(0, 60)); },
+  // кот: мяуканье — голос с двумя «гласными», мурчание — низкое дрожание, шипение — шум
+  meow(x, z) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime, out = x === undefined ? this.dry : this.at(x, z), o = c.createOscillator(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(760, t + 0.18); o.frequency.linearRampToValueAtTime(430, t + 0.7);
+    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 4; f1.frequency.setValueAtTime(800, t); f1.frequency.linearRampToValueAtTime(1500, t + 0.25); f1.frequency.linearRampToValueAtTime(700, t + 0.7);
+    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 6; f2.frequency.value = 2600;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22, t + 0.06); g.gain.linearRampToValueAtTime(0.16, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+    o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(out); o.start(t); o.stop(t + 0.8);
+  },
+  purr(sec = 2.5) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime, s = this.src('brown'), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createOscillator(), amg = c.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 260; am.frequency.value = 24; amg.gain.value = 0.25; am.connect(amg); amg.connect(g.gain);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.3); g.gain.setValueAtTime(0.3, t + sec - 0.4); g.gain.linearRampToValueAtTime(0.0001, t + sec);
+    s.connect(lp); lp.connect(g); g.connect(this.dry); am.start(t); am.stop(t + sec); s.stop(t + sec + 0.1);
+  },
+  hiss(x, z) { if (!this.ok) return; const out = x === undefined ? this.dry : this.at(x, z); this.burst('white', 4500, 0.7, 0.35, 0.9, out, 'highpass'); },
   loopEvents() {   // далёкие звуки лабиринта
     const run = () => { if (!this.ok) return; const r = Math.random();
       if (r < .3) this.thud(rand(.2, .45)); else if (r < .55) this.burst('white', rand(260, 420), 0.8, 0.12, 0.14, this.farBus); else if (r < .8) this.burst('brown', 400, 2, 0.4, 1.6, this.farBus, 'bandpass'); else this.burst('pink', 1100, 3, 0.08, 2.5, this.farBus, 'bandpass');
@@ -1744,6 +1808,133 @@ const Moths = {
   }
 };
 
+/* ================= РУКИ ОТ ПЕРВОГО ЛИЦА: отдельная модель грязных рук, у каждой — предплечье, кисть и 15 костей пальцев ================= */
+// оси каждой кисти (так собрана модель): Y — от запястья к пальцам, Z — куда смотрит ладонь, X — у правой к большому пальцу, у левой к мизинцу
+const VM = {
+  ready: false, S: 0.3, b: {}, root: null,
+  sway: new THREE.Vector2(), bobT: 0, bobA: 0, runA: 0, recoil: 0, flash: 0, reachT: 0, pull: 0, swapT: 0, t: 0,
+  build(camera) {
+    if (this.root || !Models.ready.hands) return;
+    const o = SkeletonUtils.clone(Models.gltf.hands.scene), root = new THREE.Group();
+    root.scale.setScalar(this.S); root.add(o); camera.add(root);
+    o.traverse(m => {
+      if (m.isBone) this.b[m.name] = m;
+      if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.renderOrder = 2; m.material = m.material.clone(); m.material.roughness = 0.72; m.material.metalness = 0; }
+    });
+    // запястья в покое — где они относительно своих предплечий
+    this.root = root; this.ready = !!(this.b.Arm_R && this.b.Hand_R && this.b.Arm_L);
+    const basis = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+    // правая: пальцы вперёд, большой палец вверх, ладонь влево (к рукояти). Левая — зеркально.
+    this.qR = basis([0, 1, 0], [0, 0, -1], [-1, 0, 0]); this.qL = basis([0, -1, 0], [0, 0, -1], [1, 0, 0]);
+    // вспышка выстрела: свет и яркое пятно у ствола
+    this.muzzle = new THREE.PointLight(0xffb060, 0, 7, 1.6); camera.add(this.muzzle);
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,190,90,0.9)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    this.flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(3, 2.4, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+    this.flashSpr.scale.setScalar(0.12); this.flashSpr.renderOrder = 3; camera.add(this.flashSpr);
+    this.setVisible(false);
+  },
+  setVisible(v) { if (this.root) this.root.visible = v; },
+  // предплечье кладём так, чтобы запястье оказалось в точке w (метры, в пространстве камеры), кисть повёрнута q
+  // запястье согнуто на bend: предплечье уходит вниз, за край экрана, а кисть смотрит как задано
+  arm(S, w, q, bend = 0.55) {
+    const a = this.b['Arm_' + S], h = this.b['Hand_' + S], sg = S === 'R' ? 1 : -1, Z = new THREE.Vector3(0, 0, 1);
+    const qa = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -sg * bend));
+    h.quaternion.setFromAxisAngle(Z, sg * bend);
+    a.quaternion.copy(qa); a.position.copy(w).multiplyScalar(1 / this.S).sub(h.position.clone().applyQuaternion(qa));
+  },
+  // пальцы: сгиб по суставам (рад), большой палец — отдельно; side +1 правая, −1 левая
+  fingers(S, curl, thumb, idx = curl, spread = 0) {
+    const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), sg = S === 'R' ? 1 : -1, seg = [0.95, 1.15, 0.8];
+    const SPR = { Index: 0.06, Middle: 0, Ring: -0.05, Pinky: -0.11 };
+    for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let k = 0; k < 3; k++) {
+      const bn = this.b[f + (k + 1) + '_' + S]; if (!bn) continue; const c = (f === 'Index' ? idx : curl) * seg[k] * (f === 'Pinky' ? 1.08 : 1);
+      bn.quaternion.setFromAxisAngle(X, c); if (k === 0 && spread) bn.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Z, -sg * SPR[f] * spread));
+    }
+    const ax = new THREE.Vector3(0.35 * sg, 1, 0.25).normalize(), ax2 = new THREE.Vector3(0.2 * sg, 0.3, -1).normalize();
+    for (let k = 0; k < 3; k++) { const bn = this.b['Thumb' + (k + 1) + '_' + S]; if (!bn) continue; bn.quaternion.setFromAxisAngle(k ? ax2 : ax, (k ? -sg * 0.75 : -sg * 0.55) * thumb); }
+  },
+  rot(q, x, y, z) { return q.clone().premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'))); },
+  update(dt, P) {
+    if (!this.ready) return;
+    const on = P.view === 'first' && !P.collapsed && !P.dead && !P.suitBusy;
+    this.setVisible(on); if (!on) return;
+    this.t += dt;
+    const id = P.heldId, it = id && ITEMS[id], gun = it && it.kind === 'gun', long = id === 'rebar' || id === 'bone';
+    // покачивание: отстаёт от мыши, шаги, дыхание; у стены руки прижимаются
+    const k = 1 - Math.exp(-dt * 9);
+    this.sway.x += (clamp(-Input.mdx * 0.0016, -0.06, 0.06) - this.sway.x) * k; this.sway.y += (clamp(Input.mdy * 0.0016, -0.05, 0.05) - this.sway.y) * k;
+    const moving = P.speed > 0.2; this.bobA += ((moving ? (P.running ? 1.6 : 1) : 0) - this.bobA) * (1 - Math.exp(-dt * 6));
+    this.runA += ((P.running ? 1 : 0) - this.runA) * (1 - Math.exp(-dt * 5));
+    this.bobT += dt * (P.running ? 11.5 : 7.6) * (moving ? 1 : 0.3);
+    const bx = Math.sin(this.bobT) * 0.012 * this.bobA, by = -Math.abs(Math.cos(this.bobT)) * 0.014 * this.bobA, br = Math.sin(this.t * 1.7) * 0.004;
+    let wall = 0; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    for (let s = 0.25; s <= 0.75; s += 0.1) if (P.hitsWall(P.pos.x + fx * s, P.pos.z + fz * s, 0.05)) { wall = 1 - (s - 0.25) / 0.5; break; }
+    this.pull += (wall - this.pull) * (1 - Math.exp(-dt * 10));
+    this.recoil = Math.max(0, this.recoil - dt * 6); this.flash = Math.max(0, this.flash - dt * 22); this.reachT = Math.max(0, this.reachT - dt); this.swapT = Math.max(0, this.swapT - dt * 3);
+    // удар: замах назад-вверх, потом рубящее движение вниз-влево
+    const sw = P.swingT > 0 ? 1 - P.swingT / 0.25 : -1;
+    const chop = sw >= 0 ? (sw < 0.3 ? sw / 0.3 : 1 - (sw - 0.3) / 0.7 * 2.1) : 0;
+    const rc = this.recoil, reach = Math.sin(Math.min(1, (0.45 - this.reachT) / 0.45) * Math.PI) * (this.reachT > 0 ? 1 : 0);
+    // ---- правая рука ----
+    const wR = new THREE.Vector3(gun ? 0.11 : 0.17, gun ? -0.135 : -0.215, gun ? -0.36 : -0.31);
+    wR.x += bx + this.sway.x * 0.6; wR.y += by + br + this.sway.y * 0.6 - this.swapT * 0.25 - this.pull * 0.07 + this.runA * 0.02 * Math.sin(this.bobT * 0.5);
+    wR.z += rc * 0.06 + this.pull * 0.12 - reach * 0.18; wR.y -= reach * 0.06;
+    if (chop) { wR.y += chop * 0.09; wR.x -= Math.max(0, -chop) * 0.06; wR.z += chop > 0 ? chop * 0.03 : chop * 0.07; }
+    let qR = this.qR.clone();
+    if (gun) qR = this.rot(qR, rc * 0.3 + this.sway.y * 0.6 + 0.05, this.sway.x * 0.8 + 0.1, 0);
+    else if (long) qR = this.rot(qR, 0.35 + chop * 0.9, 0.25 + this.sway.x, -0.25);
+    else qR = this.rot(qR, (id === 'knife' ? -0.75 : id ? 0.2 : -0.05) + chop * 0.8 + this.sway.y * 0.5 - this.runA * 0.15, (id === 'knife' ? 0.3 : 0.12) + this.sway.x, id ? -0.35 : -0.15);
+    if (reach) qR = this.rot(qR, -0.6 * reach, 0, 0.3 * reach);
+    this.arm('R', wR, qR);
+    if (gun) this.fingers('R', 1.25, 0.8, 0.55);
+    else if (id) this.fingers('R', 1.35, 0.9);
+    else this.fingers('R', reach ? 0.15 + reach * 0.9 : 0.42 + Math.sin(this.t * 0.9) * 0.04, 0.3, undefined, 1);
+    // ---- левая рука: с пистолетом подпирает рукоять, иначе — внизу слева, на бегу машет ----
+    let wL, qL;
+    if (gun) { const L = this.dbgL || [0.085, -0.19, -0.335, 0.6, -0.9, 1.5]; wL = new THREE.Vector3(L[0] + bx, L[1] + by + br * 1.2 + this.sway.y * 0.6, L[2] + rc * 0.05 + this.pull * 0.12); qL = this.rot(this.qL, rc * 0.3 + this.sway.y * 0.6 + L[3], L[4] + this.sway.x * 0.8, L[5]); }
+    else {
+      const swing = Math.sin(this.bobT) * this.runA;
+      wL = new THREE.Vector3(-0.2 - bx + this.sway.x * 0.6, -0.33 + by + br + this.sway.y * 0.6 + this.runA * (0.06 + 0.05 * swing) - this.pull * 0.05, -0.3 + this.runA * 0.05 * swing + this.pull * 0.1);
+      qL = this.rot(this.qL, -0.25 + this.runA * 0.5 * swing + this.sway.y * 0.5, -0.1 + this.sway.x, 0.2);
+    }
+    this.arm('L', wL, qL);
+    this.fingers('L', gun ? 1.1 : (P.hands[1 - P.active] ? 1.3 : 0.45 + Math.sin(this.t * 0.8 + 1) * 0.04), gun ? 0.6 : 0.35, undefined, gun ? 0 : 1);
+    // вспышка выстрела у ствола
+    const mp = new THREE.Vector3(0.11, -0.08, -0.56).add(new THREE.Vector3(bx, by, rc * 0.06));
+    this.muzzle.position.copy(mp); this.muzzle.intensity = this.flash * 22;
+    this.flashSpr.position.copy(mp); this.flashSpr.material.opacity = this.flash; this.flashSpr.material.rotation = Math.random() * TAU; this.flashSpr.scale.setScalar(0.08 + this.flash * 0.1);
+  },
+  // куда цеплять предмет: кость правой кисти этих рук (оси кисти тела переводятся в оси этих рук)
+  attach(holder) {
+    if (!this.ready) return false;
+    const h = this.b.Hand_R; h.add(holder);
+    holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)));
+    holder.position.set(0, 0.075, 0.03).multiplyScalar(1 / this.S); holder.scale.setScalar(1 / this.S);
+    return true;
+  }
+};
+
+/* искры и пыль от попадания пули */
+const Sparks = {
+  list: [],
+  burst(at, color = 0xffd27a, n = 10, speed = 2.2) {
+    const pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { pos.set([at.x, at.y, at.z], i * 3); vel.push(new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.4, 1))); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), size: 0.035, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const o = new THREE.Points(g, m); Game.scene.add(o); this.list.push({ o, vel, t: 0.35 });
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const s = this.list[i], p = s.o.geometry.attributes.position; s.t -= dt;
+      for (let k = 0; k < s.vel.length; k++) { s.vel[k].y -= 6 * dt; p.setXYZ(k, p.getX(k) + s.vel[k].x * dt, p.getY(k) + s.vel[k].y * dt, p.getZ(k) + s.vel[k].z * dt); }
+      p.needsUpdate = true; s.o.material.opacity = Math.max(0, s.t / 0.35);
+      if (s.t <= 0) { Game.scene.remove(s.o); s.o.geometry.dispose(); s.o.material.dispose(); this.list.splice(i, 1); }
+    }
+  }
+};
+
 /* ================= ИГРОК ================= */
 const WALK = 3, RUN = 5, RUN_TIME = 12.5;   // 5 игровых минут бега = 12,5 секунды (игровой день = 1 час)
 const DRAIN = 100 / 3000;                    // вода и еда убывают одинаково: от 100 до 0 за 50 минут
@@ -1758,17 +1949,24 @@ function aimBone(rest, dir, gripLocal, gripWant) {
 const Player = {
   pos: new THREE.Vector3(), yaw: 0, pitch: 0, radius: 0.32,
   hp: 6, maxHp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100,
-  hands: [null, 'knife'], active: 1, bag: [], suit: null, pack: false,
+  hands: [null, 'knife'], active: 1, bag: [], suit: null, pack: false, ammo: 0, catDay: 0,
   view: 'first', light: false, collapsed: false, dead: false, inBunker: false,
   attackCd: 0, swingT: 0, stepT: 0, walked: 0, regenT: 0, collapseT: 0, hurtT: 0, suitBusy: false,
   rig: null, held: null, heldId: null, flash: null,
   init(scene, camera) {
     this.camera = camera;
     // фонарик телефона в правой руке: чуть ниже и правее глаз — поэтому тени от него видно
-    this.flash = new THREE.SpotLight(0xfff2d6, 0, 26, 0.45, 0.5, 1.25); this.flash.position.set(0.22, -0.2, 0); camera.add(this.flash);
+    this.flash = new THREE.SpotLight(0xfff2d6, 0, 26, 0.45, 0.5, 1.0); this.flash.position.set(0.22, -0.2, 0); camera.add(this.flash);
     this.flash.target.position.set(0.1, -0.1, -4); camera.add(this.flash.target);
     this.flash.castShadow = true; this.flash.shadow.mapSize.set(1024, 1024); this.flash.shadow.bias = -0.0004; this.flash.shadow.normalBias = 0.03; this.flash.shadow.camera.near = 0.15; this.flash.shadow.camera.far = 26;
-    this.makeBody(scene);
+    this.makeBody(scene); VM.build(camera);
+    // луч фонаря: едва заметный конус света с пылью — только на «Высоком» и «Ультра»
+    const cone = new THREE.ConeGeometry(2.4, 7, 24, 1, true); cone.translate(0, -3.5, 0); cone.rotateX(-Math.PI / 2);
+    this.beam = new THREE.Mesh(cone, new THREE.ShaderMaterial({ uniforms: { uOp: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying float vZ; varying vec3 vN; varying vec3 vV; void main(){ vZ = -position.z; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uOp; varying float vZ; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(clamp(abs(dot(vN, vV)), 0.0, 1.0), 3.0); float a = uOp * edge * smoothstep(1.2, 3.0, vZ) * (1.0 - smoothstep(3.5, 7.0, vZ)); gl_FragColor = vec4(1.0, 0.95, 0.82, a); }' }));
+    this.beam.position.set(0.2, -0.18, -0.1); this.beam.rotation.set(0.03, -0.02, 0); this.beam.renderOrder = 1; this.beam.frustumCulled = false; this.beam.visible = false; camera.add(this.beam);
+    this.yawS = this.yaw; this.pitchS = this.pitch; this.fov = 72;
   },
   makeBody(scene) {
     if (this.rig) scene.remove(this.rig.obj);
@@ -1783,7 +1981,7 @@ const Player = {
   capacity() { return (this.pack ? ITEMS.pack.slots : 0) + (this.suit ? ITEMS[this.suit].slots : 0); },
   headY() { return this.collapsed ? 0.35 : 1.65; },
   reset() {
-    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, 'knife'], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0 });
+    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, 'knife'], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0, ammo: 0, catDay: 0 });
     this.pos.set(2, 0, 2); this.yaw = 0; this.pitch = 0;
     $('#mask').style.opacity = 0; $('#maskglass').style.opacity = 0; Audio2.breath(false);
   },
@@ -1793,7 +1991,10 @@ const Player = {
     this.heldId = id; if (!id || !this.bones || !this.bones.Hand_R) return;
     // кисть в покое смотрит вдоль −X, ладонь вниз; ось хвата (через кулак) — локальная Z, в позе она смотрит вверх-вперёд
     let m;
-    if (id === 'water' && Models.ready.bottle) { m = Models.instance('bottle'); m.rotation.x = Math.PI / 2; m.position.z = -0.13; }
+    if (id === 'glock' && Models.ready.glock) { m = Models.instance('glock'); m.rotation.x = Math.PI / 2; m.position.set(-0.045, 0.0, -0.035); }
+    else if (id === 'can' && Models.ready.stew) { m = Models.instance('stew'); m.rotation.x = Math.PI / 2; m.position.set(0, -0.055, 0); }
+    else if ((id === 'bandage' || id === 'cigar') && Models.ready[id]) { m = Models.instance(id); m.scale.setScalar(1.3); m.position.set(-0.02, 0.0, 0.02); }
+    else if (id === 'water' && Models.ready.bottle) { m = Models.instance('bottle'); m.rotation.x = Math.PI / 2; m.position.z = -0.13; }
     else if (id === 'bug' && Models.ready.beetle) { m = Models.instance('beetle'); m.scale.setScalar(2.5); m.position.set(0, 0.03, 0); }
     else if (id === 'pack' && Models.ready.pack) { m = Models.instance('pack'); m.scale.setScalar(0.55); m.rotation.x = Math.PI; m.position.y = -0.02; }
     else {
@@ -1804,7 +2005,9 @@ const Player = {
       if (['iron', 'work', 'hazmat'].includes(id)) m.scale.setScalar(0.6);
     }
     const holder = new THREE.Group(); holder.add(m); holder.position.set(-0.085, -0.03, 0);
-    this.bones.Hand_R.add(holder); this.held = holder;
+    this.held = holder; VM.swapT = 1;
+    // от первого лица предмет держат отдельные руки; от третьего — кисть тела
+    if (!(this.view === 'first' && VM.attach(holder))) this.bones.Hand_R.add(holder);
   },
   // поза рук поверх анимации: правая рука держит предмет перед собой, корпус поворачивается за взглядом
   // поза рук поверх анимации: кости направляем по векторам (в пространстве модели: вперёд +Z, влево +X, вверх +Y)
@@ -1812,6 +2015,7 @@ const Player = {
     if (!this.rig || !this.bones.UpperArm_R) return;
     const V = (x, y, z) => new THREE.Vector3(x, y, z).normalize(), root = this.rig.obj;
     if (this.view === 'first') { this.bones.Chest.quaternion.multiply(qWorld(-THREE.MathUtils.radToDeg(this.pitch) * 0.3, 0, 0)); this.bones.Chest.updateMatrixWorld(true); }
+    if (this.view === 'first' && VM.ready) return;   // от первого лица руки тела спрятаны, работают отдельные руки
     if (!this.heldId && this.swingT <= 0) return;
     // руки следуют за взглядом вверх-вниз; при ударе — замах и рубящее движение вниз
     const sw = this.swingT > 0 ? 1 - this.swingT / 0.25 : -1, chop = sw >= 0 ? (sw < 0.35 ? -sw / 0.35 * 0.7 : -0.7 + (sw - 0.35) / 0.65 * 1.9) : 0;
@@ -1826,8 +2030,11 @@ const Player = {
   },
   update(dt) {
     if (this.dead) return;
+    // взгляд: мышь сглажена совсем чуть-чуть — без рывков, но и без задержки
     const sens = 0.0022 * SETTINGS.sens;
-    this.yaw -= Input.mdx * sens; this.pitch = clamp(this.pitch - Input.mdy * sens, -1.35, 1.35);
+    if (this.yawS === undefined) { this.yawS = this.yaw; this.pitchS = this.pitch; }
+    this.yawS -= Input.mdx * sens; this.pitchS = clamp(this.pitchS - Input.mdy * sens, -1.35, 1.35);
+    const ks = IS_TOUCH ? 1 : 1 - Math.exp(-dt * 38); this.yaw += (this.yawS - this.yaw) * ks; this.pitch += (this.pitchS - this.pitch) * ks;
     // показатели
     const prot = this.suit ? ITEMS[this.suit].protect : 1;
     this.water = clamp(this.water - DRAIN * dt, 0, 100); this.food = clamp(this.food - DRAIN * dt, 0, 100);
@@ -1861,6 +2068,8 @@ const Player = {
       o.rotation.set(this.collapsed ? -1.45 : 0, this.yaw + Math.PI, 0);
       this.rig.play(speed < 0.2 ? 'idle' : this.running ? 'run' : 'walk');
       this.rig.mixer.update(dt * (speed > 0.2 && !this.running ? speed / WALK : 1));
+      const fp = this.view === 'first' && VM.ready, sc = fp ? 0.001 : 1;
+      for (const n of ['UpperArm_R', 'UpperArm_L']) if (this.bones[n] && this.bones[n].scale.x !== sc) this.bones[n].scale.setScalar(sc);
       o.updateMatrixWorld(true); this.holdPose();
       // кулак сжимается вокруг предмета; пустая рука расслаблена
       const grip = this.heldId || this.swingT > 0; poseFingers(this.bones, 'R', grip ? 1.35 : 0.3, grip ? 0.85 : 0.2); poseFingers(this.bones, 'L', this.hands[1 - this.active] ? 1.2 : 0.32, 0.25);
@@ -1868,12 +2077,18 @@ const Player = {
 
     }
     this.swingT = Math.max(0, this.swingT - dt); this.attackCd = Math.max(0, this.attackCd - dt);
-    this.camUpdate(dt);
+    this.camUpdate(dt); VM.update(dt, this); Sparks.update(dt);
+    if (this.beam) { this.beam.visible = this.light && !!Q().hd && this.view === 'first'; this.beam.material.uniforms.uOp.value = 0.006 + 0.008 * (1 - clamp(Game.hemi ? Game.hemi.intensity : 0.5, 0, 1)); }
+    // фонарь — перед руками: руки в его конус не попадают (иначе засвечены) и видны силуэтом на фоне света
+    const vmOn = this.view === 'first' && VM.ready; this.flash.position.set(vmOn ? 0.16 : 0.22, vmOn ? -0.16 : -0.2, vmOn ? -0.5 : 0);
     this.actions();
     Game.achieveCheck();
   },
   camUpdate(dt) {
-    const cam = this.camera; cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    const cam = this.camera; cam.rotation.set(this.pitch + (VM.recoil || 0) * 0.035, this.yaw, 0, 'YXZ');
+    this.hurtShake = Math.max(0, (this.hurtShake || 0) - dt * 2.5);
+    const fovW = 72 + (this.running ? 5 : 0) + (VM.recoil || 0) * 1.5; this.fov += (fovW - this.fov) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     const head = new THREE.Vector3(this.pos.x, this.pos.y + this.headY(), this.pos.z);
     if (this.bones && this.bones.Head && !this.collapsed) { this.bones.Head.getWorldPosition(head); head.y += 0.06; }
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -1881,7 +2096,10 @@ const Player = {
       cam.position.copy(head).addScaledVector(fwd, 0.12);
       // от первого лица видно только то, что впереди груди: руки, кисти и предмет в руке (тело и голова срезаны)
       if (this.clip) this.clip.set(fwd, -(fwd.dot(head) + 0.2));
-      const bob = this.speed > 0.2 ? Math.sin(performance.now() / (this.running ? 90 : 140)) * (this.running ? 0.035 : 0.02) : 0; cam.position.y += bob;
+      // шаги: голова плавно качается вверх-вниз и чуть вбок, на бегу — сильнее и с наклоном
+      const amp = VM.bobA || 0, ph = VM.bobT || 0, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      cam.position.y += -Math.abs(Math.cos(ph)) * 0.028 * amp + 0.014 * amp; cam.position.addScaledVector(right, Math.sin(ph) * 0.012 * amp);
+      cam.rotation.z = Math.sin(ph) * 0.006 * amp + (this.hurtShake || 0) * (Math.random() - 0.5) * 0.06;
     } else {   // от третьего лица: за плечом, не залезая в стены
       if (this.clip) this.clip.set(new THREE.Vector3(0, 1, 0), 100);
       const back = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(-this.pitch) * 0.7 + 0.25, Math.cos(this.yaw) * Math.cos(this.pitch)).normalize();
@@ -1906,12 +2124,12 @@ const Player = {
   },
   addInfection(v) { const prot = this.suit ? ITEMS[this.suit].protect : 1; this.inf = clamp(this.inf + v * prot, 0, 100); },
   damage(n, from) {
-    if (this.dead || n <= 0) return; this.hp -= n; Audio2.hurt(); Gfx.hurtG = 0.8; $('#hurt').style.opacity = 1; setTimeout(() => $('#hurt').style.opacity = 0, 350);
+    if (this.dead || n <= 0) return; this.hp -= n; Audio2.hurt(); this.hurtShake = 1; Gfx.hurtG = 0.8; $('#hurt').style.opacity = 1; setTimeout(() => $('#hurt').style.opacity = 0, 350);
     if (this.hp <= 0) Game.over(from);
   },
   toggleLight(on = !this.light) {
     if (on && this.battery <= 0) { UI.msg('Телефон разряжен. Зарядка — в бункере у розеток или батарейкой.'); return; }
-    this.light = on; this.flash.intensity = on ? 55 : 0;
+    this.light = on; this.flash.intensity = on ? 36 : 0;
   },
   // взаимодействие: ближайшее перед собой
   interactable() {
@@ -1923,13 +2141,17 @@ const Player = {
     for (const s of Bunker.sockets) consider(s.x, s.z, { type: 'socket' }, 1.6);
     if (this.inBunker) for (const it of Bunker.items) consider(it.x, it.z, { type: 'item', it }, 1.4);
     if (Bunker.tap) consider(Bunker.tap.x, Bunker.tap.z, { type: 'tap' }, 1.6);
+    if (this.inBunker && Cat.obj) consider(Cat.pos.x, Cat.pos.z, { type: 'cat' }, 1.5);
     return best;
   },
   actions() {
     const t = this.collapsed ? null : this.interactable();
     let label = null;
     if (t) {
-      if (t.type === 'item') label = t.it.id === 'shelf' ? 'E — взять с полки' : t.it.id === 'tap' ? 'E — попить из крана' : t.it.id === 'locker' ? (t.it.uses > 0 ? 'E — обыскать шкафчик' : 'Шкафчик пуст') : t.it.id === 'bones' ? (t.it.uses > 0 ? 'E — обыскать останки' : 'Здесь больше ничего нет') : 'E — взять: ' + ITEMS[t.it.id].name;
+      if (t.type === 'item' && t.it.id === 'crates') label = t.it.uses > 0 ? 'E — разобрать ящики на железо' : 'Ящики пустые';
+      else if (t.type === 'item' && t.it.id === 'hazsuit') label = 'E — снять костюм химзащиты со стойки';
+      else if (t.type === 'cat') label = 'E — погладить кота Рыжика';
+      else if (t.type === 'item') label = t.it.id === 'shelf' ? 'E — взять с полки' : t.it.id === 'tap' ? 'E — попить из крана' : t.it.id === 'locker' ? (t.it.uses > 0 ? 'E — обыскать шкафчик' : 'Шкафчик пуст') : t.it.id === 'bones' ? (t.it.uses > 0 ? 'E — обыскать останки' : 'Здесь больше ничего нет') : 'E — взять: ' + ITEMS[t.it.id].name;
       else if (t.type === 'npc') label = 'E — поговорить: ' + t.n.name;
       else if (t.type === 'door') label = Bunker.doorBusy ? 'Дверь двигается…' : (Bunker.doorOpen ? 'E — закрутить вентиль (закрыть)' : 'E — крутить вентиль (открыть)');
       else if (t.type === 'socket') label = 'Держи E — зарядить телефон (' + Math.round(this.battery) + '%)';
@@ -1937,10 +2159,10 @@ const Player = {
     }
     UI.prompt(IS_TOUCH ? label && label.replace('E — ', '').replace('Держи E — ', '') : label);
     if (t && t.type === 'socket' && (Input.keys.has('KeyE') || Input.pressed.has('KeyE'))) this.battery = Math.min(100, this.battery + 12 * Game.dt);
-    if (Input.take('KeyE') && t) this.use(t);
+    if (Input.take('KeyE') && t) { this.use(t); VM.reachT = 0.45; }
     if (Input.take('KeyF')) this.toggleLight();
     if (Input.take('KeyX')) { this.active = 1 - this.active; this.setHeld(this.hands[this.active]); }
-    if (Input.take('KeyV')) { this.view = this.view === 'first' ? 'third' : 'first'; UI.toast(this.view === 'first' ? 'Вид от первого лица' : 'Вид от третьего лица', 1200); }
+    if (Input.take('KeyV')) { this.view = this.view === 'first' ? 'third' : 'first'; this.setHeld(this.hands[this.active]); UI.toast(this.view === 'first' ? 'Вид от первого лица' : 'Вид от третьего лица', 1200); }
     if (Input.take('KeyQ')) this.throwBug();
     if (Input.take('KeyH')) { Hitbox.debug = !Hitbox.debug; UI.toast(Hitbox.debug ? 'Хитбоксы показаны' : 'Хитбоксы скрыты', 1200); }
     if (Input.take('Attack')) this.primary();
@@ -1950,7 +2172,15 @@ const Player = {
     if (t.type === 'door') { if (this.inBunker && !Bunker.doorOpen) { Bunker.toggleDoor(); return; } return Bunker.toggleDoor(); }
     if (t.type === 'tap') { this.water = Math.min(100, this.water + 30); Audio2.gulp(); UI.msg('Вода из крана. Холодная, с привкусом ржавчины.'); return; }
     if (t.type === 'socket') return;
+    if (t.type === 'cat') return Cat.pet(this);
     const it = t.it;
+    if (it.id === 'crates') {   // ящики с ломом: 2–3 кг железа
+      if (it.uses <= 0) { UI.msg('Ящики пустые. Только труха и ржавые гвозди.'); return; }
+      let got = 0; for (let i = 0; i < it.loot; i++) if (this.give('iron', true)) got++;
+      if (got) { it.uses = 0; World.picked.add(it.key); Audio2.clank(); UI.msg('Из ящиков: +' + got + ' кг железа'); }
+      return;
+    }
+    if (it.id === 'hazsuit') { if (this.give('hazmat')) { it.gone = true; it.obj.parent && it.obj.parent.remove(it.obj); World.picked.add(it.key); } return; }
     if (it.id === 'tap') { this.water = Math.min(100, this.water + 30); Audio2.gulp(); UI.msg('Ты напился из крана (+30 воды)'); return; }
     if (it.id === 'shelf') {
       if (it.uses <= 0) { UI.msg('Полка пустая'); return; }
@@ -1966,13 +2196,14 @@ const Player = {
     }
     if (this.give(it.id)) { it.gone = true; it.obj.parent && it.obj.parent.remove(it.obj); World.picked.add(it.key); }
   },
-  give(id) {   // в свободную руку, иначе в сумку
-    if (id === 'iron') { const s = this.bag.find(b => b.id === 'iron'); if (s) { s.n++; Audio2.pickup(); UI.msg('+1 кг железа'); return true; } }
+  give(id, quiet) {   // в свободную руку, иначе в сумку
+    if (id === 'ammo') { this.ammo += ITEMS.ammo.n; Audio2.pickup(); UI.msg('Патроны: +' + ITEMS.ammo.n + ' (всего ' + this.ammo + ')'); return true; }
+    if (id === 'iron') { const s = this.bag.find(b => b.id === 'iron'); if (s) { s.n++; if (!quiet) { Audio2.pickup(); UI.msg('+1 кг железа'); } return true; } }
     if (!this.hands[this.active]) { this.hands[this.active] = id; this.setHeld(id); }
     else if (!this.hands[1 - this.active]) this.hands[1 - this.active] = id;
     else if (this.bag.length < this.capacity()) this.bag.push({ id, n: 1 });
     else { UI.msg('Некуда положить: руки заняты. Найди рюкзак или костюм — у них есть карманы.'); return false; }
-    Audio2.pickup(); UI.msg('Взято: ' + ITEMS[id].name); return true;
+    if (!quiet) { Audio2.pickup(); UI.msg('Взято: ' + ITEMS[id].name); } return true;
   },
   count(id) { return this.bag.filter(b => b.id === id).reduce((a, b) => a + b.n, 0) + this.hands.filter(h => h === id).length; },
   take(id, n = 1) {   // забрать из рук или сумки
@@ -1989,6 +2220,7 @@ const Player = {
     if (it.kind === 'food') { this.food = Math.min(100, this.food + it.food); Audio2.chew(); UI.msg('Съел консервы (+' + it.food + ' еды)'); }
     else if (it.kind === 'drink') { this.water = Math.min(100, this.water + it.water); Audio2.gulp(); UI.msg('Выпил воду (+' + it.water + ' воды)'); }
     else if (it.kind === 'med') { this.inf = Math.max(0, this.inf + it.inf); UI.msg('Таблетки: гниль отступила (' + it.inf + ')'); }
+    else if (it.kind === 'heal') { if (this.hp >= this.maxHp) { UI.msg('Ты цел — пластырь пока не нужен.'); return false; } this.hp = Math.min(this.maxHp, this.hp + it.hp); UI.msg('Заклеил рану пластырем (+1 здоровье)'); Audio2.zip && Audio2.burst('white', 2500, 2, 0.08, 0.2, Audio2.dry, 'bandpass'); }
     else if (it.kind === 'charge') { this.battery = Math.min(100, this.battery + it.charge); UI.msg('Телефон заряжен (+' + it.charge + '%)'); }
     else if (it.kind === 'suit') return this.wear(id);
     else if (it.kind === 'pack') { this.pack = true; UI.msg('Рюкзак надет: +10 мест'); }
@@ -2026,8 +2258,9 @@ const Player = {
     if (this.collapsed || this.suitBusy) return;
     const id = this.hands[this.active], it = id && ITEMS[id];
     if (it && it.kind === 'throw') return this.throwBug();
-    if (it && ['food', 'drink', 'med', 'charge', 'suit', 'pack'].includes(it.kind)) return this.consume(id, this.active);
+    if (it && ['food', 'drink', 'med', 'charge', 'suit', 'pack', 'heal'].includes(it.kind)) return this.consume(id, this.active);
     if (this.attackCd > 0) return;
+    if (it && it.kind === 'gun') return this.shoot(it);
     const w = it && it.kind === 'weapon' ? it : { dmg: 1, cd: 0.6, reach: 1.3, name: 'кулак' };
     this.attackCd = w.cd; this.swingT = 0.25; Audio2.swing();
     // удар — отрезок от глаз вперёд на длину оружия; попадание считается по хитбоксам костей
@@ -2046,6 +2279,31 @@ const Player = {
       const dmg = Math.max(1, Math.round(w.dmg * best.h.mult)) + (w.burn ? 1 : 0);
       Enemies.hurt(best.e, dmg, best.h.part);
     }, 120);
+  },
+  // выстрел: пуля летит по взгляду до стены; попадание — по хитбоксам; громко — он слышит
+  shoot(w) {
+    this.attackCd = w.cd;
+    if (this.ammo <= 0) { Audio2.click(); UI.msg('Щёлк. Патронов нет. Котов меняет их на железо.'); return; }
+    this.ammo--; VM.recoil = 1; VM.flash = 1; Audio2.shot(); Game.achieve('gun');
+    const cam = this.camera, p0 = cam.getWorldPosition(new THREE.Vector3()), dir = cam.getWorldDirection(new THREE.Vector3());
+    if (this.view === 'third') p0.copy(this.pos).setY(this.pos.y + 1.5);
+    let d = w.range;
+    for (let s = 0.3; s < w.range; s += 0.15) { const x = p0.x + dir.x * s, y = p0.y + dir.y * s, z = p0.z + dir.z * s; if (y < 0.02 || y > WALL_H - 0.02 || this.hitsWall(x, z, 0)) { d = s; break; } }
+    const p1 = p0.clone().addScaledVector(dir, d);
+    let best = null;
+    for (const e of Enemies.list) { if (e.dead) continue; const h = Hitbox.ray(e.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { e, h }; }
+    if (Monster.near && Monster.rig) { const h = Hitbox.ray(Monster.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { m: true, h }; }
+    for (const n of NPC.list) { const h = Hitbox.ray(n.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { npc: n, h }; }
+    // выстрел слышно далеко: он идёт на звук, гнильцы вокруг просыпаются
+    if (Monster.near) Monster.lastSeen = this.pos.clone(); else Monster.dist = Math.max(60, Monster.dist - 35);
+    for (const e of Enemies.list) if (!e.dead && e.pos.distanceTo(this.pos) < 22) e.aggro = true;
+    const at = best ? (best.h.point ? best.h.point.clone() : p0.clone().addScaledVector(dir, best.h.s * p0.distanceTo(p1))) : p1.clone().addScaledVector(dir, -0.05);
+    Sparks.burst(at, best && !best.m ? 0x7a1010 : 0xffd27a, best ? 14 : 9, best ? 1.4 : 2.4);
+    if (!best) return;
+    if (best.npc) return NPC.hurt(best.npc);
+    Audio2.hit();
+    if (best.m) { Monster.flinch(2.2); UI.msg('Пуля отбросила его. На пару секунд.', 'danger'); return; }
+    Enemies.hurt(best.e, Math.max(1, Math.round(w.dmg * best.h.mult)), best.h.part);
   },
   throwBug() {
     if (!this.take('bug')) { UI.msg('Нет жуков. Банки с жуками попадаются в комнатах.'); return; }
@@ -2243,7 +2501,11 @@ const Monster = {
 };
 
 /* ================= ГНИЛЬЦЫ: люди, которых съела гниль ================= */
+const _zq = new THREE.Quaternion(), _ze = new THREE.Euler();
 const ROT_TINT = { color: 0x7d8a64, emissive: 0x0c1606 };
+const Z_TINT = { color: 0xc4c8b4, emissive: 0x160806 };
+// глаза новых гнильцов: два бледных огонька (их видно в темноте раньше, чем самого)
+const EYE_AT = { humanoid: [0.032, 0.062, 0.148], crawler: [0.03, 0.078, 0.05] };
 const Enemies = {
   list: [], max: 8,
   onChunk(g) {
@@ -2253,16 +2515,30 @@ const Enemies = {
       if (this.list.length >= this.max) return;
       const key = 'r:' + cx + ',' + cz;
       if (cellInBunkerZone(cx, cz) || Math.abs(cx) + Math.abs(cz) < 6 || World.picked.has(key)) continue;
-      if (hash(cx, cz, SEED, 41) < L.rotters * 0.12 + World.rot(cx * CELL, cz * CELL) * 0.02) this.spawn(g, cx * CELL + 2, cz * CELL + 2, key, hash(cx, cz, 42) < 0.5 ? 'worker' : 'soldier');
+      if (hash(cx, cz, SEED, 41) < L.rotters * 0.12 + World.rot(cx * CELL, cz * CELL) * 0.02) {
+        // глубже — новые: Гнилая (длинные волосы, когти) и Долговязый (выше всех, бегает)
+        const h = hash(cx, cz, 42), lv = g.userData.level, deep = lv >= 2;
+        const kind = h < (deep ? 0.3 : 0.65) ? (hash(cx, cz, 43) < 0.5 ? 'worker' : 'soldier') : (deep && h > 0.68 ? 'crawler' : 'humanoid');
+        this.spawn(g, cx * CELL + 2, cz * CELL + 2, key, Models.ready[kind] ? kind : 'worker');
+      }
     }
   },
   offChunk(g) { this.list = this.list.filter(e => e.chunk !== g); },
+  eyes(rig, kind) {
+    let head = null; rig.obj.traverse(o => { if (o.isBone && o.name === 'Head') head = o; }); if (!head) return;
+    if (!this._eyeTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.3, 'rgba(220,255,200,0.7)'); gr.addColorStop(1, 'rgba(160,255,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); this._eyeTex = new THREE.CanvasTexture(c); }
+    const [x, y, zz] = EYE_AT[kind], s = 1 / rig.obj.scale.x;
+    for (const sx of [-1, 1]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._eyeTex, color: new THREE.Color(1.6, 1.9, 1.5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.scale.setScalar(0.035 * s); sp.position.set(sx * x, y, zz); head.add(sp); }
+  },
   spawn(g, x, z, key, kind) {
     if (!Models.ready[kind]) return;
-    const rig = Models.animated(kind, ROT_TINT); rig.play('idle'); rig.mixer.timeScale = rand(0.8, 1.1);
+    const zk = kind === 'humanoid' || kind === 'crawler';
+    const rig = Models.animated(kind, zk ? Z_TINT : ROT_TINT); rig.play('idle'); rig.mixer.timeScale = rand(0.8, 1.1); rig.mixer.time = rand(0, 3);
+    if (zk) Enemies.eyes(rig, kind);
     Hitbox.attach(kind, rig); g.add(rig.obj); rig.obj.position.set(x, 0, z); rig.mixer.update(0.01);
     const e = { rig, kind, bones: bonesOf(rig), pos: new THREE.Vector3(x, 0, z), home: new THREE.Vector3(x, 0, z), face: rand(0, TAU), hp: 3, key, chunk: g,
-      aggro: false, cd: 0, swing: 0, wander: null, wanderT: rand(1, 4), path: null, pathT: 0, losT: 0, sees: false, dead: false, deadT: 0, flash: 0, moanT: rand(4, 12) };
+      aggro: false, cd: 0, swing: 0, wander: null, wanderT: rand(1, 4), path: null, pathT: 0, losT: 0, sees: false, dead: false, deadT: 0, flash: 0, moanT: rand(4, 12), z: zk };
+    if (kind === 'crawler') e.hp = 4;
     this.list.push(e); return e;
   },
   hurt(e, dmg, part) {
@@ -2298,20 +2574,27 @@ const Enemies = {
       let speed = 0;
       e.cd = Math.max(0, e.cd - dt); e.flash = Math.max(0, e.flash - dt);
       if (e.aggro) {
-        if (toP > 1.15) { speed = e.sees ? 2.4 : 1.8; if (e.sees && toP < 5) { const st = Math.min(toP - 1, speed * dt); slide(e.pos, dx / toP * st, dz / toP * st, 0.3); e.face = Math.atan2(dx, dz); } else followPath(e, P.pos, speed, dt, 0.3); }
+        if (toP > 1.15 && !(e.z && e.swing > 0.2)) { speed = e.sees ? (e.kind === 'crawler' ? 3.3 : 2.4) : 1.8; if (e.sees && toP < 5) { const st = Math.min(toP - 1, speed * dt); slide(e.pos, dx / toP * st, dz / toP * st, 0.3); e.face = Math.atan2(dx, dz); } else followPath(e, P.pos, speed, dt, 0.3); }
         else e.face = Math.atan2(dx, dz);
-        if (toP < 1.4 && e.cd <= 0) { e.cd = 1.7; e.swing = 0.55; }
-        if (e.swing > 0) { e.swing -= dt; if (e.swing <= 0.15 && e.swing + dt > 0.15 && toP < 1.7) { P.damage(1, 'гнилец'); P.addInfection(6); UI.msg('Гнилец достал тебя (−1 и заражение)', 'danger'); } }
+        if (toP < (e.z ? 1.6 : 1.4) && e.cd <= 0) { e.cd = e.z ? 1.9 : 1.7; e.swing = e.z ? 0.95 : 0.55; if (e.z) { e.rig.play('attack', 0.15, true); Audio2.growl(e.pos.x, e.pos.z); } }
+        const hitAt = e.z ? 0.42 : 0.15;
+        if (e.swing > 0) { e.swing -= dt; if (e.swing <= hitAt && e.swing + dt > hitAt && toP < (e.z ? 1.95 : 1.7)) { P.damage(1, 'гнилец'); P.addInfection(e.kind === 'crawler' ? 9 : 6); UI.msg((e.kind === 'humanoid' ? 'Гнилая полоснула когтями' : e.kind === 'crawler' ? 'Долговязый достал тебя' : 'Гнилец достал тебя') + ' (−1 и заражение)', 'danger'); } }
       } else {   // бродит возле своего места
         e.wanderT -= dt;
         if (e.wanderT <= 0) { e.wanderT = rand(3, 8); e.wander = Math.random() < 0.6 ? new THREE.Vector3(e.home.x + rand(-3, 3), 0, e.home.z + rand(-3, 3)) : null; }
         if (e.wander) { const wx = e.wander.x - e.pos.x, wz = e.wander.z - e.pos.z, d = Math.hypot(wx, wz); if (d > 0.3) { speed = 0.7; if (slide(e.pos, wx / d * speed * dt, wz / d * speed * dt, 0.3)) e.wander = null; e.face = Math.atan2(wx, wz); } else e.wander = null; }
       }
       e.moanT -= dt; if (e.moanT <= 0 && toP < 20) { e.moanT = rand(6, 14); Audio2.growl(e.pos.x, e.pos.z); }
-      e.rig.play(speed > 0.1 ? 'walk' : 'idle'); if (e.rig.actions.walk) e.rig.actions.walk.timeScale = speed > 0.1 ? speed / 2.2 : 1;
+      if (!(e.z && e.swing > 0)) {
+        const run = e.z && speed > 2.6 && e.rig.actions.run;
+        e.rig.play(run ? 'run' : speed > 0.1 ? 'walk' : 'idle');
+        if (e.rig.actions.walk) e.rig.actions.walk.timeScale = speed > 0.1 ? speed / (e.z ? 1.5 : 2.2) : 1;
+        if (run) e.rig.actions.run.timeScale = speed / 3.6;
+      }
       o.position.copy(e.pos); o.rotation.y = turnTo(o.rotation.y, e.face, dt * 5);
       e.rig.mixer.update(dt); o.updateMatrixWorld(true);
-      this.pose(e); poseFingers(e.bones, 'R', 0.75, 0.3, 2); poseFingers(e.bones, 'L', 0.7, 0.3, 2);   // скрюченные пальцы-когти
+      if (!e.z) { this.pose(e); poseFingers(e.bones, 'R', 0.75, 0.3, 2); poseFingers(e.bones, 'L', 0.7, 0.3, 2); }   // скрюченные пальцы-когти
+      else if (e.bones.Head) { e.bones.Head.quaternion.multiply(_zq.setFromEuler(_ze.set(0, Math.sin(performance.now() / 900 + e.home.x) * 0.25, Math.sin(performance.now() / 1300 + e.home.z) * 0.2))); e.bones.Head.updateMatrixWorld(true); }
       o.traverse(m => { if (m.isMesh) m.material.emissiveIntensity = e.flash > 0 ? 1.2 : 0.15; });
       Hitbox.update(e.rig);
     }
@@ -2475,6 +2758,9 @@ const LORE = `12 марта 1986 года в подвале закрытого �
 КОМНАТЫ: жёлтые обои, ковёр, гудящие лампы, плитка на потолке, дверные проёмы без дверей. Чем дальше от места, где человек очнулся, тем глубже: уровень 0 — жёлтые комнаты, 1 — тесные коридоры, 2 — тёмные залы, 3 — «гнилое сердце». Около 15% мест дрожат и плывут — искажения; каждый день их больше, но не больше 30%. Здешние сутки длятся около часа.
 ГНИЛЬ: чёрная плесень, появилась на третий день после Сдвига. Споры в воздухе. Заражение растёт в гнилых местах и от ударов гнильцов; дойдёт до 100 — человек сам станет гнильцом. Лечат таблетки (у Веры), почти полностью защищает костюм химзащиты.
 ГНИЛЬЦЫ — бывшие люди, съеденные гнилью. Медленные, бьют и заражают. Ножом — около трёх ударов, удар в голову вдвое сильнее.
+Глубже встречаются Гнилая (женщина с длинными волосами и когтями) и Долговязый (выше всех, бегает). У обоих в темноте светятся глаза.
+ПИСТОЛЕТ: у Котова есть пистолет (12 кг железа) и патроны (6 штук за 3 кг). Гнильца пуля кладёт, его — только отбрасывает на пару секунд. Выстрел слышно издалека — он идёт на звук.
+РЫЖИК — толстый рыжий кот бункера. Пришёл сам. Ест тушёнку, спит на столе, перебирается с места на место. Чует его раньше людей: если Рыжик шипит на дверь — снаружи ОН. Михалыч любит сигары и меняет их на железо.
 МОЛИ кружат у ламп; внутри горячие: обжигают и брызгают гнилью. Арматура с молью в стеклянной трубке жжёт даже Его.
 СТЕНЫ С ГЛАЗАМИ — гниль, научившаяся смотреть; глаза следят за всеми, кто движется. Вреда от них пока не замечали.
 ЖУКИ В БАНКАХ: брошенный жук шуршит секунд пятнадцать, и Он идёт на шорох.
@@ -2538,6 +2824,81 @@ const AI = {
   clean(t) { return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\*[^*]*\*/g, '').trim(); }
 };
 
+/* ================= РЫЖИК: толстый рыжий кот бункера ================= */
+// кот сидит; живой он за счёт костей: дышит, следит головой за тобой, водит хвостом и ушами, шипит, когда за дверью ОН
+const CAT_SPOTS = [[-4.6, 0.765, -205.9, 0.3], [-7.4, 0, -213.0, 2.6], [0.9, 0, -181.4, 0], [6.5, 0, -227.4, 0.2], [-21.5, 0, -201.5, 1.4]];
+const Cat = {
+  obj: null, pos: new THREE.Vector3(), face: 0, b: {}, bn: {}, rest: {}, pm: {}, spot: 0, t: 0, petT: 0, hissT: 0, hissing: 0, meowT: 12, moveT: 70, earT: 3, ear: 0, earSide: 0,
+  look: new THREE.Vector2(), met: false, warned: false,
+  build(scene) {
+    if (this.obj || !Models.ready.cat) return;
+    const o = this.obj = SkeletonUtils.clone(Models.gltf.cat.scene); o.scale.setScalar(0.45);
+    o.traverse(m => { if (m.isBone) this.b[m.name] = m; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material) { m.material = m.material.clone(); m.material.roughness = Math.max(0.75, m.material.roughness); } } });
+    const find = suf => Object.values(this.b).find(b => b.name.endsWith(suf));
+    this.bn = { s0: find('Spine_0'), s1: find('Spine_1'), h0: find('Head_0'), h1: find('Head_1'), earA: this.b.bone_6, earB: this.b.bone_8, jaw: this.b.bone_11, tail: [this.b.bone_32, this.b.bone_33, find('Tail_0'), find('Tail_1')].filter(Boolean) };
+    scene.add(o); o.updateMatrixWorld(true);
+    // для каждой кости: поворот в покое и как повёрнут её родитель относительно самого кота
+    const inv = o.getWorldQuaternion(new THREE.Quaternion()).invert();
+    for (const b of Object.values(this.b)) { this.rest[b.name] = b.quaternion.clone(); this.pm[b.name] = inv.clone().multiply(b.parent.getWorldQuaternion(new THREE.Quaternion())); }
+    this.place(0);
+  },
+  place(i) {
+    this.spot = i; const s = CAT_SPOTS[i]; this.pos.set(s[0], s[1], s[2]); this.face = s[3];
+    this.obj.position.copy(this.pos); this.obj.rotation.y = this.face - Math.PI / 2;
+  },
+  // повернуть кость вокруг оси кота (x — вперёд, y — вверх, z — вбок) поверх позы покоя
+  turn(b, ax, ang) {
+    if (!b || !ang) return; const a = ax.clone().applyQuaternion(this.pm[b.name].clone().invert());
+    b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(a, ang));
+  },
+  pet(P) {
+    this.petT = 2.6; Audio2.purr(2.6); Game.achieve('cat'); Game.unlock('cat');
+    if (P.catDay !== Game.day && P.hp < P.maxHp) { P.catDay = Game.day; P.hp++; UI.msg('Рыжик замурчал и ткнулся лбом в ладонь. Стало спокойнее (+1 здоровье)'); }
+    else UI.msg(pick(['Рыжик мурчит и щурится.', 'Тёплый. Живой. Мурчит.', 'Рыжик подставил ухо.']));
+  },
+  update(dt, P) {
+    if (!this.obj) return;
+    this.t += dt; const o = this.obj, X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+    const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+    // пока тебя нет рядом, кот перебирается на другое место
+    this.moveT -= dt;
+    const door = Monster.near && P.inBunker && Math.hypot(Monster.pos.x - BUNKER.doorX, Monster.pos.z - BUNKER.z1) < 12;
+    if ((this.moveT <= 0 && (!P.inBunker || d > 16)) || (door && this.spot !== 2 && (!P.inBunker || Math.hypot(P.pos.x - CAT_SPOTS[2][0], P.pos.z - CAT_SPOTS[2][2]) > 6))) {
+      this.moveT = rand(60, 140); let i = door ? 2 : Math.floor(Math.random() * CAT_SPOTS.length); if (i === this.spot && !door) i = (i + 1) % CAT_SPOTS.length; this.place(i);
+    }
+    if (!P.inBunker && d > 40) return;
+    for (const [n, q] of Object.entries(this.rest)) this.b[n].quaternion.copy(q);
+    // шипит на дверь, когда он снаружи
+    this.hissing += ((door ? 1 : 0) - this.hissing) * (1 - Math.exp(-dt * 4));
+    if (door) { this.hissT -= dt; if (this.hissT <= 0) { this.hissT = rand(2.5, 4.5); Audio2.hiss(this.pos.x, this.pos.z); }
+      if (!this.warned && d < 30) { this.warned = true; UI.msg('Рыжик выгнул спину и шипит на дверь. Он там.', 'danger'); } } else this.warned = false;
+    // дыхание и мурчание
+    const br = Math.sin(this.t * (this.petT > 0 ? 3.2 : 2.1)) * (this.petT > 0 ? 0.035 : 0.022);
+    this.turn(this.bn.s1, Z, br); this.turn(this.bn.s0, Z, -br * 0.5 - this.hissing * 0.12);
+    // голова: следит за тобой (если ты рядом), при шипении — смотрит на дверь и прижимается
+    const tx = door ? BUNKER.doorX - this.pos.x : dx, tz = door ? BUNKER.z1 - this.pos.z : dz;
+    let yaw = Math.atan2(tx, tz) - this.face; while (yaw > Math.PI) yaw -= TAU; while (yaw < -Math.PI) yaw += TAU;
+    const watch = door || d < 9;
+    const want = new THREE.Vector2(watch ? clamp(yaw, -1.1, 1.1) : Math.sin(this.t * 0.23) * 0.5, watch && !door ? clamp(Math.atan2(1.4 - this.pos.y - 0.3, Math.max(d, 0.5)) * 0.6, -0.2, 0.55) : -0.15 * this.hissing);
+    if (this.petT > 0) want.set(want.x * 0.3, 0.45);
+    this.look.lerp(want, 1 - Math.exp(-dt * 4));
+    this.turn(this.bn.h0, Y, this.look.x * 0.45); this.turn(this.bn.h1, Y, this.look.x * 0.55); this.turn(this.bn.h1, Z, this.look.y);
+    // уши подёргиваются; при шипении прижаты
+    this.earT -= dt; if (this.earT <= 0) { this.earT = rand(2, 7); this.ear = 1; this.earSide = Math.random() < 0.5 ? 0 : 1; }
+    this.ear = Math.max(0, this.ear - dt * 5);
+    const tw = Math.sin(this.ear * Math.PI) * 0.35, flat = this.hissing * 0.7;
+    this.turn(this.bn.earA, X, (this.earSide ? tw : 0) + flat); this.turn(this.bn.earB, X, -(this.earSide ? 0 : tw) - flat);
+    if (this.bn.jaw) this.turn(this.bn.jaw, Z, this.hissing * 0.3);
+    // хвост: медленно водит кончиком; при шипении — бьёт
+    const tt = this.t * (1.1 + this.hissing * 2.5);
+    this.bn.tail.forEach((b, k) => this.turn(b, Y, Math.sin(tt - k * 0.7) * (0.1 + k * 0.05) * (1 + this.hissing)));
+    // мяукает, когда ты рядом
+    if (!this.met && d < 6 && P.inBunker) { this.met = true; UI.msg('Это Рыжик — кот бункера. Толстый и важный. Подойди и погладь (E).'); Audio2.meow(this.pos.x, this.pos.z); Game.unlock('cat'); }
+    this.meowT -= dt; if (this.meowT <= 0) { this.meowT = rand(18, 45); if (d < 10 && !door) Audio2.meow(this.pos.x, this.pos.z); }
+    this.petT = Math.max(0, this.petT - dt);
+  }
+};
+
 /* ================= ЖИТЕЛИ БУНКЕРА ================= */
 const NPC_DEFS = [
   { id: 'kotov', name: 'Сержант Котов', model: 'soldier', at: [4, -181.5], face: Math.PI,
@@ -2547,8 +2908,10 @@ const NPC_DEFS = [
       { id: 'light', q: 'Как от него спастись?', keys: ['спаст', 'убежа', 'свет', 'фонар', 'сбежа', 'защит'], a: 'Свети фонарём прямо в лицо — он замрёт. Секунд на пять, потом привыкнет и пойдёт дальше, медленно. Батарею жрёт страшно. Ножом его не взять — он даже не заметит.' },
       { id: 'bugs', q: 'Зачем жуки в банках?', keys: ['жук', 'банк', 'шорох', 'отвлеч'], a: 'Брось жука — он пойдёт на шорох. Секунд пятнадцать у тебя есть. Ни разу не подвело.' },
       { id: 'rotters', q: 'Кто такие гнильцы?', keys: ['гнилец', 'гнильц', 'зомби', 'мертв', 'бывш'], a: 'Бывшие наши. Гниль их съела, а тело ходит. Медленные, но бьют больно и заражают. Бей в голову — там вдвое больнее. Ножом: два удара в голову — и лежит.' },
+      { id: 'gun', q: 'Пистолет поможет?', keys: ['пистол', 'стрел', 'патрон', 'оруж', 'ствол'], a: 'Гнильца пуля кладёт: в голову — с одного-двух. Его — нет. Пуля его только отбросит на пару секунд. И запомни: выстрел слышно на весь уровень. Он придёт на звук.' },
       { id: 'door', q: 'Почему он не заходит внутрь?', keys: ['внутр', 'заход', 'бункер', 'войти'], a: 'Не знаю. Стоит у двери и скребётся. Иногда по часу. Потом уходит. Не открывай дверь, когда слышишь скрежет.' },
     ],
+    trades: [{ give: 'iron', n: 3, get: 'ammo', label: 'Патроны, 6 шт.' }, { give: 'iron', n: 12, get: 'glock', label: 'Пистолет' }],
     quest: { id: 'rot3', title: 'Три гнильца', ask: 'Работа есть. Возле нас бродят гнильцы — положи троих. Принесёшь спокойствие — дам рабочую одежду и железо.', need: { kills: 3 }, reward: { work: 1, iron: 3 }, thanks: 'Троих? Хорошо. Держи одежду, в ней карманы. И железо.', after: 'Ты нам помог. Это помнят.' } },
   { id: 'vera', name: 'Доктор Вера', model: 'scientist', at: [-9, -214], face: 0.6,
     greet: { first: 'Новенький? Стой, посмотрю зрачки… Чисто. Пока что. Я Вера, лечу тех, кто дошёл.', hi: 'А, это ты. Рада, что живой.', low: 'Говори быстрее, у меня больные.', angry: 'Отойди от меня.' },
@@ -2564,10 +2927,11 @@ const NPC_DEFS = [
     greet: { first: 'О, свежий. Михалыч я, механик. Всё, что крутится и светится, — моё. Железо есть? Тогда поговорим.', hi: 'Здорово. Чего крутим сегодня?', low: 'Без железа не приходи.', angry: 'Иди отсюда, пока ключом не получил.' },
     topics: [
       { id: 'door', q: 'Как открывается дверь?', keys: ['двер', 'вентил', 'откры', 'стена'], a: 'Два оборота вентиля — и отходит вся стена целиком, на петлях. Сам ставил. Закрывать — быстрее, чем открывать. Запомни.' },
+      { id: 'cat', q: 'Чей это рыжий кот?', keys: ['кот', 'рыжик', 'кошк'], a: 'Рыжик. Сам пришёл, ещё до двери. Жрёт тушёнку, спит на столе. И он чует его раньше нас: если Рыжик шипит на дверь — не открывай.' },
       { id: 'levels', q: 'Что там, дальше?', keys: ['уров', 'дальш', 'глуб', 'этаж'], a: 'Чем дальше от начала — тем глубже. Сначала жёлтые комнаты, потом тесные коридоры, тёмные залы. А в самой глубине — гнилое сердце. Туда не ходи.' },
       { id: 'phone', q: 'Где зарядить телефон?', keys: ['заряд', 'телефон', 'батар', 'розет'], a: 'Розетки у задней стены, держи кнопку — заряжается. Или дай кило железа — заряжу до полного. Батарейки тоже годятся.' },
     ],
-    trades: [{ give: 'iron', n: 1, charge: true, label: 'Зарядить телефон до 100%' }, { give: 'iron', n: 2, get: 'knife', label: 'Нож' }, { give: 'iron', n: 5, get: 'rebar', label: 'Арматура с молью' }, { give: 'iron', n: 6, get: 'pack', label: 'Рюкзак' }] },
+    trades: [{ give: 'cigar', n: 1, getN: ['iron', 3], label: 'Отдать сигару за 3 кг железа' }, { give: 'iron', n: 1, charge: true, label: 'Зарядить телефон до 100%' }, { give: 'iron', n: 2, get: 'knife', label: 'Нож' }, { give: 'iron', n: 5, get: 'rebar', label: 'Арматура с молью' }, { give: 'iron', n: 6, get: 'pack', label: 'Рюкзак' }] },
   { id: 'lesha', name: 'Лёша', model: 'worker', tint: { color: 0xc7b49a }, at: [-19, -195], face: 1.2,
     greet: { first: 'Ты… ты оттуда? Ты его видел? Я Лёша. Я тут… просто тут. Еду меняю, если что.', hi: 'Ты вернулся! Я думал, всё…', low: 'Не трогай меня.', angry: 'Уйди! Уйди!' },
     topics: [
@@ -2653,7 +3017,7 @@ const Dialog = {
     const n = this.npc, d = n.def, box = $('#dlg .choices'); box.innerHTML = '';
     const add = (label, fn, dim) => { const b = document.createElement('button'); b.textContent = label; if (dim) b.style.opacity = 0.6; b.onclick = fn; box.appendChild(b); };
     for (const t of d.topics) add((n.mem.has(t.id) ? '↻ ' : '› ') + t.q, () => this.topic(t), n.mem.has(t.id));
-    if (n.rel > -30) for (const tr of d.trades || []) add('⇄ ' + tr.label + ' — ' + tr.n + ' кг железа (есть ' + Player.count('iron') + ')', () => this.trade(tr));
+    if (n.rel > -30) for (const tr of d.trades || []) add(tr.give === 'iron' ? '⇄ ' + tr.label + ' — ' + tr.n + ' кг железа (есть ' + Player.count('iron') + ')' : '⇄ ' + tr.label + ' (есть ' + Player.count(tr.give) + ')', () => this.trade(tr));
     const q = d.quest;
     if (q) {
       if (!n.quest) add('★ Есть для меня работа?', () => { this.say(q.ask); this.offer(q); });
@@ -2669,9 +3033,10 @@ const Dialog = {
   },
   trade(tr) {
     const n = this.npc;
-    if (!Player.count(tr.give) || Player.count(tr.give) < tr.n) { this.say(pick(['Железа не хватает. Нужно ' + tr.n + ' кг.', 'Без железа — никак. ' + tr.n + ' кг, и по рукам.'])); return; }
+    if (!Player.count(tr.give) || Player.count(tr.give) < tr.n) { this.say(tr.give === 'iron' ? pick(['Железа не хватает. Нужно ' + tr.n + ' кг.', 'Без железа — никак. ' + tr.n + ' кг, и по рукам.']) : 'Сигару сначала найди. Они в комнатах попадаются — кто-то их там прятал.'); return; }
     if (tr.get && !tr.charge && !Player.give(tr.get)) { this.say('Тебе это некуда положить. Освободи руки или найди рюкзак.'); return; }
     Player.take(tr.give, tr.n); n.rel += 1;
+    if (tr.getN) { for (let i = 0; i < tr.getN[1]; i++) if (!Player.give(tr.getN[0], true)) Player.bag.push({ id: tr.getN[0], n: 1 }); this.say('О-о, настоящая! Сто лет не курил. Держи железо — три кило, как обещал.'); this.menu(); return; }
     if (tr.charge) { Player.battery = 100; this.say('Готово. Полный заряд. Не свети зря.'); } else this.say(pick(['Держи. По-честному.', 'Бери. И возвращайся живым.', 'Хороший обмен.']));
     this.menu();
   },
@@ -2750,6 +3115,7 @@ const ACH = {
   bunker: 'Убежище — дошёл до бункера', door: 'Вентиль — открыл дверь бункера', wave: 'Он помахал тебе', km: 'Тысяча шагов',
   level3: 'Гнилое сердце — дошёл до третьего уровня', kill1: 'Первый гнилец', suit: 'В костюме', day2: 'Пережил первый день',
   quest_rot3: 'Задание: Три гнильца', quest_bugs: 'Задание: Жуки для Веры', quest_radio: 'Задание: Передатчик', radio: 'Спасение',
+  cat: 'Рыжик — погладил кота', gun: 'Первый выстрел',
 };
 const CODEX = {
   start: ['Комнаты', 'Жёлтые обои, мягкий ковёр, гудящие лампы. Комнаты не кончаются. Чем дальше от места, где ты очнулся, тем глубже уровень: темнее, теснее, больше гнили.'],
@@ -2761,9 +3127,12 @@ const CODEX = {
   rot: ['Гниль', 'Чёрная плесень, споры в воздухе. Заражение растёт в гнилых зонах и от ударов гнильцов. Дойдёт до 100 — ты станешь одним из них. Лечат таблетки, защищает костюм химзащиты.'],
   bugs: ['Жуки в банках', 'Брось жука (Q) — он шуршит 15 секунд, и он идёт на шорох.'],
   levels: ['Уровни', 'Уровень 0 — жёлтые комнаты. 1 — тесные коридоры. 2 — тёмные залы. 3 — гнилое сердце.'],
+  cat: ['Рыжик', 'Толстый рыжий кот бункера. Перебирается с места на место, когда никто не смотрит. Погладь — станет спокойнее (раз в день +1 здоровье). Если шипит на дверь — снаружи ОН.'],
+  gun: ['Пистолет', 'Котов меняет пистолет на 12 кг железа, патроны — по 6 штук за 3 кг. Гнильца кладёт, особенно в голову. Его пуля только отбрасывает. Выстрел слышно издалека.'],
+  tall: ['Гнилая и Долговязый', 'Гнильцы глубоких уровней. У них светятся глаза — в темноте их видно раньше, чем их самих. Гнилая бьёт когтями, Долговязый выше всех и бегает. Оба заражают сильнее.'],
   anomaly: ['Искажения', 'Около 15% мест дрожат и плывут. Каждый день их становится больше, но не больше 30%.'],
 };
-const TOPIC_CODEX = { him: 'monster', light: 'monster', bugs: 'bugs', rotters: 'rotter', rot: 'rot', moth: 'moth', eyes: 'eyes', levels: 'levels', anomaly: 'anomaly', door: 'bunker' };
+const TOPIC_CODEX = { cat: 'cat', gun: 'gun', him: 'monster', light: 'monster', bugs: 'bugs', rotters: 'rotter', rot: 'rot', moth: 'moth', eyes: 'eyes', levels: 'levels', anomaly: 'anomaly', door: 'bunker' };
 const DEATH = {
   monster: ['ОН ТЕБЯ НАШЁЛ', 'Улыбка была последним, что ты видел.'],
   rot: ['ГНИЛЬ', 'Заражение дошло до конца. Теперь ты бродишь по коридорам вместе с ними.'],
@@ -2794,7 +3163,7 @@ const Game = {
     this.loop();
     $('#mNote').textContent = 'Рисую стены…'; await new Promise(r => setTimeout(r, 30)); Decals.build();
     await Models.load(p => $('#mNote').textContent = 'Загрузка моделей… ' + Math.round(p * 100) + '%');
-    Bunker.build(s); Player.init(s, cam); Monster.init(s); NPC.build(s);
+    Bunker.build(s); Player.init(s, cam); Monster.init(s); NPC.build(s); Cat.build(s);
     const sv = loadGame(); $('#mPlay').textContent = sv ? 'Продолжить' : 'Играть'; $('#mPlay').disabled = false;
     $('#mNote').textContent = IS_TOUCH ? 'Телефон: джойстик слева, кнопки справа, взгляд — пальцем по экрану.' : 'Лучше в наушниках.';
     this.state = 'menu';
@@ -2860,7 +3229,7 @@ const Game = {
   },
   newGame() {
     clearGame(); this.loaded = false; this.introDone = false; this.started = true;
-    Player.reset(); Player.lookAt = null; Player.makeBody(this.scene); Monster.reset(); NPC.reset();
+    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); if (Cat.obj) Cat.place(0);
     this.time = 0; this.kills = 0; this.day = 1; World.anomalyBoost = 0; World.picked.clear();
     for (const [k, g] of World.chunks) this.scene.remove(g); World.chunks.clear(); Enemies.list = []; Gfx.reflect.length = 0; for (const b of Bugs.list) this.scene.remove(b.o); Bugs.list = [];
     if (Bunker.doorOpen) { Bunker.doorOpen = false; Bunker.doorAction && (Bunker.doorAction.stop(), Bunker.doorAction.reset()); Bunker.doorMixer && Bunker.doorMixer.update(0); }
@@ -2868,12 +3237,13 @@ const Game = {
   },
   save() {
     if (!this.started || Player.dead) return; const P = Player;
-    saveGame({ v: 1, p: { x: P.pos.x, z: P.pos.z, yaw: P.yaw, hp: P.hp, water: P.water, food: P.food, inf: P.inf, battery: P.battery, hands: P.hands, active: P.active, bag: P.bag, suit: P.suit, pack: P.pack, walked: P.walked, view: P.view },
+    saveGame({ v: 1, p: { x: P.pos.x, z: P.pos.z, yaw: P.yaw, hp: P.hp, water: P.water, food: P.food, inf: P.inf, battery: P.battery, hands: P.hands, active: P.active, bag: P.bag, suit: P.suit, pack: P.pack, walked: P.walked, view: P.view, ammo: P.ammo, catDay: P.catDay },
       t: this.time, kills: this.kills, m: { dist: Monster.near ? Math.max(60, Monster.pos.distanceTo(P.pos)) : Monster.dist, ang: Monster.ang, waved: Monster.waved }, npc: NPC.state(), picked: [...World.picked], ach: [...this.ach], codex: [...this.codex], door: Bunker.doorOpen });
   },
   load(sv) {
     this.newGame(); this.loaded = true; const P = Player, p = sv.p;
-    Object.assign(P, { yaw: p.yaw, hp: p.hp, water: p.water, food: p.food, inf: p.inf, battery: p.battery, hands: p.hands, active: p.active, bag: p.bag, suit: p.suit, pack: p.pack, walked: p.walked || 0, view: p.view || 'first' });
+    Object.assign(P, { yaw: p.yaw, hp: p.hp, water: p.water, food: p.food, inf: p.inf, battery: p.battery, hands: p.hands, active: p.active, bag: p.bag, suit: p.suit, pack: p.pack, walked: p.walked || 0, view: p.view || 'first', ammo: p.ammo || 0, catDay: p.catDay || 0 });
+    P.yawS = P.yaw; P.pitchS = P.pitch;
     P.pos.set(p.x, 0, p.z); P.setHeld(P.hands[P.active]);
     if (P.suit === 'hazmat') { $('#mask').style.opacity = 1; $('#maskglass').style.opacity = 1; }
     this.time = sv.t || 0; this.kills = sv.kills || 0; this.day = Math.floor(this.time / 3600) + 1; World.anomalyBoost = Math.min(0.15, (this.day - 1) * 0.01);
@@ -2904,6 +3274,7 @@ const Game = {
     if (P.walked > 1000) this.achieve('km');
     if (P.suit) this.achieve('suit');
     if (this.levelHere === 3) this.achieve('level3');
+    if (!this.codex.has('tall')) for (const e of Enemies.list) if (e.z && !e.dead && e.pos.distanceTo(P.pos) < 9) { this.unlock('tall'); break; }
     if (World.rot(P.pos.x, P.pos.z) > 0.5 && !this.codex.has('rot')) { this.unlock('rot'); UI.msg('Здесь пахнет гнилью. Заражение растёт.', 'danger'); }
     if (this.anomalyHere) this.unlock('anomaly');
     for (const ew of EyeWall.all) if (ew.rig.obj.position.distanceTo(P.pos) < 6) { this.unlock('eyes'); break; }
@@ -2930,7 +3301,7 @@ const Game = {
       const id = sel.hand !== undefined ? P.hands[sel.hand] : P.bag[sel.bag] && P.bag[sel.bag].id;
       if (id) {
         const it = ITEMS[id];
-        if (['food', 'drink', 'med', 'charge', 'suit', 'pack'].includes(it.kind)) btn(it.kind === 'suit' ? 'Надеть' : it.kind === 'pack' ? 'Надеть' : 'Использовать', () => { const ok = sel.hand !== undefined ? P.consume(id, sel.hand) : P.consume(id); if (it.kind === 'suit') this.closePanel(); else this.renderInv(); });
+        if (['food', 'drink', 'med', 'charge', 'suit', 'pack', 'heal'].includes(it.kind)) btn(it.kind === 'suit' ? 'Надеть' : it.kind === 'pack' ? 'Надеть' : 'Использовать', () => { const ok = sel.hand !== undefined ? P.consume(id, sel.hand) : P.consume(id); if (it.kind === 'suit') this.closePanel(); else this.renderInv(); });
         if (sel.bag !== undefined) btn('В руку', () => { const cur = P.hands[P.active]; const b = P.bag[sel.bag]; if (--b.n <= 0) P.bag.splice(sel.bag, 1); if (cur) P.bag.push({ id: cur, n: 1 }); P.hands[P.active] = id; P.setHeld(id); this.renderInv(); });
         if (sel.hand !== undefined) { btn('Сделать главной', () => { P.active = sel.hand; P.setHeld(P.hands[P.active]); this.renderInv(); }); if (P.bag.length < P.capacity()) btn('Убрать в сумку', () => { P.bag.push({ id, n: 1 }); P.hands[sel.hand] = null; if (sel.hand === P.active) P.setHeld(null); this.renderInv(); }); }
         btn('Выбросить', () => { if (sel.hand !== undefined) { P.hands[sel.hand] = null; if (sel.hand === P.active) P.setHeld(null); } else { const b = P.bag[sel.bag]; if (--b.n <= 0) P.bag.splice(sel.bag, 1); } this.dropItem(id); this.renderInv(); });
@@ -2981,7 +3352,7 @@ const Game = {
     $('#info').innerHTML = '<b></b><br><span></span>';
     $('#info b').textContent = P.inBunker ? 'Бункер' : lv.name;
     $('#info span').textContent = 'День ' + this.day + ' · ' + this.clock() + ' · Заряд ' + Math.round(P.battery) + '% · Железо ' + P.count('iron') + ' кг';
-    const hn = i => P.hands[i] ? ITEMS[P.hands[i]].name : 'пусто';
+    const hn = i => P.hands[i] ? ITEMS[P.hands[i]].name + (ITEMS[P.hands[i]].kind === 'gun' ? ' · ' + P.ammo + ' патр.' : '') : 'пусто';
     $('#handL').textContent = 'Л: ' + hn(0); $('#handR').textContent = 'П: ' + hn(1);
     $('#handL').className = P.active === 0 ? 'on' : ''; $('#handR').className = P.active === 1 ? 'on' : '';
   },
@@ -3009,7 +3380,7 @@ const Game = {
       World.update(P.pos.x, P.pos.z, this.scene);
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
-      Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Bugs.update(dt); Bunker.update(dt);
+      Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -3033,7 +3404,7 @@ const Game = {
     Input.endFrame();
   }
 };
-window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx };
+window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks };
 Game.init();
 
 </script>
