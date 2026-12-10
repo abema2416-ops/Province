@@ -71,6 +71,10 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
 @media (max-width:520px){ #osd{font-size:22px} }
 /* touch controls */
 #touch{position:fixed;inset:0;z-index:12;pointer-events:none}
+#letterbox{position:fixed;inset:0;z-index:30;pointer-events:none}
+#letterbox i{position:absolute;left:0;right:0;height:11vh;background:#000;animation:lbIn .6s ease-out}
+#letterbox i:first-child{top:0} #letterbox i:last-child{bottom:0}
+@keyframes lbIn{from{height:0}to{height:11vh}}
 #touch .stick{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;
   border:2px solid rgba(232,226,207,.25);background:rgba(0,0,0,.18);pointer-events:auto}
 #touch .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(232,226,207,.28)}
@@ -99,16 +103,29 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
 @media (max-width:520px){ #stats{width:150px} #hands div{min-width:78px;font-size:12px} }
 /* компьютер «Горизонт-86» */
 #pc{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at center,#14120e,#000 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
-#pc .crt{width:min(96vw,calc((100vh - 70px) * 4 / 3));aspect-ratio:4/3;padding:2.2%;border-radius:22px;background:linear-gradient(160deg,#d9d3c2,#a9a290 60%,#8e8776);box-shadow:0 20px 60px #000,inset 0 2px 0 #f4efe0,inset 0 -6px 14px rgba(0,0,0,.35)}
+#pc .crt{position:relative;width:min(96vw,calc((100vh - 190px) * 4 / 3));aspect-ratio:4/3;padding:2.2% 2.2% 5.2%;border-radius:22px;background:linear-gradient(160deg,#d9d3c2,#a9a290 60%,#8e8776);box-shadow:0 20px 60px #000,inset 0 2px 0 #f4efe0,inset 0 -6px 14px rgba(0,0,0,.35)}
 #pc .scr{position:relative;width:100%;height:100%;overflow:hidden;border-radius:18px/14px;background:#0f6a66;cursor:none;font:13px/1.35 Tahoma,Verdana,"Trebuchet MS",sans-serif;color:#111;box-shadow:inset 0 0 40px rgba(0,0,0,.55);container-type:inline-size}
 #pc .scr *{cursor:none}
-#pc .scr::before{content:"ГОРИЗОНТ";position:absolute;right:4%;bottom:12%;font:700 46px Georgia,serif;color:rgba(255,255,255,.07);letter-spacing:.2em}
+#pc .brand{position:absolute;left:0;right:0;bottom:1.1%;text-align:center;font:700 13px/1 Georgia,serif;letter-spacing:.35em;color:#6d6656;text-shadow:0 1px 0 #f2ecdc}
+#pc .brand::after{content:"";position:absolute;right:5%;top:50%;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#5dff8a;box-shadow:0 0 8px #5dff8a}
+#pc .deskrow{width:min(96vw,calc((100vh - 190px) * 4 / 3));display:flex;gap:4%;align-items:flex-end;justify-content:center;height:96px;padding:0 4%;background:linear-gradient(#4a3a28,#2e2418);border-radius:10px 10px 0 0;box-shadow:inset 0 3px 0 #6a5238;pointer-events:none}
+#pc .kbd{flex:0 1 62%;height:78px;margin-bottom:9px;padding:6px;border-radius:8px;background:linear-gradient(#d6cfbd,#aaa391);box-shadow:0 6px 0 #6d6656,0 10px 14px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:3px;transform:perspective(500px) rotateX(28deg)}
+#pc .kbd div{flex:1;display:flex;gap:3px}
+#pc .kbd i{flex:1;border-radius:3px;background:linear-gradient(#f4efe2,#cfc8b4);box-shadow:0 2px 0 #7d7664;transition:transform .05s}
+#pc .kbd i.sp{flex:6} #pc .kbd i.on{transform:translateY(2px);box-shadow:0 0 0 #7d7664;background:#e8e0c8}
+#pc .pad{position:relative;flex:0 0 22%;height:76px;margin-bottom:10px;border-radius:8px;background:#1d2a3a;box-shadow:inset 0 0 0 2px #2c3f56,0 8px 12px rgba(0,0,0,.6);transform:perspective(500px) rotateX(28deg)}
+#pc .mouse{position:absolute;left:40%;top:30%;width:26px;height:40px;margin:-20px 0 0 -13px;border-radius:13px 13px 15px 15px;background:linear-gradient(#efe9da,#bdb6a2);box-shadow:0 5px 6px rgba(0,0,0,.6);overflow:hidden}
+#pc .mouse i,#pc .mouse b{position:absolute;top:0;width:50%;height:42%;border-bottom:1px solid #8d8672} #pc .mouse i{left:0;border-right:1px solid #8d8672} #pc .mouse b{right:0}
+#pc .mouse.ld i,#pc .mouse.rd b{background:rgba(0,0,0,.18)}
+#pc .mouse::after{content:"";position:absolute;left:50%;top:-30px;width:2px;height:30px;background:#8d8672}
+#pc.office .scr{background:#3b5a6e} #pc.office .crt{background:linear-gradient(160deg,#cfd0cb,#9c9e98 60%,#82847e)}
+#pc .scr::before{content:attr(data-wall);position:absolute;right:4%;bottom:12%;font:700 46px Georgia,serif;color:rgba(255,255,255,.07);letter-spacing:.2em}
 #pc .lines{position:absolute;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.45));animation:pcfl 4s infinite}
 @keyframes pcfl{0%,100%{opacity:.9}50%{opacity:1}}
 #pc .scr.flick{animation:pcflick .9s steps(9)}
 @keyframes pcflick{0%{filter:invert(1)}20%{filter:none}40%{filter:invert(1) hue-rotate(90deg)}60%{filter:brightness(3)}100%{filter:none}}
 #pc .boot{position:absolute;inset:0;z-index:900;background:#000;color:#c8c8c8;font:15px/1.4 monospace;padding:18px;white-space:pre}
-#pc .desk{position:absolute;left:10px;top:10px;bottom:46px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,84px);gap:4px 8px}
+#pc .desk{position:absolute;left:10px;top:10px;bottom:46px;display:grid;grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start;grid-template-rows:repeat(auto-fill,84px);gap:4px 8px}
 #pc .ico{width:86px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;border-radius:4px;text-align:center}
 #pc .ico img{width:44px;height:44px;image-rendering:auto;filter:drop-shadow(1px 2px 1px rgba(0,0,0,.35))}
 #pc .ico span{font-size:12px;color:#fff;text-shadow:1px 1px 0 #000;line-height:1.15;word-break:break-word}
@@ -156,6 +173,44 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
 #pc .cur{position:absolute;left:50%;top:50%;width:18px;height:26px;z-index:1000;pointer-events:none;background:no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='26'%3E%3Cpath d='M1 1v20l5-5 4 9 3-1-4-9h7z' fill='white' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E")}
 #pc .leave{background:rgba(20,18,14,.9)}
 @media (max-width:700px){#pc .ico{width:70px} #pc .ico img{width:36px;height:36px} #pc .desk{grid-template-rows:repeat(auto-fill,72px)}}
+@container (max-width:700px){#pc .ico{width:70px} #pc .ico img{width:32px;height:32px} #pc .ico span{font-size:11px} #pc .desk{grid-template-rows:repeat(auto-fill,64px);gap:2px 4px}}
+@media (max-height:560px){#pc .deskrow{display:none} #pc .crt{width:min(96vw,calc((100vh - 70px) * 4 / 3))}}
+#pc .ml{display:flex;flex-direction:column;padding:0!important}
+#pc .ml .mbar{display:flex;gap:8px;align-items:center;padding:4px;border-bottom:1px solid #999;font-size:12px}
+#pc .ml .cols{flex:1;min-height:0;display:flex;gap:4px;margin:4px}
+#pc .ml .lst{flex:0 0 46%;overflow:auto;background:#fff;border:2px inset #fff}
+#pc .ml .m{display:grid;grid-template-columns:1fr auto;gap:0 6px;padding:4px 6px;border-bottom:1px solid #e2ded4;font-size:12px}
+#pc .ml .m b{font-weight:400;color:#444} #pc .ml .m span{grid-column:1/3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #pc .ml .m i{font-style:normal;color:#777;font-size:11px}
+#pc .ml .m.u b,#pc .ml .m.u span{font-weight:700;color:#111} #pc .ml .m.on{background:#0a246a} #pc .ml .m.on *{color:#fff!important}
+#pc .ml .m.ev span{color:#a00!important}
+#pc .ml .rd{flex:1;overflow:auto;background:#fff;border:2px inset #fff;padding:8px;font-size:13px}
+#pc .ml .rd .hd{white-space:pre-wrap;color:#444;border-bottom:1px solid #ccc;padding-bottom:6px;margin-bottom:8px;font-size:12px}
+#pc .ml .rd .tx{white-space:pre-wrap;font:13px/1.5 "Courier New",monospace;color:#111} #pc .ml .hint{color:#777}
+#pc .pt{display:flex;flex-direction:column;padding:0!important}
+#pc .pt .tools{display:flex;gap:10px;align-items:center;padding:4px 6px;border-bottom:1px solid #999;flex-wrap:wrap}
+#pc .pt .pal{display:grid;grid-template-columns:repeat(6,16px);gap:2px} #pc .pt .pal i{width:16px;height:16px;border:2px inset #fff}
+#pc .pt .pal i.on{outline:2px solid #0a246a;outline-offset:1px}
+#pc .pt .sz{display:flex;gap:4px;align-items:center} #pc .pt .sz i{width:20px;height:20px;border:2px outset #fff;display:flex;align-items:center;justify-content:center;background:#d4d0c8}
+#pc .pt .sz i::after{content:"";width:var(--d);height:var(--d);border-radius:50%;background:#111} #pc .pt .sz i.on{border-style:inset}
+#pc .pt .cv{flex:1;min-height:0;overflow:auto;background:#808080;padding:6px} #pc .pt canvas{display:block;max-width:100%;background:#fff;box-shadow:2px 2px 0 #333;touch-action:none}
+#pc .pt .status,#pc .cm .status{font-size:12px;padding:2px 8px;border-top:1px solid #999}
+#pc .mn{display:flex;flex-direction:column;align-items:center;gap:6px;background:#c0c0c0}
+#pc .mn .top{display:flex;justify-content:space-between;align-items:center;width:252px;padding:4px;border:2px inset #fff}
+#pc .mn .top b{font:700 20px/1 "Courier New",monospace;color:#f22;background:#000;padding:2px 4px;letter-spacing:2px}
+#pc .mn .face{min-height:30px!important;padding:0 6px!important;font-size:18px!important}
+#pc .mn .field{display:grid;grid-template-columns:repeat(9,28px);border:3px inset #fff}
+#pc .mn .field i{width:28px;height:28px;border:3px outset #fff;background:#c0c0c0;display:flex;align-items:center;justify-content:center;font:700 15px Tahoma,sans-serif;font-style:normal}
+#pc .mn .field i.op{border:1px solid #888} #pc .mn .field i.fl::after{content:"🚩";font-size:13px}
+#pc .mn .field i.eye{border:1px solid #888;background:radial-gradient(circle,#000 0 22%,#c33 23% 40%,#fff 41% 62%,#c0c0c0 63%)} #pc .mn .field i.boom{background-color:#f22}
+#pc .mn .n1{color:#00f} #pc .mn .n2{color:#080} #pc .mn .n3{color:#f00} #pc .mn .n4{color:#008} #pc .mn .n5{color:#800} #pc .mn .n6{color:#088} #pc .mn .n7,#pc .mn .n8{color:#000}
+#pc .mn .msg{font-size:12px;min-height:16px;color:#600}
+#pc .cm{display:flex;flex-direction:column;padding:0!important;background:#111}
+#pc .cm .btns{display:flex;gap:4px;padding:4px;background:#d4d0c8} #pc .cm .btns button.on{border-style:inset;background:#b9b5ad}
+#pc .cm .view{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
+#pc .cm canvas{max-width:100%;max-height:100%;image-rendering:pixelated;width:100%;height:100%;object-fit:contain}
+#pc .cm .osd{position:absolute;inset:6px 10px;pointer-events:none;font:700 13px/1.2 "Courier New",monospace;color:#e8ffe8;text-shadow:1px 1px 0 #000}
+#pc .cm .osd .rec{position:absolute;right:0;top:0;color:#f33;animation:pcfl 1s steps(2) infinite} #pc .cm .osd .ts{position:absolute;left:0;bottom:0;font-style:normal}
+#pc .cm .status{background:#d4d0c8;color:#111}
 
 </style>
 
@@ -179,12 +234,14 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
   <div id="hands"><div id="handL"></div><div id="handR"></div></div>
 </div>
 
+<div id="letterbox" hidden><i></i><i></i></div>
 <div id="touch" hidden>
   <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
   <div class="top"><button id="tInv">Сумка</button><button id="tPhone">Тел.</button><button id="tCam">Вид</button><button id="tPause">Пауза</button></div>
   <div class="btns">
     <button id="tLight">Свет</button><button id="tBug">Жук</button><button id="tHand">Рука</button>
     <button id="tRun">Бег</button><button id="tUse">Взять</button><button id="tHit">Удар</button>
+    <button id="tCrouch">Присесть</button><button id="tJump">Прыжок</button>
   </div>
 </div>
 
@@ -227,6 +284,7 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
     <label class="opt">Картинка <select id="sVhs"><option value="1">Кассета VHS 80-х — мыло, шум, сбои</option><option value="0">Чистая плёнка</option></select></label>
     <label class="opt">Дальность видимости <select id="sDist"><option value="2">Ближе (слабый телефон)</option><option value="3" selected>Обычная</option><option value="4">Дальше (компьютер)</option><option value="5">Максимум</option></select></label>
     <label class="opt">Музыка <select id="sMusic"></select></label>
+    <label class="opt">Страшная музыка в нужные моменты <select id="sCues"><option value="1">Включена — темнота, погоня, колодцы, смерть</option><option value="0">Выключена</option></select></label>
     <label class="opt">Скримеры <select id="sScare"><option value="all">Все — с криком и тихие</option><option value="quiet">Только тихие (без крика)</option><option value="off">Выключены</option></select></label>
     <label class="opt">Голоса жителей <select id="sVoice"><option value="1">Включены</option><option value="0">Выключены</option></select></label>
     <label class="opt">ИИ жителей (Qwen3, 1,7 млрд) <button id="sAI">Включить</button></label>
@@ -300,7 +358,7 @@ const QUALITY = {
   high:   { name: 'Высокое', pr: 1.25, dist: 3, fx: true,  bloom: true,  ao: false, shadows: true,  tex: 2, dust: 260, floorStep: 0.5, hd: true, msaa: 4, std: true, cones: true, puddles: true },
   ultra:  { name: 'Ультра',  pr: 2.0,  dist: 4, fx: true,  bloom: true,  ao: true,  shadows: true,  tex: 2, dust: 420, floorStep: 0.5, hd: true, ssr: true, smaa: true, std: true, cones: true, puddles: true },
 };
-const SETTINGS = { diff: 'normal', sens: 1, vol: 0.8, dist: IS_TOUCH ? 2 : 4, hero: 'man', quality: IS_TOUCH ? 'medium' : 'ultra', vhs: true, voices: true, music: 'shuffle', scares: 'all' };
+const SETTINGS = { diff: 'normal', sens: 1, vol: 0.8, dist: IS_TOUCH ? 2 : 4, hero: 'man', quality: IS_TOUCH ? 'medium' : 'ultra', vhs: true, voices: true, music: 'shuffle', scares: 'all', cues: true };
 const Q = () => QUALITY[SETTINGS.quality] || QUALITY.medium;
 const ETA = { easy: 90 * 60, normal: 30 * 60, hard: 10 * 60 };   // через сколько секунд он доходит до игрока
 function loadSettings() { try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('rot.settings') || '{}')); } catch (e) {} }
@@ -325,7 +383,8 @@ const Input = {
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX; this.mdy += e.movementY; } });
-    addEventListener('mousedown', e => { if (this.locked && e.button === 0) this.tap('Attack'); });
+    addEventListener('mousedown', e => { if (this.locked && e.button === 0) this.tap('Attack'); if (this.locked && e.button === 2) this.tap('Aim'); });
+    addEventListener('contextmenu', e => { if (this.locked) e.preventDefault(); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
     if (IS_TOUCH) this.initTouch(canvas);
   },
@@ -347,7 +406,7 @@ const Input = {
     canvas.addEventListener('pointerup', lend); canvas.addEventListener('pointercancel', lend);
     const bind = (id, key) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); this.tap(key); });
     bind('#tLight', 'KeyF'); bind('#tBug', 'KeyQ'); bind('#tHand', 'KeyX'); bind('#tUse', 'KeyE'); bind('#tHit', 'Attack');
-    bind('#tInv', 'Tab'); bind('#tPhone', 'KeyP'); bind('#tCam', 'KeyV'); bind('#tPause', 'Escape');
+    bind('#tInv', 'Tab'); bind('#tPhone', 'KeyP'); bind('#tCam', 'KeyV'); bind('#tPause', 'Escape'); bind('#tCrouch', 'KeyC'); bind('#tJump', 'Space');
     $('#tRun').addEventListener('pointerdown', e => { e.preventDefault(); this.runToggle = !this.runToggle; $('#tRun').style.borderColor = this.runToggle ? '#d9c27a' : ''; });
   },
   axis() {
@@ -1087,7 +1146,7 @@ const Liminal = {
       spot = [Math.floor(x / CELL) * CELL + 2, Math.floor(z / CELL) * CELL + 2];
     }
     if (!spot) return false;
-    P.pos.set(spot[0], 0, spot[1]); if (Monster.near) Monster.despawn(); Monster.dist = Math.max(Monster.dist, 260);
+    P.pos.set(spot[0], 0, spot[1]); P.vy = 0; P.onGround = true; if (Monster.near) Monster.despawn(); Monster.dist = Math.max(Monster.dist, 260); Cues.sting('glitch');
     for (let i = 0; i < 4; i++) World.update(P.pos.x, P.pos.z, Game.scene);
     Gfx.hurtG = 1.6; Audio2.sting(); Liminal.blackT = 0.8; UI.toast(LEVELS[t].name, 3500);
     UI.msg('Стена была тёплой и мягкой, как кожа, — и ты прошёл сквозь неё. Здесь всё другое. ' + LEVELS[t].name + '.', 'danger');
@@ -2728,9 +2787,17 @@ const Audio2 = {
   gulp() { if (!this.ok) return; for (let i = 0; i < 3; i++) setTimeout(() => this.burst('pink', 300, 3, 0.4, 0.12, this.dry, 'bandpass'), i * 260); },
   chew() { if (!this.ok) return; for (let i = 0; i < 4; i++) setTimeout(() => this.burst('white', 1800, 4, 0.18, 0.06, this.dry, 'bandpass'), i * 200); },
   zip() { if (!this.ok) return; const c = this.ctx, t = c.currentTime, s = this.src('white'), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 6; f.frequency.setValueAtTime(1200, t); f.frequency.linearRampToValueAtTime(3800, t + 0.7); this.env(g, t, 0.02, 0.25, 0.8); s.connect(f); f.connect(g); g.connect(this.dry); s.stop(t + 0.9); this.burst('brown', 300, 1, 0.5, 1.2, this.dry); },
-  breath(on) {   // дыхание в противогазе
-    if (!this.ok) return; clearInterval(this._br); if (!on) return;
-    this._br = setInterval(() => { this.burst('pink', 700, 2, 0.09, 1.1, this.dry, 'bandpass'); setTimeout(() => this.burst('pink', 500, 2, 0.07, 1.3, this.dry, 'bandpass'), 1500); }, 3800);
+  breath(on) { this.mask = !!on; },   // в противогазе дыхание глуше и слышно всегда (само дыхание — breathe)
+  // один вдох или выдох: шум через «рот» — вдох выше и с присвистом, выдох ниже; громкость — насколько запыхался
+  breathe(inhale, v, dur) {
+    if (!this.ok) return; const c = this.ctx, t = c.currentTime, s = this.src('pink'), f = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain();
+    dur = clamp(dur, 0.35, 2.4); f.type = 'bandpass'; f.Q.value = inhale ? 1.4 : 0.9;
+    f.frequency.setValueAtTime(inhale ? 950 : 720, t); f.frequency.linearRampToValueAtTime(inhale ? 1500 : 480, t + dur);
+    f2.type = 'lowpass'; f2.frequency.value = this.mask ? 950 : 3600;
+    const pk = Math.min(0.3, 0.04 + v * 0.2) * (this.mask ? 1.25 : 1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + dur * (inhale ? 0.55 : 0.25)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(f2); f2.connect(g); g.connect(this.dry); s.stop(t + dur + 0.05);
+    if (this.mask && inhale) this.burst('white', 2600, 8, 0.03, 0.12, this.dry, 'bandpass');   // клапан противогаза
   },
   valve() { if (!this.ok) return; for (let i = 0; i < 6; i++) setTimeout(() => this.burst('white', 2600 + i * 80, 9, 0.12, 0.3, this.dry, 'bandpass'), i * 400); },
   doorGroan() { if (!this.ok) return; const c = this.ctx, t = c.currentTime, s = this.src('brown'), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(120, t); f.frequency.linearRampToValueAtTime(320, t + 2.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8, t + 0.5); g.gain.linearRampToValueAtTime(0.0001, t + 2.4); s.connect(f); f.connect(g); g.connect(this.farBus); s.stop(t + 2.5); this.thud(0.8); },
@@ -2780,16 +2847,32 @@ const Audio2 = {
   loopWhisper() { const run = () => { if (!this.ok) return; const amp = Math.max(0, this.danger - 0.4) * 0.15 + (Game.anomalyHere ? 0.04 : 0); this.whGain.gain.setTargetAtTime(Math.random() < 0.6 ? amp * rand(.2, 1) : 0, this.ctx.currentTime, 0.05); setTimeout(run, rand(120, 420)); }; run(); }
 };
 
-/* ================= ХИТБОКСЫ: капсула на каждую кость, толщина снята с самой модели ================= */
+/* ================= ХИТБОКСЫ: капсула на каждую кость — до каждой фаланги пальцев; толщина снята с самой модели ================= */
 const HIT_BONES = {   // кость → [кость-конец, множитель урона]
   Head: ['', 2.0], Neck: ['Head', 1.5], Chest: ['Neck', 1], Spine1: ['Chest', 1], Spine: ['Spine1', 1], Hips: ['Spine', 1],
+  Shoulder_L: ['UpperArm_L', 0.8], Shoulder_R: ['UpperArm_R', 0.8],
   UpperArm_L: ['ForeArm_L', 0.75], ForeArm_L: ['Hand_L', 0.75], Hand_L: ['', 0.5], UpperArm_R: ['ForeArm_R', 0.75], ForeArm_R: ['Hand_R', 0.75], Hand_R: ['', 0.5],
-  UpLeg_L: ['Leg_L', 0.75], Leg_L: ['Foot_L', 0.75], Foot_L: ['Toe_L', 0.5], UpLeg_R: ['Leg_R', 0.75], Leg_R: ['Foot_R', 0.75], Foot_R: ['Toe_R', 0.5],
+  UpLeg_L: ['Leg_L', 0.75], Leg_L: ['Foot_L', 0.75], Foot_L: ['Toe_L', 0.5], Toe_L: ['', 0.4], UpLeg_R: ['Leg_R', 0.75], Leg_R: ['Foot_R', 0.75], Foot_R: ['Toe_R', 0.5], Toe_R: ['', 0.4],
   Claws1_L: ['Claws2_L', 0.5], Claws1_R: ['Claws2_R', 0.5], Jaw: ['', 2.0],
 };
+for (const s of ['L', 'R']) for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) { HIT_BONES[f + '1_' + s] = [f + '2_' + s, 0.3]; HIT_BONES[f + '2_' + s] = [f + '3_' + s, 0.3]; HIT_BONES[f + '3_' + s] = ['', 0.3]; }
+// какая это часть тела (для урона и надписей)
+function hitPart(n) {
+  if (!n) return 'other';
+  if (/^(Head|Jaw)/.test(n)) return 'head'; if (/^Neck/.test(n)) return 'neck';
+  if (/^(Chest|Spine|Shoulder)/.test(n)) return 'torso'; if (/^Hips/.test(n)) return 'belly';
+  if (/^(UpperArm|ForeArm)/.test(n)) return 'arm'; if (/^(Hand|Claws)/.test(n)) return 'hand'; if (/^(Thumb|Index|Middle|Ring|Pinky)/.test(n)) return 'finger';
+  if (/^(UpLeg|Leg)/.test(n)) return 'leg'; if (/^(Foot|Toe)/.test(n)) return 'foot';
+  if (/head/i.test(n)) return 'head'; if (/tent/i.test(n)) return 'tentacle'; if (/wing/i.test(n)) return 'wing';
+  return 'other';
+}
+const PART_RU = { head: 'в голову', neck: 'в шею', torso: 'в грудь', belly: 'в живот', arm: 'по руке', hand: 'по кисти', finger: 'по пальцам', leg: 'по ноге', foot: 'по ступне', tentacle: 'по щупальцу', wing: 'по крылу', other: '' };
+const PART_COL = { head: 0xff3b3b, neck: 0xff7a3b, torso: 0x47ff6a, belly: 0x7aff47, arm: 0x3bc8ff, hand: 0xffd23b, finger: 0xfff07a, leg: 0x3b7aff, foot: 0x8a6aff, tentacle: 0xd04aff, wing: 0xc8c8c8, other: 0x9affd0 };
+const _hm = new THREE.Matrix4(), _hv = new THREE.Vector3();
 const Hitbox = {
-  cache: new Map(), debug: false, debugGroup: null,
-  // толщина каждой части: по вершинам, которые в основном держит эта кость
+  cache: new Map(), debug: false, debugGroup: null, all: new Set(),
+  // толщина каждой части: по вершинам, которые в основном держит эта кость.
+  // Если у модели нет привычных имён костей (кот, моль, глаза) — капсула на каждую кость: от неё до её первой дочерней.
   measure(modelName, rig) {
     if (this.cache.has(modelName)) return this.cache.get(modelName);
     let skinned = null; rig.obj.traverse(o => { if (o.isSkinnedMesh && !skinned) skinned = o; });
@@ -2797,28 +2880,37 @@ const Hitbox = {
     const sk = skinned.skeleton, geo = skinned.geometry, P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
     const bindPos = sk.boneInverses.map(m => new THREE.Vector3().setFromMatrixPosition(m.clone().invert()));
     const idx = {}; sk.bones.forEach((b, i) => idx[b.name] = i);
-    const dists = {}; const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), tmp = new THREE.Vector3();
-    for (const [name, [end]] of Object.entries(HIT_BONES)) {
+    const known = sk.bones.some(b => HIT_BONES[b.name]), spec = {};
+    for (const b of sk.bones) {
+      if (HIT_BONES[b.name]) spec[b.name] = HIT_BONES[b.name];
+      else if (!known) { const ch = b.children.find(c => c.isBone && c.name in idx); spec[b.name] = [ch ? ch.name : '', /head/i.test(b.name) ? 2 : 1]; }
+    }
+    const dists = {}; const v = new THREE.Vector3(), b = new THREE.Vector3(), tmp = new THREE.Vector3();
+    for (const [name, [end]] of Object.entries(spec)) {
       if (!(name in idx)) continue;
-      a.copy(bindPos[idx[name]]);
+      const a = bindPos[idx[name]];
       if (end && end in idx) b.copy(bindPos[idx[end]]);
-      else { // концевая кость: длина по самым дальним своим вершинам
+      else {   // концевая кость: длина по самым дальним своим вершинам
         b.copy(a); let far = 0;
         for (let i = 0; i < P.count; i++) if (SI.getX(i) === idx[name] && SW.getX(i) > 0.6) { v.fromBufferAttribute(P, i); const d = v.distanceTo(a); if (d > far) { far = d; b.copy(v); } }
         b.lerp(a, 0.25);
       }
       dists[name] = { a: a.clone(), b: b.clone(), list: [] };
     }
-    for (let i = 0; i < P.count; i += 2) {
-      const bi = SI.getX(i), w = SW.getX(i); if (w < 0.6) continue;
-      const name = sk.bones[bi].name, D = dists[name]; if (!D) continue;
+    const step = P.count > 40000 ? 3 : P.count > 12000 ? 2 : 1;
+    for (let i = 0; i < P.count; i += step) {
+      const bi = SI.getX(i), w = SW.getX(i); if (w < 0.5) continue;
+      const D = dists[sk.bones[bi].name]; if (!D) continue;
       v.fromBufferAttribute(P, i);
-      const ab = tmp.subVectors(D.b, D.a), t = clamp(v.clone().sub(D.a).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
+      const ab = tmp.subVectors(D.b, D.a), t = clamp(v.clone().sub(D.a).dot(ab) / Math.max(ab.lengthSq(), 1e-9), 0, 1);
       D.list.push(v.distanceTo(D.a.clone().addScaledVector(ab, t)));
     }
     for (const [name, D] of Object.entries(dists)) {
-      if (D.list.length < 4) continue;
-      D.list.sort((x, y) => x - y); res[name] = { r: D.list[Math.floor(D.list.length * 0.8)], end: HIT_BONES[name][0], mult: HIT_BONES[name][1], len: D.a.distanceTo(D.b), bindA: D.a, bindB: D.b };
+      if (D.list.length < 3) continue;
+      D.list.sort((x, y) => x - y);
+      // кончик в собственных осях кости: так капсула всегда смотрит туда, куда смотрит палец (или хвост, или крыло)
+      const tip = D.b.clone().applyMatrix4(sk.boneInverses[idx[name]]);
+      res[name] = { r: D.list[Math.floor(D.list.length * 0.8)], end: spec[name][0], mult: spec[name][1], tip, inv: sk.boneInverses[idx[name]] };
     }
     this.cache.set(modelName, res); return res;
   },
@@ -2826,38 +2918,67 @@ const Hitbox = {
     const spec = this.measure(modelName, rig), bones = {};
     rig.obj.traverse(o => { if (o.isBone) bones[o.name] = o; });
     rig.hit = [];
-    for (const [name, s] of Object.entries(spec)) if (bones[name]) rig.hit.push({ name, bone: bones[name], end: s.end && bones[s.end], r: s.r, len: s.len, mult: s.mult, a: new THREE.Vector3(), b: new THREE.Vector3() });
-    return rig.hit;
+    for (const [name, s] of Object.entries(spec)) if (bones[name]) rig.hit.push({ name, part: hitPart(name), bone: bones[name], end: s.end && bones[s.end], tip: s.tip, inv: s.inv, r: s.r, mult: s.mult, a: new THREE.Vector3(), b: new THREE.Vector3(), rw: 0, flash: 0 });
+    rig.hitName = modelName; return rig.hit;
   },
+  // капсулы для того, у чего нет костей (щупальца): список отрезков, хозяин сам двигает a и b
+  capsules(obj, list) { const rig = { obj, hit: list.map(c => ({ name: c.name, part: hitPart(c.name), a: c.a || new THREE.Vector3(), b: c.b || new THREE.Vector3(), rw: c.r, mult: c.mult || 1, flash: 0, fixed: true })) }; return rig; },
+  // мировые координаты капсул; кости уже обновлены (updateMatrixWorld сделан тем, кто двигает модель)
   update(rig) {
-    if (!rig.hit) return; const sc = rig.obj.scale.x;
+    if (!rig || !rig.hit || !rig.hit.length) return;
+    const h0 = rig.hit.find(h => h.bone); if (!h0) return;
+    const sc = _hm.multiplyMatrices(h0.bone.matrixWorld, h0.inv).getMaxScaleOnAxis();
     for (const h of rig.hit) {
-      h.bone.getWorldPosition(h.a);
-      if (h.end) h.end.getWorldPosition(h.b);
-      else { const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(h.bone.getWorldQuaternion(new THREE.Quaternion())); h.b.copy(h.a).addScaledVector(dir, h.len * 0.9 * sc); }
-      h.rw = h.r * sc;
+      if (h.fixed) continue;
+      h.a.setFromMatrixPosition(h.bone.matrixWorld);
+      if (h.end) h.b.setFromMatrixPosition(h.end.matrixWorld); else h.b.copy(h.tip).applyMatrix4(h.bone.matrixWorld);
+      h.rw = h.r * sc; h.flash = Math.max(0, h.flash - 0.02);
     }
+    rig.hitT = performance.now();
   },
   // отрезок удара против капсул: ближайшее попадание
   ray(rig, p0, p1) {
-    if (!rig.hit) return null; let best = null;
+    if (!rig || !rig.hit) return null; let best = null;
     for (const h of rig.hit) {
+      if (!h.rw) continue;
       const d = segSegDist(p0, p1, h.a, h.b);
-      if (d.dist <= h.rw && (!best || d.s < best.s)) best = { part: h.name, mult: h.mult, s: d.s, point: d.p };
+      if (d.dist <= h.rw && (!best || d.s < best.s)) best = { part: h.name, kind: h.part, mult: h.mult, s: d.s, point: d.p, h };
     }
+    if (best) best.h.flash = 1;
     return best;
   },
+  // удар существа по герою: от плеча нападающего к точке на высоте aimY (с разбросом). Возвращает, куда попал, или null — промах
+  strike(P, from, aimY, reach, spread = 0.15) {
+    if (!P.rig || !P.rig.hit || !P.rig.hit.length) return { part: 'Chest', kind: 'torso', mult: 1 };
+    const to = new THREE.Vector3(P.pos.x + rand(-spread, spread) * 0.6, aimY + rand(-spread, spread), P.pos.z + rand(-spread, spread) * 0.6);
+    const dir = to.sub(from); const L = dir.length(); if (L < 1e-3) return null;
+    const p1 = from.clone().addScaledVector(dir, Math.max(reach, 0.1) / L);
+    this.lastStrike = { a: from.clone(), b: p1.clone(), t: 0.6 };
+    return this.ray(P.rig, from, p1);
+  },
+  // показать капсулы: проволочные цилиндры и сферы, по цвету — часть тела; куда попали — вспыхивает белым
   drawDebug(scene, rigs) {
-    if (!this.debugGroup) { this.debugGroup = new THREE.Group(); scene.add(this.debugGroup); }
-    const g = this.debugGroup; while (g.children.length) { const c = g.children.pop(); c.geometry.dispose(); }
-    if (!this.debug) return;
-    const mat = new THREE.LineBasicMaterial({ color: 0x44ff66 }), head = new THREE.LineBasicMaterial({ color: 0xff4444 });
-    for (const rig of rigs) for (const h of rig.hit || []) {
-      const dir = new THREE.Vector3().subVectors(h.b, h.a), L = dir.length(); if (L < 1e-4) continue;
-      const geo = new THREE.CapsuleGeometry(h.rw, L, 2, 8); const e = new THREE.EdgesGeometry(geo); geo.dispose();
-      const m = new THREE.LineSegments(e, h.mult >= 2 ? head : mat);
-      m.position.copy(h.a).addScaledVector(dir, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); g.add(m);
+    if (!this.debugGroup) {
+      const g = this.debugGroup = new THREE.Group(); g.renderOrder = 5; scene.add(g);
+      const mat = new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.75, depthTest: false, toneMapped: false });
+      this.cyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), mat, 3000); this.sph = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), mat, 6000);
+      for (const m of [this.cyl, this.sph]) { m.frustumCulled = false; m.count = 0; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3); g.add(m); }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      this.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xff2020, depthTest: false })); this.line.frustumCulled = false; g.add(this.line);
     }
+    const g = this.debugGroup; g.visible = this.debug; if (!this.debug) return;
+    let nc = 0, ns = 0; const col = new THREE.Color(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), mid = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const rig of rigs) for (const h of rig.hit || []) {
+      if (!h.rw || nc >= 2999 || ns >= 5998) continue;
+      col.setHex(PART_COL[h.part] || 0x9affd0); if (h.flash > 0) col.lerp(new THREE.Color(1, 1, 1), h.flash);
+      dir.subVectors(h.b, h.a); const L = dir.length();
+      if (L > 1e-4) { mid.copy(h.a).addScaledVector(dir, 0.5); q.setFromUnitVectors(up, dir.multiplyScalar(1 / L)); _hm.compose(mid, q, sc.set(h.rw, L, h.rw)); this.cyl.setMatrixAt(nc, _hm); this.cyl.setColorAt(nc++, col); }
+      for (const p of [h.a, h.b]) { _hm.compose(p, q.identity(), sc.setScalar(h.rw)); this.sph.setMatrixAt(ns, _hm); this.sph.setColorAt(ns++, col); }
+    }
+    this.cyl.count = nc; this.sph.count = ns;
+    for (const m of [this.cyl, this.sph]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    const ls = this.lastStrike; this.line.visible = !!(ls && ls.t > 0);
+    if (ls && ls.t > 0) { ls.t -= 0.016; const a = this.line.geometry.attributes.position; a.setXYZ(0, ls.a.x, ls.a.y, ls.a.z); a.setXYZ(1, ls.b.x, ls.b.y, ls.b.z); a.needsUpdate = true; }
   }
 };
 function segSegDist(p1, q1, p2, q2) {   // расстояние между отрезками (и точка на первом)
@@ -2960,15 +3081,32 @@ const VM = {
     a.quaternion.copy(qa); a.position.copy(w).multiplyScalar(1 / this.root.scale.x).sub(h.position.clone().applyQuaternion(qa));
   },
   // пальцы: сгиб по суставам (рад), большой палец — отдельно; side +1 правая, −1 левая
-  fingers(S, curl, thumb, idx = curl, spread = 0) {
+  // jit — живые пальцы: каждый палец чуть шевелится сам по себе (у каждого свой ритм)
+  fingers(S, curl, thumb, idx = curl, spread = 0, jit = 0) {
     const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), sg = S === 'R' ? 1 : -1, seg = [0.95, 1.15, 0.8];
-    const SPR = { Index: 0.06, Middle: 0, Ring: -0.05, Pinky: -0.11 };
+    const SPR = { Index: 0.06, Middle: 0, Ring: -0.05, Pinky: -0.11 }, RATE = { Index: 0.71, Middle: 0.53, Ring: 0.91, Pinky: 1.13 }, t = this.t + (S === 'R' ? 0 : 3.7);
     for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let k = 0; k < 3; k++) {
-      const bn = this.b[f + (k + 1) + '_' + S]; if (!bn) continue; const c = (f === 'Index' ? idx : curl) * seg[k] * (f === 'Pinky' ? 1.08 : 1);
+      const bn = this.b[f + (k + 1) + '_' + S]; if (!bn) continue; const c = ((f === 'Index' ? idx : curl) + (jit ? jit * (Math.sin(t * RATE[f] + k * 0.4) + Math.sin(t * RATE[f] * 2.3 + 1.1) * 0.4) : 0)) * seg[k] * (f === 'Pinky' ? 1.08 : 1);
       bn.quaternion.setFromAxisAngle(X, c); if (k === 0 && spread) bn.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Z, -sg * SPR[f] * spread));
     }
     const ax = new THREE.Vector3(0.35 * sg, 1, 0.25).normalize(), ax2 = new THREE.Vector3(0.2 * sg, 0.3, -1).normalize();
     for (let k = 0; k < 3; k++) { const bn = this.b['Thumb' + (k + 1) + '_' + S]; if (!bn) continue; bn.quaternion.setFromAxisAngle(k ? ax2 : ax, (k ? -sg * 0.75 : -sg * 0.55) * thumb); }
+  },
+  // большой палец тянется к точке (CCD: от кончика к основанию, каждый сустав понемногу поворачивается к цели)
+  reachThumb(S, target, w) {
+    const ch = [1, 2, 3].map(k => this.b['Thumb' + k + '_' + S]); if (!ch[2] || w <= 0.01) return;
+    if (!this.tipOff) this.tipOff = {}; if (!this.tipOff[S]) this.tipOff[S] = ch[2].position.clone().multiplyScalar(0.85);
+    const base = ch.map(b => b.quaternion.clone()), tip = new THREE.Vector3(), bp = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), pq = new THREE.Quaternion(), qw = new THREE.Quaternion();
+    this.root.updateMatrixWorld(true);
+    for (let it = 0; it < 8; it++) {
+      for (let i = 2; i >= 0; i--) {
+        const b = ch[i]; tip.copy(this.tipOff[S]).applyMatrix4(ch[2].matrixWorld); bp.setFromMatrixPosition(b.matrixWorld);
+        a.subVectors(tip, bp).normalize(); c.subVectors(target, bp).normalize(); let ang = Math.acos(clamp(a.dot(c), -1, 1)); if (ang < 1e-3) continue; ang = Math.min(ang, 0.3);
+        const ax = new THREE.Vector3().crossVectors(a, c); if (ax.lengthSq() < 1e-10) continue; ax.normalize();
+        b.parent.getWorldQuaternion(pq); qw.setFromAxisAngle(ax, ang); b.quaternion.premultiply(pq.clone().invert().multiply(qw).multiply(pq)); b.updateMatrixWorld(true);
+      }
+    }
+    ch.forEach((b, i) => b.quaternion.copy(base[i].slerp(b.quaternion.clone(), w))); ch[0].updateMatrixWorld(true);
   },
   rot(q, x, y, z) { return q.clone().premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'))); },
   update(dt, P) {
@@ -2983,7 +3121,11 @@ const VM = {
     const moving = P.speed > 0.2; this.bobA += ((moving ? (P.running ? 1.6 : 1) : 0) - this.bobA) * (1 - Math.exp(-dt * 6));
     this.runA += ((P.running ? 1 : 0) - this.runA) * (1 - Math.exp(-dt * 5));
     this.bobT += dt * (P.running ? 11.5 : 7.6) * (moving ? 1 : 0.3);
-    const bx = Math.sin(this.bobT) * 0.012 * this.bobA, by = -Math.abs(Math.cos(this.bobT)) * 0.014 * this.bobA, br = Math.sin(this.t * 1.7) * 0.004;
+    this.jumpK = Math.max(0, (this.jumpK || 0) - dt * 2.5); this.landK = Math.max(0, (this.landK || 0) - dt * 3); this.trig = Math.max(0, (this.trig || 0) - dt * 5); this.thumbT = Math.max(0, (this.thumbT || 0) - dt);
+    // дыхание поднимает и опускает руки; прыжок — руки чуть вверх, приземление — вниз; на бегу мелко трясутся
+    const rs = this.runA * 0.004 * (1 + (1 - P.stamina)), tt = this.t;
+    const bx = Math.sin(this.bobT) * 0.012 * this.bobA + Math.sin(tt * 14.3) * rs, by = -Math.abs(Math.cos(this.bobT)) * 0.014 * this.bobA + Math.sin(tt * 17.9 + 1) * rs;
+    const br = Math.sin(P.breathPh || 0) * 0.006 * (P.breathAmp || 0.3) + Math.sin(tt * 1.7) * 0.0015 + (P.onGround === false ? 0.025 : 0) * Math.min(1, this.jumpK * 3) - this.landK * this.landK * 0.06 - (P.crouchK || 0) * 0.012;
     let wall = 0; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     for (let s = 0.25; s <= 0.75; s += 0.1) if (P.hitsWall(P.pos.x + fx * s, P.pos.z + fz * s, 0.05)) { wall = 1 - (s - 0.25) / 0.5; break; }
     this.pull += (wall - this.pull) * (1 - Math.exp(-dt * 10));
@@ -3010,9 +3152,10 @@ const VM = {
     }
     this.arm('R', wR, qR, lerp(0.55, 0.15, catR));
     if (catR > 0.3) this.fingers('R', ch.pe > 0.5 ? 0.25 : 0.5, 0.3, undefined, 0.6);
-    else if (gun) this.fingers('R', 1.25, 0.8, 0.55);
-    else if (id) this.fingers('R', 1.35, 0.9);
-    else this.fingers('R', reach ? 0.15 + reach * 0.9 : 0.42 + Math.sin(this.t * 0.9) * 0.04, 0.3, undefined, 1);
+    else if (gun) this.fingers('R', 1.25, 0.8, 0.55 + this.recoil * 0.5);   // указательный жмёт на спуск
+    else if (id === 'torch') this.fingers('R', 1.3, 0.75 + (this.thumbT > 0 ? Math.sin(this.thumbT / 0.3 * Math.PI) * 0.45 : 0), undefined, 0, 0.02);   // большой палец давит на кнопку фонарика
+    else if (id) this.fingers('R', 1.35, 0.9, undefined, 0, 0.025);
+    else this.fingers('R', reach ? 0.15 + reach * 0.9 : 0.42 + Math.sin(this.t * 0.9) * 0.04, 0.3, undefined, 1, reach ? 0 : 0.06);
     // ---- левая рука: с пистолетом подпирает рукоять, иначе — внизу слева, на бегу машет ----
     let wL, qL;
     if (gun) { const L = this.dbgL || [0.085, -0.19, -0.335, 0.6, -0.9, 1.5]; wL = new THREE.Vector3(L[0] + bx, L[1] + by + br * 1.2 + this.sway.y * 0.6, L[2] + rc * 0.05 + this.pull * 0.12); qL = this.rot(this.qL, rc * 0.3 + this.sway.y * 0.6 + L[3], L[4] + this.sway.x * 0.8, L[5]); }
@@ -3026,7 +3169,9 @@ const VM = {
     if (ch && ch.e > 0.01) { wL.lerp(ch.L.w, ch.e); qL.slerp(ch.L.q, ch.e); curlL = lerp(curlL, 0.5, ch.e); bendL = lerp(0.55, 0.15, ch.e); }
     if (ph) { wL.lerp(ph.w, ph.e); qL.slerp(ph.q, ph.e); curlL = lerp(curlL, 0.95, ph.e); bendL = lerp(0.55, 0.2, ph.e); }
     this.arm('L', wL, qL, bendL);
-    this.fingers('L', curlL, ph ? lerp(0.35, 0.9, ph.e) : gun ? 0.6 : 0.35, undefined, gun || ph ? 0 : 1);
+    this.fingers('L', curlL, ph ? lerp(0.35, 0.9, ph.e) : gun ? 0.6 : 0.35, undefined, gun || ph ? 0 : 1, gun || ph ? 0.015 : 0.05);
+    // телефон: большой палец левой руки водит по экрану за курсором и нажимает
+    if (ph && ph.e > 0.3) { const tg = Phone.thumbTarget(); if (tg) this.reachThumb('L', tg.p, tg.w * clamp((ph.e - 0.3) / 0.5, 0, 1)); }
     if (this.base) { this.tint.copy(this.base).lerp(_rotC, [0, 0.15, 0.35, 0.55, 0.9][this.rotStage || 0] || 0); for (const m of this.mats || []) m.color.lerp(this.tint, 1 - Math.exp(-dt * 2)); }
     if (this.claw) { this.fingers('R', 0.55 + chop * 0.5, 0.3, 0.5, 2.2); this.fingers('L', 0.6, 0.3, 0.55, 2.2); }
     // вспышка выстрела у ствола
@@ -3125,7 +3270,7 @@ const Phone = {
   addNote(id, title, text) { if (this.notes.some(n => n.id === id)) return false; this.notes.push({ id, title, text }); UI.msg('📱 В заметки телефона: «' + title + '»'); return true; },
   toggle() {
     if (!this.obj) return;
-    this.open = !this.open; if (this.open) { this.app = this.app || 'home'; this.obj.visible = true; Audio2.ok && Audio2.burst('white', 3000, 3, 0.06, 0.05, Audio2.dry, 'bandpass');
+    this.open = !this.open; if (this.open) { this.focus = true; this.app = this.app || 'home'; this.obj.visible = true; Audio2.ok && Audio2.burst('white', 3000, 3, 0.06, 0.05, Audio2.dry, 'bandpass');
       if (!Player.inBunker && (Game.levelHere || 0) >= 1 && Game.time > 150 && Math.random() < 0.05) setTimeout(() => { if (this.open) Scare.trigger('phone'); }, 900); }
   },
   state() { return { msgs: this.msgs.slice(0, 40), notes: this.notes, badge: this.badge, seen: [...this.seen] }; },
@@ -3285,28 +3430,48 @@ const Phone = {
     if (Math.random() < dt * 0.004 && !P.inBunker) this.glitchT = 1.5;
     this.led.material.color.setHex(P.light ? 0xfff6d8 : 0x333333);
     if (!this.obj.visible) return;
-    // курсор по экрану — мышью (взгляд в это время стоит)
-    if (this.open && !IS_TOUCH) { this.cur.x = clamp(this.cur.x + Input.mdx * 0.9, 8, PW - 8); this.cur.y = clamp(this.cur.y + Input.mdy * 0.9, 8, PH - 8); if (Input.take('Attack')) this.tap(this.cur.x, this.cur.y); }
-    // достаётся снизу, поворачивается экраном к глазам; лёгкое покачивание
-    const e = this.t * this.t * (3 - 2 * this.t), bob = Math.sin(VM.bobT || 0) * 0.004 * (VM.bobA || 0);
-    this.obj.position.set(lerp(-0.12, -0.04, e) + bob, lerp(-0.42, -0.07, e) + Math.abs(bob), lerp(-0.25, -0.235, e));
-    this.obj.rotation.set(lerp(-1.2, 0.08, e), lerp(0.5, 0.18, e), lerp(0.5, 0.06, e));
+    // ПКМ (или Z): телефон перед глазами — мышь водит курсор, ЛКМ нажимает; ещё раз — телефон опускается вниз-влево,
+    // можно идти и смотреть по сторонам, а экран (компас, фонарик, шум) остаётся на виду
+    if (this.open && !IS_TOUCH && (Input.take('Aim') || Input.take('KeyZ'))) { this.focus = !this.focus; Audio2.ok && Audio2.burst('pink', 900, 1, 0.05, 0.12, Audio2.dry); }
+    if (this.open && !IS_TOUCH && this.focus) {
+      if (Input.mdx || Input.mdy) this.curT = performance.now();
+      this.cur.x = clamp(this.cur.x + Input.mdx * 0.9, 8, PW - 8); this.cur.y = clamp(this.cur.y + Input.mdy * 0.9, 8, PH - 8);
+      if (Input.take('Attack')) { this.tapT = performance.now(); this.curT = this.tapT; this.tap(this.cur.x, this.cur.y); }
+    }
+    this.fk = (this.fk ?? 1) + (((this.focus || IS_TOUCH) ? 1 : 0) - (this.fk ?? 1)) * (1 - Math.exp(-dt * 8));
+    // достаётся снизу; перед глазами — ровно по центру, экраном прямо к глазам; опущенный — внизу слева, наклонён к тебе
+    const e = this.t * this.t * (3 - 2 * this.t), f = this.fk, bob = Math.sin(VM.bobT || 0) * 0.004 * (VM.bobA || 0) * (1.5 - f), br = Math.sin(P.breathPh || 0) * 0.0025 * (P.breathAmp || 0.3);
+    const ux = lerp(-0.118, -0.016, f), uy = lerp(-0.112, -0.034, f), uz = lerp(-0.29, -0.215, f);
+    this.obj.position.set(lerp(-0.12, ux, e) + bob, lerp(-0.42, uy, e) + Math.abs(bob) + br, lerp(-0.25, uz, e));
+    this.obj.rotation.set(lerp(-1.2, lerp(0.34, 0.035, f), e), lerp(0.5, lerp(0.3, 0.05, f), e), lerp(0.5, lerp(0.14, 0.012, f), e));
     this.glow.intensity = e * 0.35;
     P.battery = Math.max(0, P.battery - dt * 0.03 * e);
     this.drawT -= dt; if (this.drawT <= 0) { this.drawT = 1 / 20; this.draw(); }
   },
   // касание экрана пальцем: луч из точки касания в экран телефона
   touchAt(clientX, clientY) {
-    if (!this.open || !this.obj.visible) return false;
+    if (!this.open || !this.obj.visible) return false; this.focus = true;
     const ndc = new THREE.Vector2(clientX / innerWidth * 2 - 1, -(clientY / innerHeight) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(ndc, Game.camera);
     const hit = rc.intersectObject(this.screen, false)[0]; if (!hit || !hit.uv) return false;
+    this.cur.x = hit.uv.x * PW; this.cur.y = (1 - hit.uv.y) * PH; this.curT = performance.now(); this.tapT = performance.now();
     this.tap(hit.uv.x * PW, (1 - hit.uv.y) * PH); return true;
   },
+  // куда тянется большой палец: к курсору на стекле; нажатие — касается стекла, иначе — висит над ним
+  thumbTarget() {
+    if (!this.screen || this.t < 0.5) return null;
+    const now = performance.now(), act = Math.max(0, 1 - (now - (this.curT || 0)) / 1800), press = Math.max(0, 1 - (now - (this.tapT || 0)) / 220);
+    if (act <= 0.01) return null; this.obj.updateMatrixWorld(true);
+    const p = new THREE.Vector3((this.cur.x / PW - 0.5) * 0.0652, (0.5 - this.cur.y / PH) * 0.1059, 0.0075 - press * 0.0055 + 0.004);
+    return { p: this.screen.localToWorld(p.add(new THREE.Vector3(0.004, -0.01, 0))), w: Math.min(1, act * 1.5) };
+  },
   // левая рука держит телефон: запястье под ним, ладонь к задней крышке
+  HO: { fx: 0.006, fy: -0.112, fz: -0.032, lx: 0.004, ly: -0.1, lz: -0.024 },
   hand() {
     if (this.t < 0.02) return null;
     const p = this.obj.position, e = this.t;
-    const w = new THREE.Vector3(p.x + 0.004, p.y - 0.09, p.z - 0.018);
+    // запястье — под нижним краем и позади телефона (в осях самого телефона), чтобы ладонь была за крышкой, а не на экране
+    const H = this.HO, f = this.fk ?? 1, off = new THREE.Vector3(lerp(H.lx, H.fx, f), lerp(H.ly, H.fy, f), lerp(H.lz, H.fz, f)).applyEuler(this.obj.rotation);
+    const w = new THREE.Vector3(p.x, p.y, p.z).add(off);
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, -0.25).normalize(), new THREE.Vector3(0, 0.25, 1).normalize()));
     q.premultiply(new THREE.Quaternion().setFromEuler(this.obj.rotation));
     return { w, q, e };
@@ -3324,6 +3489,9 @@ function aimBone(rest, dir, gripLocal, gripWant) {
   const ang = Math.atan2(dir.dot(new THREE.Vector3().crossVectors(a, b)), a.dot(b));
   return q.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, ang));
 }
+const _pq = new THREE.Quaternion(), _pq2 = new THREE.Quaternion(), _PX = new THREE.Vector3(1, 0, 0), _PZ = new THREE.Vector3(0, 0, 1);
+// поворот кости в пространстве модели (после анимации)
+function boneModelQ(root, bone) { return root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bone.getWorldQuaternion(new THREE.Quaternion())); }
 const Player = {
   pos: new THREE.Vector3(), yaw: 0, pitch: 0, radius: 0.32,
   hp: 6, maxHp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100,
@@ -3360,9 +3528,10 @@ const Player = {
     this.setHeld(this.hands[this.active]);
   },
   capacity() { return (this.pack ? ITEMS.pack.slots : 0) + (this.suit ? ITEMS[this.suit].slots : 0); },
-  headY() { return this.collapsed ? 0.35 : 1.65; },
+  headY() { return this.collapsed ? 0.35 : 1.65 - 0.55 * (this.crouchK || 0) + (this.pos.y || 0); },
   reset() {
-    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, null], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0, ammo: 0, catDay: 0, rotter: SETTINGS.hero === 'rotter', stage: 0, slowT: 0, torchBat: 100, torchOn: false });
+    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, null], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0, ammo: 0, catDay: 0, rotter: SETTINGS.hero === 'rotter', stage: 0, slowT: 0, torchBat: 100, torchOn: false,
+      crouch: false, crouchK: 0, vy: 0, onGround: true, exert: 0, fear: 0, breathPh: 0, breathAmp: 0.3, limpT: 0, landK: 0, kickP: 0, lastAttacker: null, lastPart: null, chased: false, leanF: 0, leanS: 0, strafe: 0, strafeS: 0, runA: 0 });
     this.pos.set(2, 0, 2); this.yaw = 0; this.pitch = 0;
     $('#mask').style.opacity = 0; $('#maskglass').style.opacity = 0; Audio2.breath(false);
   },
@@ -3416,7 +3585,7 @@ const Player = {
     // взгляд: мышь сглажена совсем чуть-чуть — без рывков, но и без задержки
     const sens = 0.0022 * SETTINGS.sens;
     if (this.yawS === undefined) { this.yawS = this.yaw; this.pitchS = this.pitch; }
-    if (!(Phone.open && !IS_TOUCH && this.view === 'first')) { this.yawS -= Input.mdx * sens; this.pitchS = clamp(this.pitchS - Input.mdy * sens, -1.35, 1.35); }
+    if (!(Phone.open && Phone.focus && !IS_TOUCH && this.view === 'first')) { this.yawS -= Input.mdx * sens; this.pitchS = clamp(this.pitchS - Input.mdy * sens, -1.35, 1.35); }
     const ks = IS_TOUCH ? 1 : 1 - Math.exp(-dt * 38); this.yaw += (this.yawS - this.yaw) * ks; this.pitch += (this.pitchS - this.pitch) * ks;
     // показатели
     const prot = this.suit ? ITEMS[this.suit].protect : 1;
@@ -3436,34 +3605,51 @@ const Player = {
     }
     // движение
     const ax = Input.axis(); let speed = 0;
+    // присесть (C) и прыжок (пробел)
+    if (Input.take('KeyC') && !this.collapsed) { this.crouch = !this.crouch; Audio2.ok && Audio2.burst('pink', 600, 1, 0.07, 0.18, Audio2.dry); }
+    if (Input.take('Space') && this.onGround && !this.collapsed && !this.suitBusy && !(this.grabT > 0)) {
+      if (this.crouch) this.crouch = false;   // из приседа — сначала встать
+      else if (this.stamina > 0.08) { this.vy = 3.7; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.07); this.exert = Math.min(1, this.exert + 0.07); Audio2.ok && Audio2.burst('pink', 520, 1, 0.13, 0.14, Audio2.dry); VM.jumpK = 1; }
+    }
+    if (!this.onGround) {   // полёт: тяжесть тянет вниз, приземление — удар в ноги и камеру
+      this.vy -= 11.5 * dt; this.pos.y += this.vy * dt;
+      if (this.pos.y <= 0) { const imp = -this.vy; this.pos.y = 0; this.vy = 0; this.onGround = true; this.landK = clamp(imp / 5, 0.2, 1); VM.landK = this.landK; Audio2.step(); Audio2.ok && Audio2.thud(0.2 + 0.25 * this.landK, Audio2.dry); }
+    }
+    this.crouchK += ((this.crouch && !this.collapsed ? 1 : 0) - this.crouchK) * (1 - Math.exp(-dt * 8));
     if (!this.collapsed && !this.suitBusy) {
-      const run = Input.running() && this.stamina > 0.02 && ax.y > 0.2;
+      let run = Input.running() && this.stamina > 0.02 && ax.y > 0.2;
+      if (run && this.crouch) this.crouch = false;   // побежал — встал
+      if (this.crouchK > 0.3) run = false;
       this.slowT = Math.max(0, (this.slowT || 0) - dt); this.grabT = Math.max(0, (this.grabT || 0) - dt);
-      speed = (run ? RUN : WALK) * (this.food < 20 ? 0.75 : 1) * (this.slowT > 0 ? 0.5 : 1) * (this.grabT > 0 ? 0.12 : 1) * (this.rotter ? 0.9 : 1) * Math.hypot(ax.x, ax.y);
+      speed = (run ? RUN : WALK) * lerp(1, 0.45, this.crouchK) * (this.limpT > 0 ? 0.8 : 1) * (this.food < 20 ? 0.75 : 1) * (this.slowT > 0 ? 0.5 : 1) * (this.grabT > 0 ? 0.12 : 1) * (this.rotter ? 0.9 : 1) * Math.hypot(ax.x, ax.y);
       this.stamina = clamp(this.stamina + (run ? -dt / RUN_TIME : dt / 20), 0, 1);
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), L = Math.hypot(ax.x, ax.y) || 1;
       const dx = (-sin * ax.y + cos * ax.x) / L * speed * dt, dz = (-cos * ax.y - sin * ax.x) / L * speed * dt;
       this.move(dx, dz);
       if (speed > 0.1) { this.walked += speed * dt; this.stepT += dt * speed / (run ? 2.6 : 2.0); if (this.stepT > 1) { this.stepT = 0; Audio2.step(); } }
-      this.running = run && speed > 0.1;
+      this.running = run && speed > 0.1; this.strafe = ax.x;
     }
-    this.speed = speed;
+    this.speed = speed; this.limpT = Math.max(0, (this.limpT || 0) - dt);
+    this.breathe(dt);
     this.inBunker = inBunker(this.pos.x, this.pos.z, 0); this.inBase = Bases.inside(this.pos.x, this.pos.z); this.safe = this.inBunker || !!this.inBase;
-    if (!this.inBunker && World.pitAt(this.pos.x, this.pos.z, 0.22)) { const cx = Math.floor(this.pos.x / CELL), cz = Math.floor(this.pos.z / CELL);
+    if (this.onGround && !this.inBunker && World.pitAt(this.pos.x, this.pos.z, 0.22)) { const cx = Math.floor(this.pos.x / CELL), cz = Math.floor(this.pos.z / CELL);
       if (World.bigPit(cx, cz)) return Fall.start(this, Math.floor(cx / HALL_N) * 64 + 32, Math.floor(cz / HALL_N) * 64 + 32, 4);
       return Fall.start(this, cx * CELL + 2, cz * CELL + 2); }
     // тело и анимации
     if (this.rig) {
       const o = this.rig.obj; o.position.copy(this.pos); if (this.collapsed) o.position.y = -0.2;
       o.rotation.set(this.collapsed ? -1.45 : 0, this.yaw + Math.PI, 0);
+      this.crouchStepPh = (this.crouchStepPh || 0) + dt * speed * 3.2;
       this.rig.play(speed < 0.2 ? 'idle' : this.running ? 'run' : 'walk');
       this.rig.mixer.update(dt * (speed > 0.2 && !this.running ? speed / WALK : 1));
       const fp = this.view === 'first' && VM.ready, sc = fp ? 0.001 : 1;
       for (const n of ['UpperArm_R', 'UpperArm_L']) if (this.bones[n] && this.bones[n].scale.x !== sc) this.bones[n].scale.setScalar(sc);
-      o.updateMatrixWorld(true); this.holdPose();
-      // кулак сжимается вокруг предмета; пустая рука расслаблена
-      const grip = this.heldId || this.swingT > 0; poseFingers(this.bones, 'R', grip ? 1.35 : 0.3, grip ? 0.85 : 0.2); poseFingers(this.bones, 'L', this.hands[1 - this.active] ? 1.2 : 0.32, 0.25);
-      Hitbox.update(this.rig);
+      o.updateMatrixWorld(true); this.holdPose(); this.bodyPose(dt, speed);
+      // кулак сжимается вокруг предмета; пустая рука расслаблена, пальцы чуть шевелятся
+      const grip = this.heldId || this.swingT > 0, tw = Math.sin(performance.now() / 700) * 0.05; poseFingers(this.bones, 'R', grip ? 1.35 : 0.3 + tw, grip ? 0.85 : 0.2); poseFingers(this.bones, 'L', this.hands[1 - this.active] ? 1.2 : 0.32 - tw, 0.25);
+      // хитбоксы: от первого лица руки тела спрятаны (сжаты) — на время расчёта возвращаем их на место
+      if (fp) { for (const n of ['UpperArm_R', 'UpperArm_L']) this.bones[n] && this.bones[n].scale.setScalar(1); o.updateMatrixWorld(true); Hitbox.update(this.rig); for (const n of ['UpperArm_R', 'UpperArm_L']) this.bones[n] && this.bones[n].scale.setScalar(0.001); o.updateMatrixWorld(true); }
+      else Hitbox.update(this.rig);
 
     }
     this.swingT = Math.max(0, this.swingT - dt); this.attackCd = Math.max(0, this.attackCd - dt);
@@ -3475,27 +3661,95 @@ const Player = {
     this.actions();
     Game.achieveCheck();
   },
+  // дыхание: чем больше бежал и чем страшнее — тем чаще и глубже; слышно, когда запыхался (и всегда — в противогазе)
+  breathe(dt) {
+    let chased = Monster.near && Monster.sees;
+    if (!chased) for (const e of Enemies.list) if (!e.dead && e.sees && e.aggro && Math.abs(e.pos.x - this.pos.x) + Math.abs(e.pos.z - this.pos.z) < 20) { chased = true; break; }
+    this.chased = chased;
+    this.exert = clamp((this.exert || 0) + (this.running ? dt / 7 : -dt / 16) + (this.stamina < 0.25 ? dt / 12 : 0), 0, 1);
+    const fearW = clamp((Audio2.danger || 0) * 1.3 + (chased ? 0.55 : 0) + (this.hp <= 2 ? 0.25 : 0), 0, 1);
+    this.fear = (this.fear || 0) + (fearW - (this.fear || 0)) * (1 - Math.exp(-dt * 1.5));
+    const rate = 0.21 + this.exert * 0.52 + this.fear * 0.24, amp = 0.3 + this.exert * 0.9 + this.fear * 0.35;
+    this.breathAmp = amp; this.breathRate = rate;
+    const prev = this.breathPh || 0; this.breathPh = prev + dt * rate * TAU;
+    if (Math.floor(prev / Math.PI) !== Math.floor(this.breathPh / Math.PI)) {
+      const inhale = Math.floor(this.breathPh / Math.PI) % 2 === 0, loud = this.suit === 'hazmat' ? 0.55 + amp * 0.35 : amp - 0.62;
+      if (loud > 0 && !this.rotter) Audio2.breathe(inhale, loud, 0.48 / rate);
+    }
+  },
+  // тело поверх анимации: дышит грудью, наклоняется на бегу и вбок, голова смотрит за взглядом, присед — ноги согнуты
+  bodyPose(dt, speed) {
+    const b = this.bones, root = this.rig.obj; if (!b.Hips || this.collapsed) return;
+    const k = this.crouchK || 0, br = Math.sin(this.breathPh || 0) * (this.breathAmp || 0.3);
+    this.leanF += ((this.running ? 0.17 : speed > 0.2 ? 0.05 : 0) + k * 0.32 - this.leanF) * (1 - Math.exp(-dt * 5));
+    this.leanS += ((this.strafe || 0) * 0.07 * (speed > 0.2 ? 1 : 0) - this.leanS) * (1 - Math.exp(-dt * 5));
+    if (b.Spine) b.Spine.quaternion.multiply(_pq.setFromAxisAngle(_PX, this.leanF)).multiply(_pq2.setFromAxisAngle(_PZ, this.leanS));
+    if (b.Spine1) b.Spine1.quaternion.multiply(_pq.setFromAxisAngle(_PX, -br * 0.018));
+    if (b.Chest) b.Chest.quaternion.multiply(_pq.setFromAxisAngle(_PX, -br * 0.04));
+    for (const sd of ['L', 'R']) { const sh = b['Shoulder_' + sd]; if (sh) sh.quaternion.multiply(_pq.setFromAxisAngle(_PZ, (sd === 'L' ? 1 : -1) * br * 0.035)); }
+    if (b.Head && this.view !== 'first') b.Head.quaternion.multiply(_pq.setFromAxisAngle(_PX, -this.pitch * 0.45 - this.leanF * 0.6));
+    // присед: бедро вперёд, голень назад, стопа ровно; таз опускается ровно настолько, чтобы ноги стояли на полу
+    if (k > 0.01 && b.UpLeg_L && b.Leg_L && b.Foot_L) {
+      root.updateMatrixWorld(true);
+      if (!this.legLen) { const S = root.scale.x || 1, w = n => b[n].getWorldPosition(new THREE.Vector3()); this.legLen = [w('UpLeg_L').distanceTo(w('Leg_L')) / S, w('Leg_L').distanceTo(w('Foot_L')) / S]; }
+      const [L1, L2] = this.legLen, th = 1.3 * k, sn = 0.62 * k, ph = this.crouchStepPh || 0, mv = speed > 0.1 ? 1 : 0;
+      for (const sd of ['L', 'R']) {
+        const sw = Math.sin(ph + (sd === 'L' ? 0 : Math.PI)) * 0.32 * mv * k;
+        for (const [n, ang] of [['UpLeg_' + sd, -(th + sw)], ['Leg_' + sd, sn - sw * 0.6], ['Foot_' + sd, 0]]) {
+          const bone = b[n]; if (!bone) continue; bone.parent.updateMatrixWorld(true);
+          const qa = boneModelQ(root, bone), qc = new THREE.Quaternion().setFromAxisAngle(_PX, ang);
+          setBoneModel(root, bone, qa.slerp(qc, k));
+        }
+      }
+      root.position.y -= (L1 * (1 - Math.cos(th)) + L2 * (1 - Math.cos(sn))) * root.scale.x;
+    }
+    root.updateMatrixWorld(true);
+  },
+  // по герою попали: куда — от того и последствия (голова — сильнее и темнеет в глазах, нога — хромаешь, рука — можно выронить)
+  hurtPart(hit, dmg, from, who) {
+    const kind = hit ? hit.kind : 'torso'; let d = dmg, note = '';
+    if (kind === 'head' || kind === 'neck') { d += 1; this.hurtShake = 1.8; Gfx.hurtG = 1; this.kickP = 0.12; note = kind === 'head' ? ' В глазах темнеет.' : ''; }
+    else if (kind === 'leg' || kind === 'foot') { this.limpT = 8; this.slowT = Math.max(this.slowT || 0, 2.2); note = ' Ты хромаешь.'; }
+    else if ((kind === 'hand' || kind === 'finger' || kind === 'arm') && hit && /_R$/.test(hit.part) && this.heldId && Math.random() < 0.35) {
+      const id = this.hands[this.active]; this.hands[this.active] = null; this.setHeld(null); Game.dropItem(id); note = ' Удар выбил из руки: ' + ITEMS[id].name.toLowerCase() + '!';
+    }
+    this.lastAttacker = who || null; this.lastPart = hit ? hit.part : null;
+    this.damage(d, from); return { d, note, where: PART_RU[kind] || '' };
+  },
   camUpdate(dt) {
-    const cam = this.camera; cam.rotation.set(this.pitch + (VM.recoil || 0) * 0.035, this.yaw, 0, 'YXZ');
-    this.hurtShake = Math.max(0, (this.hurtShake || 0) - dt * 2.5);
-    const fovW = 72 + (this.running ? 5 : 0) + (VM.recoil || 0) * 1.5; this.fov += (fovW - this.fov) * (1 - Math.exp(-dt * 5));
+    const cam = this.camera, t = performance.now() / 1000;
+    this.runA += ((this.running ? 1 : 0) - (this.runA || 0)) * (1 - Math.exp(-dt * 4));
+    this.hurtShake = Math.max(0, (this.hurtShake || 0) - dt * 2.5); this.landK = Math.max(0, (this.landK || 0) - dt * 3.2); this.kickP = Math.max(0, (this.kickP || 0) - dt * 0.6);
+    this.strafeS += ((this.speed > 0.2 ? this.strafe || 0 : 0) - (this.strafeS || 0)) * (1 - Math.exp(-dt * 6));
+    const br = Math.sin(this.breathPh || 0) * (this.breathAmp || 0.3);
+    // тряска при беге: несколько быстрых волн; когда сил мало — трясёт сильнее
+    const sh = this.runA * 0.0048 * (1 + (1 - this.stamina) * 1.3);
+    const jp = (Math.sin(t * 13.1) + Math.sin(t * 21.7 + 1.3) * 0.6) * sh, jy = (Math.sin(t * 15.3 + 2.1) + Math.sin(t * 27.1) * 0.5) * sh, jr = Math.sin(t * 11.3 + 0.7) * sh * 1.4;
+    // покачивание стоя: еле заметное, как у живого человека
+    const idle = (1 - Math.min(1, (VM.bobA || 0))) * 0.0016, ip = Math.sin(t * 0.63) * idle + Math.sin(t * 1.37) * idle * 0.5, iy = Math.sin(t * 0.47 + 2) * idle;
+    const land = this.landK * this.landK;
+    cam.rotation.set(this.pitch + (VM.recoil || 0) * 0.035 + br * 0.0045 + jp + ip - land * 0.045 + this.kickP * 0.4, this.yaw + jy + iy, 0, 'YXZ');
+    const fovW = 72 + (this.running ? 5 : 0) + (VM.recoil || 0) * 1.5 - this.crouchK * 2 + this.exert * Math.sin(this.breathPh || 0) * 0.6; this.fov += (fovW - this.fov) * (1 - Math.exp(-dt * 5));
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
-    const head = new THREE.Vector3(this.pos.x, this.pos.y + this.headY(), this.pos.z);
+    const head = new THREE.Vector3(this.pos.x, this.headY(), this.pos.z);
     if (this.bones && this.bones.Head && !this.collapsed) { this.bones.Head.getWorldPosition(head); head.y += 0.06; }
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     if (this.view === 'first') {
       cam.position.copy(head).addScaledVector(fwd, 0.12);
       // от первого лица видно только то, что впереди груди: руки, кисти и предмет в руке (тело и голова срезаны)
       if (this.clip) this.clip.set(fwd, -(fwd.dot(head) + 0.2));
-      // шаги: голова плавно качается вверх-вниз и чуть вбок, на бегу — сильнее и с наклоном
-      const amp = VM.bobA || 0, ph = VM.bobT || 0, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-      cam.position.y += -Math.abs(Math.cos(ph)) * 0.028 * amp + 0.014 * amp; cam.position.addScaledVector(right, Math.sin(ph) * 0.012 * amp);
-      cam.rotation.z = Math.sin(ph) * 0.006 * amp + (this.hurtShake || 0) * (Math.random() - 0.5) * 0.06;
+      // шаги: голова качается вверх-вниз и вбок, на бегу — сильнее; хромота — провал на одну ногу
+      const amp = VM.bobA || 0, ph = VM.bobT || 0, limp = this.limpT > 0 ? 1 : 0;
+      cam.position.y += -Math.abs(Math.cos(ph)) * (0.028 + this.runA * 0.02) * amp + 0.014 * amp - limp * Math.max(0, Math.sin(ph)) * 0.035 * amp;
+      cam.position.y += br * 0.006 - land * 0.13;
+      cam.position.addScaledVector(right, Math.sin(ph) * (0.012 + this.runA * 0.012) * amp);
+      cam.rotation.z = Math.sin(ph) * (0.006 + this.runA * 0.008) * amp - this.strafeS * 0.022 + jr + limp * Math.sin(ph) * 0.014 * amp + (this.hurtShake || 0) * (Math.random() - 0.5) * 0.06;
     } else {   // от третьего лица: за плечом, не залезая в стены
       if (this.clip) this.clip.set(new THREE.Vector3(0, 1, 0), 100);
       const back = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(-this.pitch) * 0.7 + 0.25, Math.cos(this.yaw) * Math.cos(this.pitch)).normalize();
       let d = 2.6; for (let s = 0.3; s <= 2.6; s += 0.2) { const p = head.clone().addScaledVector(back, s); if (this.hitsWall(p.x, p.z, 0.15)) { d = s - 0.25; break; } }
       cam.position.copy(head).addScaledVector(back, Math.max(0.4, d)); cam.position.x += Math.cos(this.yaw) * 0.35; cam.position.z -= Math.sin(this.yaw) * 0.35;
+      cam.position.y += jp * 3 - land * 0.08; cam.rotation.z = jr + (this.hurtShake || 0) * (Math.random() - 0.5) * 0.05;
     }
   },
   hitsWall(x, z, r) { for (const b of World.boxesNear(x, z, 1, true)) if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true; return false; },
@@ -3544,13 +3798,13 @@ const Player = {
   },
   addInfection(v) { const prot = this.suit ? ITEMS[this.suit].protect : 1; this.inf = clamp(this.inf + v * prot, 0, 100); },
   damage(n, from) {
-    if (this.dead || n <= 0) return; this.hp -= n; Audio2.hurt(); this.hurtShake = 1; Gfx.hurtG = 0.8; $('#hurt').style.opacity = 1; setTimeout(() => $('#hurt').style.opacity = 0, 350);
+    if (this.dead || n <= 0) return; this.hp -= n; Audio2.hurt(); this.hurtShake = Math.max(this.hurtShake || 0, 1); this.kickP = Math.max(this.kickP || 0, 0.06); this.exert = Math.min(1, (this.exert || 0) + 0.2); Gfx.hurtG = 0.8; $('#hurt').style.opacity = 1; setTimeout(() => $('#hurt').style.opacity = 0, 350);
     if (this.hp <= 0) Game.over(from);
   },
   toggleLight(on = !this.light) {
     if (this.heldId === 'torch') {   // в руке фонарик — светит он: ярче, дальше, у́же; у него своя батарейка
       if (on && (this.torchBat ?? 100) <= 0) { UI.msg('Фонарик сел. Вставь батарейку (держи фонарик и используй батарейку из сумки).'); return; }
-      this.torchOn = on; this.light = on; Audio2.click(); this.lightCfg(); return;
+      this.torchOn = on; this.light = on; Audio2.click(); VM.thumbT = 0.3; this.lightCfg(); return;
     }
     if (on && this.battery <= 0) { UI.msg('Телефон разряжен. Зарядка — в бункере у розеток или батарейкой.'); return; }
     this.torchOn = false; this.light = on; this.lightCfg();
@@ -3718,7 +3972,9 @@ const Player = {
       for (const e of Enemies.list) { if (e.dead) continue; const h = Hitbox.ray(e.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { e, h }; }
       if (Monster.near && Monster.rig) { const h = Hitbox.ray(Monster.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { m: true, h }; }
       for (const n of NPC.list) { const h = Hitbox.ray(n.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { npc: n, h }; }
+      if (Cat.rig && !Cat.carried()) { const h = Hitbox.ray(Cat.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { cat: true, h }; }
       if (!best) return;
+      if (best.cat) return Cat.hurt(this);
       if (best.npc) return NPC.hurt(best.npc);
       Audio2.hit();
       if (best.m) { if (w.burn) Monster.flinch(1.2, 'огонь'); UI.msg(w.burn ? 'Жар моли обжёг его — он отшатнулся' : 'Оно даже не заметило удара'); return; }
@@ -3740,12 +3996,14 @@ const Player = {
     for (const e of Enemies.list) { if (e.dead) continue; const h = Hitbox.ray(e.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { e, h }; }
     if (Monster.near && Monster.rig) { const h = Hitbox.ray(Monster.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { m: true, h }; }
     for (const n of NPC.list) { const h = Hitbox.ray(n.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { npc: n, h }; }
+    if (Cat.rig && !Cat.carried()) { const h = Hitbox.ray(Cat.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { cat: true, h }; }
     // выстрел слышно далеко: он идёт на звук, гнильцы вокруг просыпаются
     if (Monster.near) Monster.lastSeen = this.pos.clone(); else Monster.dist = Math.max(60, Monster.dist - 35);
     for (const e of Enemies.list) if (!e.dead && e.pos.distanceTo(this.pos) < 22) e.aggro = true;
     const at = best ? (best.h.point ? best.h.point.clone() : p0.clone().addScaledVector(dir, best.h.s * p0.distanceTo(p1))) : p1.clone().addScaledVector(dir, -0.05);
     Sparks.burst(at, best && !best.m ? 0x7a1010 : 0xffd27a, best ? 14 : 9, best ? 1.4 : 2.4);
     if (!best) return;
+    if (best.cat) return Cat.hurt(this);
     if (best.npc) return NPC.hurt(best.npc);
     Audio2.hit();
     if (best.m) { Monster.flinch(2.2); UI.msg('Пуля отбросила его. На пару секунд.', 'danger'); return; }
@@ -3946,7 +4204,7 @@ const Monster = {
   grab(P) {
     this.grabbing = true; this.rig.play('grab', 0.1, true); Audio2.sting(); Audio2.growl(this.pos.x, this.pos.z);
     this.rig.obj.rotation.y = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
-    P.dead = true; P.lookAt = new THREE.Vector3(this.pos.x, 2.3, this.pos.z);
+    P.dead = true; P.lookAt = new THREE.Vector3(this.pos.x, 2.3, this.pos.z); P.lastAttacker = this; P.lastPart = 'Head';
     setTimeout(() => Game.over('monster'), 1300);
   }
 };
@@ -3996,9 +4254,10 @@ const Enemies = {
   },
   hurt(e, dmg, part) {
     if (e.dead) return; e.hp -= dmg; e.flash = 0.15; e.aggro = true; e.provoked = true; e.lastSeen = Player.pos.clone();
+    { const hb = e.rig.hit && e.rig.hit.find(h => h.name === part), at = hb ? hb.a.clone().lerp(hb.b, 0.5) : e.pos.clone().setY(1.3), d = at.clone().sub(Player.pos).setY(0.2).normalize(); Blood.burst(at, d, 14, 1.6, 0x2a1406); }   // гнилая чёрно-бурая кровь
     const P = Player, dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; slide(e.pos, dx / d * 0.35, dz / d * 0.35, 0.3);
-    const where = { Head: 'в голову', Neck: 'в шею', Jaw: 'в челюсть' }[part];
-    UI.msg((where ? 'Удар ' + where + '! ' : 'Попал. ') + '−' + dmg + (e.hp > 0 ? ' (осталось ' + e.hp + ')' : ''));
+    const k = hitPart(part), where = part === 'Jaw' ? 'в челюсть' : PART_RU[k];
+    UI.msg((where ? (k === 'head' || k === 'neck' ? 'Удар ' + where + '! ' : 'Попал ' + where + '. ') : 'Попал. ') + '−' + dmg + (e.hp > 0 ? ' (осталось ' + e.hp + ')' : ''));
     if (e.hp <= 0) this.kill(e);
   },
   kill(e) {
@@ -4096,11 +4355,20 @@ const Enemies = {
     if (e.swing > 0) {
       e.swing -= dt;
       if (e.swing <= hitAt && e.swing + dt > hitAt && toP < (e.z ? 2.0 : 1.75)) {
+        // удар идёт от плеча к телу героя: Гнилая бьёт высоко (по голове и плечам — от неё можно присесть),
+        // Долговязый — куда попало, гнилец хватает за грудь. Попало ли и куда — решают хитбоксы героя.
         const crit = e.lungeHit; e.lungeHit = false;
-        const dmg = (crit ? 2 : 1) + ((e.lv || 0) >= 5 ? 1 : 0);
-        P.damage(dmg, 'гнилец'); P.addInfection((e.kind === 'crawler' ? 9 : 6) + Math.max(0, (e.lv || 0) - 3) * 2); P.slowT = 0.7;
-        UI.msg((e.kind === 'humanoid' ? 'Гнилая полоснула когтями' : e.kind === 'crawler' ? 'Долговязый достал тебя' : 'Гнилец достал тебя') + (crit ? ' с разбега' : '') + ' (−' + dmg + ' и заражение)', 'danger');
-        if (e.combo) { e.combo = false; e.cd = 0.45; }
+        const sb = e.bones.Chest || e.bones.Spine1 || e.bones.Neck, from = sb ? sb.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(e.pos.x, 1.35, e.pos.z);
+        const aimY = e.kind === 'humanoid' ? rand(1.3, 1.72) : e.kind === 'crawler' ? rand(0.55, 1.6) : rand(1.0, 1.55);
+        const hit = Hitbox.strike(P, from, aimY + (P.pos.y || 0) * 0.3, e.z ? 2.4 : 2.1, 0.16);
+        const who = e.kind === 'humanoid' ? 'Гнилая' : e.kind === 'crawler' ? 'Долговязый' : 'Гнилец';
+        if (!hit) { Audio2.swing(); UI.msg(who + ' промахнулся' + (e.kind === 'humanoid' ? 'а' : '') + ' — когти прошли мимо!' + (P.crouchK > 0.5 && !Talk.has('dodge') ? ' Присел вовремя.' : '')); if (P.crouchK > 0.5) Talk.flag('dodge'); e.combo = false; }
+        else {
+          const dmg = (crit ? 2 : 1) + ((e.lv || 0) >= 5 ? 1 : 0), r = P.hurtPart(hit, dmg, 'гнилец', e);
+          P.addInfection((e.kind === 'crawler' ? 9 : 6) + Math.max(0, (e.lv || 0) - 3) * 2); P.slowT = Math.max(P.slowT || 0, 0.7);
+          UI.msg((e.kind === 'humanoid' ? 'Гнилая полоснула когтями' : e.kind === 'crawler' ? 'Долговязый ударил' : 'Гнилец вцепился') + (r.where ? ' ' + r.where : '') + (crit ? ' с разбега' : '') + ' (−' + r.d + ' и заражение).' + r.note, 'danger');
+          if (e.combo) { e.combo = false; e.cd = 0.45; }
+        }
       }
       e.face = Math.atan2(dx, dz); return 0;
     }
@@ -4395,6 +4663,7 @@ const Cat = {
     this.bn = { s0: find('Spine_0'), s1: find('Spine_1'), h0: find('Head_0'), h1: find('Head_1'), earA: this.b.bone_6, earB: this.b.bone_8, jaw: this.b.bone_11, tail: [this.b.bone_32, this.b.bone_33, find('Tail_0'), find('Tail_1')].filter(Boolean),
       fl: find('0_Left_Limb_0'), fr: find('0_Right_Limb_0'), ml: this.b.bone_28, mr: this.b.bone_25, hl: this.b.bone_36, hr: this.b.bone_38, pel: this.b.bone_31 };
     scene.add(o); o.updateMatrixWorld(true);
+    this.rig = { obj: o }; Hitbox.attach('cat', this.rig);   // хитбоксы и у кота: капсула на каждую кость
     // для каждой кости: поворот в покое и как повёрнут её родитель относительно самого кота
     const inv = o.getWorldQuaternion(new THREE.Quaternion()).invert();
     for (const b of Object.values(this.b)) { this.rest[b.name] = b.quaternion.clone(); this.pm[b.name] = inv.clone().multiply(b.parent.getWorldQuaternion(new THREE.Quaternion())); }
@@ -4643,6 +4912,13 @@ const Cat = {
     this.meowT -= dt; if (this.meowT <= 0) { this.meowT = rand(18, 45); if (d < 10 && !hissy) Audio2.meow(this.pos.x, this.pos.z); }
     if (purr && this.carried() && Math.random() < dt * 0.05) Audio2.purr(1.8);
     this.petT = Math.max(0, this.petT - dt);
+    if (this.rig && d < 30) { o.updateMatrixWorld(true); Hitbox.update(this.rig); }
+  },
+  // по коту попали (случайно ударил или выстрелил): шипит, отскакивает и меньше доверяет
+  hurt(P) {
+    Audio2.hiss(this.pos.x, this.pos.z); this.hissT = 3; this.trust = Math.max(0, this.trust - (this.tame ? 0.3 : 0.5));
+    if (this.carried()) this.putDown(P); else { const a = Math.atan2(this.pos.x - P.pos.x, this.pos.z - P.pos.z); for (const r of [1.4, 0.9]) { const x = this.pos.x + Math.sin(a) * r, z = this.pos.z + Math.cos(a) * r; if (!P.hitsWall(x, z, 0.2)) { this.pos.set(x, 0, z); break; } } }
+    UI.msg(this.tame ? 'Ты задел Рыжика. Он зашипел и отскочил. Обиделся.' : 'Кот зашипел и отпрыгнул. Не надо так.', 'danger');
   }
 };
 
@@ -4949,7 +5225,7 @@ const PC_DRAW = {
 };
 
 /* ---------- значки: рисуются кодом, с объёмом и тенью ---------- */
-function pcIcon(kind, S = 48) {
+function pcIcon(kind, S = 48, asCanvas = false) {
   const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), u = S / 48;
   g.lineJoin = 'round'; g.lineCap = 'round';
   const page = (fold, line) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(12 * u, 8 * u, 28 * u, 37 * u); const gr = g.createLinearGradient(0, 4 * u, 0, 42 * u); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dfe3ea'); g.fillStyle = gr;
@@ -4972,31 +5248,85 @@ function pcIcon(kind, S = 48) {
     g.beginPath(); g.moveTo(11 * u, 11 * u); g.lineTo(35 * u, 11 * u); g.lineTo(32 * u, 42 * u); g.lineTo(14 * u, 42 * u); g.closePath(); g.fill(); g.strokeStyle = '#6a7280'; g.lineWidth = 1.2 * u; g.stroke(); for (const x of [17, 23, 29]) { g.beginPath(); g.moveTo(x * u, 15 * u); g.lineTo(x * u - (x - 23) * 0.1 * u, 38 * u); g.stroke(); } g.fillStyle = '#8a92a0'; g.fillRect(9 * u, 7 * u, 28 * u, 4 * u); }
   else if (kind === 'note') { page(false, '#8a93a6'); g.fillStyle = '#ffd34a'; g.fillRect(9 * u, 4 * u, 28 * u, 6 * u); g.fillStyle = '#c33'; g.beginPath(); g.moveTo(30 * u, 40 * u); g.lineTo(42 * u, 20 * u); g.lineTo(44 * u, 22 * u); g.lineTo(32 * u, 42 * u); g.fill(); }
   else if (kind === 'term') { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(7 * u, 9 * u, 37 * u, 32 * u); g.fillStyle = '#2a2d33'; g.beginPath(); g.roundRect(4 * u, 6 * u, 38 * u, 32 * u, 3 * u); g.fill(); g.fillStyle = '#0a0c0a'; g.fillRect(7 * u, 11 * u, 32 * u, 24 * u); g.fillStyle = '#4aff7a'; g.font = 'bold ' + (12 * u) + 'px monospace'; g.fillText('>_', 10 * u, 27 * u); }
-  return c.toDataURL();
+  else if (kind === 'paint') {   // палитра и кисть
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(25 * u, 29 * u, 19 * u, 14 * u, -0.3, 0, TAU); g.fill();
+    g.fillStyle = '#e8d2a0'; g.beginPath(); g.ellipse(23 * u, 26 * u, 19 * u, 14 * u, -0.3, 0, TAU); g.fill(); g.strokeStyle = '#9a7a40'; g.lineWidth = 1.2 * u; g.stroke();
+    g.fillStyle = '#fff4e0'; g.beginPath(); g.arc(30 * u, 31 * u, 3.5 * u, 0, TAU); g.fill();
+    [['#e33', 13, 22], ['#3b3', 19, 16], ['#36f', 27, 15], ['#fc3', 33, 20], ['#111', 15, 30]].forEach(([cc, x, y]) => { g.fillStyle = cc; g.beginPath(); g.arc(x * u, y * u, 3.2 * u, 0, TAU); g.fill(); });
+    g.strokeStyle = '#7a4a1a'; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(44 * u, 4 * u); g.lineTo(30 * u, 26 * u); g.stroke(); g.fillStyle = '#c33'; g.beginPath(); g.ellipse(29 * u, 28 * u, 2.5 * u, 4 * u, 0.6, 0, TAU); g.fill();
+  }
+  else if (kind === 'cam') {   // камера наблюдения на кронштейне
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(8 * u, 14 * u, 34 * u, 16 * u);
+    const gr = g.createLinearGradient(0, 10 * u, 0, 28 * u); gr.addColorStop(0, '#e4e6ea'); gr.addColorStop(1, '#9aa0aa'); g.fillStyle = gr; g.save(); g.translate(24 * u, 19 * u); g.rotate(0.25); g.beginPath(); g.roundRect(-17 * u, -7 * u, 30 * u, 14 * u, 3 * u); g.fill(); g.fillStyle = '#222'; g.beginPath(); g.arc(13 * u, 0, 5 * u, 0, TAU); g.fill(); g.fillStyle = '#4a7aff'; g.beginPath(); g.arc(13 * u, 0, 2.2 * u, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = '#6a707a'; g.fillRect(9 * u, 27 * u, 4 * u, 14 * u); g.fillRect(5 * u, 40 * u, 14 * u, 3 * u); g.fillStyle = '#e33'; g.beginPath(); g.arc(14 * u, 14 * u, 2 * u, 0, TAU); g.fill();
+  }
+  else if (kind === 'mines') {   // мина со шипами
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(26 * u, 27 * u, 14 * u, 0, TAU); g.fill();
+    g.strokeStyle = '#111'; g.lineWidth = 3 * u; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(24 * u + Math.cos(a) * 8 * u, 24 * u + Math.sin(a) * 8 * u); g.lineTo(24 * u + Math.cos(a) * 17 * u, 24 * u + Math.sin(a) * 17 * u); g.stroke(); }
+    g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(24 * u, 24 * u, 11 * u, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(20 * u, 20 * u, 3 * u, 0, TAU); g.fill();
+  }
+  else if (kind === 'mail') {   // конверт
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(7 * u, 14 * u, 38 * u, 26 * u);
+    g.fillStyle = '#f4f0e4'; g.fillRect(4 * u, 11 * u, 38 * u, 26 * u); g.strokeStyle = '#8a8470'; g.lineWidth = 1.4 * u; g.strokeRect(4 * u, 11 * u, 38 * u, 26 * u);
+    g.beginPath(); g.moveTo(4 * u, 11 * u); g.lineTo(23 * u, 26 * u); g.lineTo(42 * u, 11 * u); g.stroke(); g.fillStyle = '#c33'; g.beginPath(); g.arc(38 * u, 12 * u, 6 * u, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = 'bold ' + (8 * u) + 'px sans-serif'; g.textAlign = 'center'; g.fillText('!', 38 * u, 15 * u); g.textAlign = 'left';
+  }
+  return asCanvas ? c : c.toDataURL();
 }
 
 /* ================= КОМПЬЮТЕР «ГОРИЗОНТ-86»: ОС «Окна-86» — рабочий стол, окна, мышь, файлы ================= */
 // Окна двигаются за заголовок, двойной щелчок открывает. На телефоне: одно касание — выбрать, второе — открыть.
+// офисный компьютер на уровнях: своя почта, отчёты, корзина
+const PC_DESK_OFFICE = [
+  { name: 'Почта', icon: 'mail', app: 'mail' }, { name: 'Мой компьютер', icon: 'pc', open: true }, { name: 'Камеры', icon: 'cam', app: 'cams' },
+  { name: 'Рисовалка', icon: 'paint', app: 'paint' }, { name: 'Сапёр', icon: 'mines', app: 'mines' }, { name: 'Блокнот', icon: 'note', app: 'notepad' },
+  { name: 'Терминал', icon: 'term', app: 'term' }, { name: 'Корзина', icon: 'trash', path: ['Корзина'] },
+];
+const PC_DESK_APPS = [{ name: 'Камеры', icon: 'cam', app: 'cams' }, { name: 'Рисовалка', icon: 'paint', app: 'paint' }, { name: 'Сапёр', icon: 'mines', app: 'mines' }];
+function officeFS(li) {
+  const mail = DESK_TEXTS.map((t, i) => ({ name: ['Отчёт', 'Всем сотрудникам', 'Поиск', 'Кадры', 'Колодцы', 'Чат отдела', 'Журнал', 'Камера 7', 'Заставка', 'Туалеты', 'Протокол 9', 'Табель', 'Принтер', 'Буфер'][i] + '.txt', type: 'txt', text: t }));
+  if (li === 5) mail.unshift({ name: 'ПРАВИЛА ЭТАЖА.txt', type: 'txt', text: RULES_NOTE });
+  return { name: 'Диск C:', type: 'dir', kids: [
+    { name: 'Почта', type: 'dir', kids: mail },
+    { name: 'Отчёты', type: 'dir', kids: [
+      { name: 'квартал 4.xls', type: 'txt', icon: 'xls', text: 'Отдел 4. Сотрудников на начало квартала: 31. На конец: 31.\nПримечание: «Число не меняется, но лица — да».' },
+      { name: 'план эвакуации.txt', type: 'txt', text: 'Выход: по коридору прямо, дважды направо, вниз по лестнице.\nЛестница ведёт на этот же этаж.\nПовторить.' },
+    ] },
+    { name: 'Корзина', type: 'dir', trash: true, kids: [{ name: 'не открывать.txt', type: 'txt', scare: true, text: 'Ты всё ещё сидишь за этим столом. Я вижу тебя в камере номер один. Не оборачивайся. Не оборачивайся. Не оборачивайся.' }] },
+  ] };
+}
 const PC = {
-  wins: [], z: 10, sel: null, booted: false, unlocked: false, tries: 0, read: new Set(),
+  wins: [], z: 10, sel: null, booted: false, unlocked: false, tries: 0, read: new Set(), fs: null, key: null, bootedKeys: new Set(), nextCtx: null,
   init() {
     if (this.el) return;
     const el = this.el = document.createElement('div'); el.id = 'pc'; el.hidden = true;
     el.innerHTML = '<div class="crt"><div class="scr" id="pcScr"><div class="desk" id="pcDesk"></div><div class="wins" id="pcWins"></div>' +
       '<div class="bar"><button class="start" id="pcStart"><span class="logo"></span>Пуск</button><div class="tasks" id="pcTasks"></div><div class="clock" id="pcClock"></div></div>' +
-      '<div class="menu" id="pcMenu" hidden></div><div class="boot" id="pcBoot"></div><div class="cur" id="pcCur"></div><div class="lines"></div></div></div>' +
+      '<div class="menu" id="pcMenu" hidden></div><div class="boot" id="pcBoot"></div><div class="cur" id="pcCur"></div><div class="lines"></div></div><div class="brand" id="pcBrand">ГОРИЗОНТ-86</div></div>' +
+      '<div class="deskrow"><div class="kbd" id="pcKbd"></div><div class="pad"><div class="mouse" id="pcMouse"><i></i><b></b></div></div></div>' +
       '<button class="leave" id="pcLeave">Встать из-за компьютера (Esc)</button>';
     document.body.appendChild(el);
-    this.scr = $('#pcScr'); this.cur = $('#pcCur');
-    this.icons = {}; for (const k of ['dir', 'lock', 'txt', 'doc', 'xls', 'img', 'wav', 'pc', 'trash', 'note', 'term']) this.icons[k] = pcIcon(k, 64);
-    // свой курсор поверх экрана
-    this.scr.addEventListener('pointermove', e => { const r = this.scr.getBoundingClientRect(); this.cur.style.left = (e.clientX - r.left) + 'px'; this.cur.style.top = (e.clientY - r.top) + 'px'; });
-    this.scr.addEventListener('pointerdown', e => { const r = this.scr.getBoundingClientRect(); this.cur.style.left = (e.clientX - r.left) + 'px'; this.cur.style.top = (e.clientY - r.top) + 'px'; if (!e.target.closest('#pcMenu') && !e.target.closest('#pcStart')) $('#pcMenu').hidden = true; });
+    this.scr = $('#pcScr'); this.cur = $('#pcCur'); this.mouse = $('#pcMouse');
+    this.icons = {}; for (const k of ['dir', 'lock', 'txt', 'doc', 'xls', 'img', 'wav', 'pc', 'trash', 'note', 'term', 'paint', 'cam', 'mines', 'mail']) this.icons[k] = pcIcon(k, 64);
+    // клавиатура на столе: клавиши мигают, когда печатаешь
+    const kb = $('#pcKbd'); for (let r = 0; r < 4; r++) { const row = document.createElement('div'); for (let k = 0; k < (r === 3 ? 5 : 13 - r); k++) { const i = document.createElement('i'); if (r === 3 && k === 2) i.className = 'sp'; row.appendChild(i); } kb.appendChild(row); }
+    addEventListener('keydown', () => { if (this.el.hidden) return; const keys = kb.querySelectorAll('i'), k = keys[Math.floor(Math.random() * keys.length)]; k.classList.add('on'); setTimeout(() => k.classList.remove('on'), 130); Audio2.ok && Audio2.burst('white', 3800, 6, 0.06, 0.03, Audio2.dry, 'bandpass'); });
+    // свой курсор поверх экрана; мышь на коврике ездит вместе с ним и щёлкает кнопками
+    const move = e => { const r = this.scr.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; this.cur.style.left = x + 'px'; this.cur.style.top = y + 'px';
+      this.mouse.style.left = (8 + clamp(x / r.width, 0, 1) * 70) + '%'; this.mouse.style.top = (6 + clamp(y / r.height, 0, 1) * 48) + '%'; this.mouse.style.transform = 'rotate(' + ((x / r.width - 0.5) * 8) + 'deg)'; };
+    this.scr.addEventListener('pointermove', move);
+    this.scr.addEventListener('pointerdown', e => { move(e); this.mouse.classList.add(e.button === 2 ? 'rd' : 'ld'); Audio2.ok && Audio2.burst('white', 4800, 7, 0.08, 0.02, Audio2.dry, 'bandpass'); if (!e.target.closest('#pcMenu') && !e.target.closest('#pcStart')) $('#pcMenu').hidden = true; });
+    addEventListener('pointerup', () => this.mouse.classList.remove('ld', 'rd'));
+    this.scr.addEventListener('contextmenu', e => e.preventDefault());
     $('#pcStart').onclick = () => this.menu();
     $('#pcLeave').onclick = () => Game.closePanel();
-    // рабочий стол
-    const desk = $('#pcDesk');
-    PC_DESK.forEach(d => desk.appendChild(this.iconEl(d.name, d.icon === 'dir' ? this.icons.dir : this.icons[d.icon], () => this.openDesk(d))));
+  },
+  // рабочий стол: свой у компьютера бункера и у офисных компьютеров на уровнях
+  renderDesk() {
+    const desk = $('#pcDesk'); desk.innerHTML = ''; this.sel = null;
+    const list = this.ctx.kind === 'desk' ? PC_DESK_OFFICE : [...PC_DESK, ...PC_DESK_APPS];
+    list.forEach(d => desk.appendChild(this.iconEl(d.name, d.icon === 'dir' ? this.icons.dir : this.icons[d.icon], () => this.openDesk(d))));
+    const office = this.ctx.kind === 'desk'; this.el.classList.toggle('office', office);
+    this.scr.dataset.wall = office ? 'ОТДЕЛ ' + (4 + (this.ctx.li || 0)) : 'ГОРИЗОНТ'; $('#pcBrand').textContent = office ? 'ГОРИЗОНТ-86 · ОФИС' : 'ГОРИЗОНТ-86';
   },
   // значок с подписью: щелчок — выбрать, двойной — открыть
   iconEl(name, src, open) {
@@ -5007,17 +5337,21 @@ const PC = {
     return b;
   },
   show() {
-    this.init(); this.el.hidden = false;
-    if (!this.booted) { this.booted = true; this.boot(); }
+    this.init(); const ctx = this.nextCtx || { kind: 'bunker' }; this.nextCtx = null;
+    const key = ctx.kind === 'desk' ? 'desk:' + (ctx.it ? ctx.it.key : ctx.li) : 'bunker';
+    if (key !== this.key) { for (const W of [...this.wins]) this.close(W); this.key = key; this.ctx = ctx; this.fs = ctx.kind === 'desk' ? officeFS(ctx.li || 0) : PC_FS; this.renderDesk(); }
+    this.el.hidden = false;
+    if (!this.bootedKeys.has(key)) { this.bootedKeys.add(key); this.boot(); }
     this.tick(); clearInterval(this._ck); this._ck = setInterval(() => this.tick(), 1000);
     Audio2.ok && Audio2.burst('brown', 120, 1, 0.25, 1.2, Audio2.dry);
   },
-  hide() { if (this.el) this.el.hidden = true; clearInterval(this._ck); },
+  hide() { if (this.el) this.el.hidden = true; clearInterval(this._ck); if (this.camW) this.close(this.camW); this.watcherOff(); },
   tick() { $('#pcClock').textContent = Game.clock(); },
   boot() {
     const b = $('#pcBoot'); b.hidden = false; b.textContent = '';
-    const lines = ['ГОРИЗОНТ-86 BIOS v1.2  (c) НИИ «Горизонт», 1985', '', 'Память: 640 К ... ОК', 'Дисковод А: ... нет дискеты', 'Жёсткий диск С: 20 МБ ... ОК',
-      'Дата: 12.03.1986   Время: 14:07', '', 'Загрузка ОС «Окна-86» ...'];
+    const office = this.ctx && this.ctx.kind === 'desk';
+    const lines = office ? ['ГОРИЗОНТ-86/М BIOS v1.4  (c) НИИ «Горизонт», 1986', '', 'Рабочее место № ' + (100 + Math.floor(Math.random() * 800)) + ' · отдел ' + (4 + (this.ctx.li || 0)), 'Сеть отдела ... нет ответа', 'Сотрудник за этим местом: (пусто)', 'Последний вход: 03:33, дата не определена', '', 'Загрузка ОС «Окна-86» ...']
+      : ['ГОРИЗОНТ-86 BIOS v1.2  (c) НИИ «Горизонт», 1985', '', 'Память: 640 К ... ОК', 'Дисковод А: ... нет дискеты', 'Жёсткий диск С: 20 МБ ... ОК', 'Дата: 12.03.1986   Время: 14:07', '', 'Загрузка ОС «Окна-86» ...'];
     let i = 0; const step = () => { if (i < lines.length) { b.textContent += lines[i++] + '\n'; setTimeout(step, 140); } else setTimeout(() => { b.hidden = true; }, 500); };
     step();
   },
@@ -5026,17 +5360,20 @@ const PC = {
     const items = m.querySelector('.items');
     const add = (icon, t, fn) => { const d = document.createElement('div'); d.className = 'mi'; d.innerHTML = '<img alt=""><span></span>'; d.querySelector('img').src = this.icons[icon]; d.querySelector('span').textContent = t; d.onclick = () => { m.hidden = true; fn(); }; items.appendChild(d); };
     add('pc', 'Мой компьютер', () => this.explorer([])); add('dir', 'Документы', () => this.explorer(['Документы'])); add('note', 'Блокнот', () => this.notepad(null));
-    add('term', 'Терминал', () => this.term()); add('txt', 'Справка', () => this.notepad({ name: 'Справка', text: 'ОС «Окна-86».\nДвойной щелчок — открыть. Окна двигаются за синий заголовок.\nВ текстовом файле: «Скопировать на телефон» — файл появится в «Заметках» телефона.\nПапка «Секретно» закрыта кодом.' }));
+    add('term', 'Терминал', () => this.term()); add('paint', 'Рисовалка', () => this.paint()); add('cam', 'Камеры', () => this.cams()); add('mines', 'Сапёр', () => this.mines());
+    if (this.ctx && this.ctx.kind === 'desk') add('mail', 'Почта', () => this.mail());
+    add('txt', 'Справка', () => this.notepad({ name: 'Справка', text: 'ОС «Окна-86».\nДвойной щелчок — открыть. Окна двигаются за синий заголовок.\nВ текстовом файле: «Скопировать на телефон» — файл появится в «Заметках» телефона.\nПапка «Секретно» закрыта кодом.' }));
     add('trash', 'Выключить', () => Game.closePanel());
   },
   openDesk(d) {
     if (d.open) return this.explorer([]);
     if (d.app === 'notepad') return this.notepad(null);
     if (d.app === 'term') return this.term();
+    if (d.app && this[d.app]) return this[d.app]();
     const node = this.find(d.path); if (!node) return;
     if (node.type === 'dir' || node.type === 'lock') return this.explorer(d.path); return this.openFile(node);
   },
-  find(path) { let n = PC_FS; for (const p of path) { n = (n.kids || []).find(k => k.name === p); if (!n) return null; } return n; },
+  find(path) { let n = this.fs || PC_FS; for (const p of path) { n = (n.kids || []).find(k => k.name === p); if (!n) return null; } return n; },
   // окно: заголовок, кнопки, перетаскивание
   win(title, icon, w, h, cls = '') {
     const W = document.createElement('div'); W.className = 'win ' + cls; W.style.width = w + 'px'; W.style.height = h + 'px';
@@ -5056,11 +5393,11 @@ const PC = {
   close(W) { W.remove(); W._task && W._task.remove(); this.wins = this.wins.filter(w => w !== W); W._onclose && W._onclose(); },
   // проводник
   explorer(path) {
-    const node = path.length ? this.find(path) : PC_FS; if (!node) return;
+    const node = path.length ? this.find(path) : (this.fs || PC_FS); if (!node) return;
     if (node.type === 'lock' && !this.unlocked) return this.password(path);
     const W = this.win(node.name, node.type === 'lock' ? 'lock' : path.length ? 'dir' : 'pc', 460, 320), body = W.querySelector('.body'); body.classList.add('exp');
     const render = p => {
-      const n = p.length ? this.find(p) : PC_FS; W.querySelector('.tt span').textContent = p.length ? 'C:\\' + p.join('\\') : 'Диск C:';
+      const n = p.length ? this.find(p) : (this.fs || PC_FS); W.querySelector('.tt span').textContent = p.length ? 'C:\\' + p.join('\\') : 'Диск C:';
       body.innerHTML = '<div class="addr"></div><div class="grid"></div><div class="status"></div>';
       const addr = body.querySelector('.addr'); addr.textContent = 'C:\\' + p.join('\\');
       if (p.length) { const up = document.createElement('button'); up.textContent = '↑ Вверх'; up.onclick = () => render(p.slice(0, -1)); addr.prepend(up); }
@@ -5117,7 +5454,8 @@ const PC = {
   },
   image(f) {
     const W = this.win(f.name + ' — Просмотр', 'img', 480, 380), body = W.querySelector('.body'); body.classList.add('iv');
-    const c = document.createElement('canvas'); c.width = 460; c.height = 330; body.appendChild(c); PC_DRAW[f.draw](c.getContext('2d'), c.width, c.height);
+    const c = document.createElement('canvas'); c.width = 460; c.height = 330; body.appendChild(c);
+    if (f.url) { const im = new Image(); im.onload = () => c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.src = f.url; } else PC_DRAW[f.draw](c.getContext('2d'), c.width, c.height);
   },
   audio(f) {
     const W = this.win(f.name + ' — Магнитофон', 'wav', 460, 330), body = W.querySelector('.body'); body.classList.add('au');
@@ -5140,7 +5478,7 @@ const PC = {
     setTimeout(() => inp.focus(), 50);
     inp.addEventListener('keydown', e => {
       e.stopPropagation(); if (e.key !== 'Enter') return; const line = inp.value.trim(); inp.value = ''; say('C:\\' + cwd.join('\\') + '> ' + line);
-      const [cmd, ...rest] = line.split(' '), arg = rest.join(' '), c = (cmd || '').toLowerCase(), node = cwd.length ? this.find(cwd) : PC_FS;
+      const [cmd, ...rest] = line.split(' '), arg = rest.join(' '), c = (cmd || '').toLowerCase(), node = cwd.length ? this.find(cwd) : (this.fs || PC_FS);
       if (c === 'help') say('dir — список, cd ИМЯ — войти, cd .. — назад, type ИМЯ — показать файл, date, whoami, cls, exit');
       else if (c === 'dir') { if (node.type === 'lock' && !this.unlocked) say('Доступ запрещён.'); else for (const k of node.kids || []) say((k.type === 'dir' || k.type === 'lock' ? '<ПАПКА>  ' : '         ') + k.name); }
       else if (c === 'cd') { if (arg === '..') cwd.pop(); else { const k = (node.kids || []).find(k => k.name.toLowerCase() === arg.toLowerCase()); if (k && (k.type === 'dir' || (k.type === 'lock' && this.unlocked))) cwd.push(k.name); else say(k && k.type === 'lock' ? 'Доступ запрещён. Нужен код.' : 'Нет такой папки.'); } }
@@ -5151,8 +5489,177 @@ const PC = {
       else if (c === 'exit') this.close(W);
       else if (c === '8' || c === 'восемь') say('девять');
       else if (c === 'сдвиг') say('Испытание 7 завершено. Испытание 8 ожидает оператора.');
+      else if (c === 'cams' || c === 'камеры') this.cams();
+      else if (c === 'mines' || c === 'сапёр' || c === 'сапер') this.mines();
+      else if (c === 'paint') this.paint();
       else if (c) say('Неизвестная команда. Наберите help.');
     });
+  },
+  // ---------- ПОЧТА: входящие слева, письмо справа; пока сидишь — приходит новое ----------
+  mail() {
+    const W = this.win('Почта — Входящие', 'mail', 560, 360), body = W.querySelector('.body'); body.classList.add('ml');
+    const FROM = ['Отдел кадров', 'Администрация', 'Петров', 'Дежурный', 'НИИ «Горизонт»', 'Отдел 4', '(без отправителя)', 'Камера 7', 'Буфет', 'Охрана'];
+    const node = this.find(['Почта']); const list = (node ? node.kids : []).map((k, i) => ({ from: FROM[i % FROM.length], subj: k.name.replace(/\.txt$/, ''), text: k.text, date: (3 + i) + '.03.1986', unread: i > 2 }));
+    this.mailList = list;
+    body.innerHTML = '<div class="mbar"><button class="get">⟳ Получить</button><span class="cnt"></span></div><div class="cols"><div class="lst"></div><div class="rd"><p class="hint">Выберите письмо слева.</p></div></div>';
+    const lst = body.querySelector('.lst'), rd = body.querySelector('.rd'), cnt = body.querySelector('.cnt');
+    const render = () => {
+      lst.innerHTML = ''; cnt.textContent = 'Непрочитанных: ' + list.filter(m => m.unread).length;
+      list.forEach(m => { const d = document.createElement('div'); d.className = 'm' + (m.unread ? ' u' : '') + (m.evil ? ' ev' : ''); d.innerHTML = '<b></b><span></span><i></i>'; d.querySelector('b').textContent = m.from; d.querySelector('span').textContent = m.subj; d.querySelector('i').textContent = m.date;
+        d.addEventListener('pointerdown', e => { e.stopPropagation(); m.unread = false; [...lst.children].forEach(x => x.classList.remove('on')); d.classList.add('on'); d.classList.remove('u'); cnt.textContent = 'Непрочитанных: ' + list.filter(m => m.unread).length;
+          rd.innerHTML = '<div class="hd"></div><div class="tx"></div>'; rd.querySelector('.hd').textContent = 'От: ' + m.from + '\nТема: ' + m.subj + '\nДата: ' + m.date; rd.querySelector('.tx').textContent = m.text;
+          if (m.evil && !m.seen) { m.seen = true; setTimeout(() => this.scare(), 1200); } });
+        lst.appendChild(d); });
+    };
+    render();
+    body.querySelector('.get').onclick = () => { Audio2.click(); cnt.textContent = 'Соединение…'; setTimeout(() => { if (!W.isConnected) return; if (!list.some(m => m.evil)) this.newMail(list, render); else cnt.textContent = 'Новых писем нет.'; }, 900); };
+    clearTimeout(this._mailT); this._mailT = setTimeout(() => { if (W.isConnected && !list.some(m => m.evil)) this.newMail(list, render); }, 22000);
+  },
+  newMail(list, render) {
+    const t = Game.clock();
+    list.unshift({ from: 'Камера 1', subj: 'ОБЕРНИСЬ', date: 'сегодня ' + t, unread: true, evil: true, text: 'Я смотрю на тебя из камеры номер один.\nТы сидишь за столом. Свет над тобой мигает.\nЗа твоей спиной кто-то стоит уже ' + (2 + Math.floor(Math.random() * 7)) + ' минут.\n\nНе оборачивайся, пока не дочитаешь.\nДочитал? Теперь можно.' });
+    render(); Audio2.ok && Audio2.burst('pink', 1800, 4, 0.12, 0.25, Audio2.dry, 'bandpass'); Phone.push && Phone.push('Почта', 'Новое письмо: ОБЕРНИСЬ');
+  },
+  // ---------- РИСОВАЛКА: кисть, палитра, сохранить в «Мои рисунки» ----------
+  paint() {
+    const W = this.win('Рисовалка — без имени', 'paint', 560, 400), body = W.querySelector('.body'); body.classList.add('pt');
+    const COLS = ['#111111', '#ffffff', '#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#2980b9', '#8e44ad', '#7f5a3a', '#7f8c8d', '#5a0707', '#0f6a66'];
+    body.innerHTML = '<div class="tools"><div class="pal"></div><div class="sz"></div><button class="clr">Очистить</button><button class="sv">💾 Сохранить</button></div><div class="cv"><canvas width="520" height="300"></canvas></div><div class="status">Рисуйте, зажав левую кнопку мыши.</div>';
+    const cv = body.querySelector('canvas'), g = cv.getContext('2d'), st = body.querySelector('.status');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    let col = COLS[0], size = 4, last = null, drawn = 0;
+    const pal = body.querySelector('.pal'); COLS.forEach(c => { const b = document.createElement('i'); b.style.background = c; if (c === col) b.className = 'on'; b.addEventListener('pointerdown', e => { e.stopPropagation(); col = c; [...pal.children].forEach(x => x.classList.remove('on')); b.classList.add('on'); }); pal.appendChild(b); });
+    const sz = body.querySelector('.sz'); [2, 4, 9, 18].forEach(v => { const b = document.createElement('i'); b.style.setProperty('--d', Math.min(16, v) + 'px'); if (v === size) b.className = 'on'; b.addEventListener('pointerdown', e => { e.stopPropagation(); size = v; [...sz.children].forEach(x => x.classList.remove('on')); b.classList.add('on'); }); sz.appendChild(b); });
+    const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.addEventListener('pointerdown', e => { e.stopPropagation(); cv.setPointerCapture(e.pointerId); last = at(e); g.fillStyle = col; g.beginPath(); g.arc(last[0], last[1], size / 2, 0, TAU); g.fill(); });
+    cv.addEventListener('pointermove', e => { if (!last) return; const p = at(e); g.strokeStyle = col; g.lineWidth = size; g.lineCap = 'round'; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); drawn += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; });
+    cv.addEventListener('pointerup', () => { last = null; });
+    body.querySelector('.clr').onclick = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); drawn = 0; };
+    body.querySelector('.sv').onclick = () => {
+      // иногда на сохранённой картинке оказывается то, чего ты не рисовал
+      const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.drawImage(cv, 0, 0);
+      const extra = drawn > 300 && Math.random() < 0.4;
+      if (extra) { o.strokeStyle = '#111'; o.lineWidth = 2; const x = out.width - 60, y = 54; o.beginPath(); o.arc(x, y, 22, 0, TAU); o.stroke(); o.fillStyle = '#111'; o.fillRect(x - 10, y - 8, 5, 5); o.fillRect(x + 5, y - 8, 5, 5); o.beginPath(); o.arc(x, y + 2, 13, 0.15 * Math.PI, 0.85 * Math.PI); o.stroke(); }
+      const fs = this.fs || PC_FS; let dir = fs.kids.find(k => k.name === 'Мои рисунки'); if (!dir) { dir = { name: 'Мои рисунки', type: 'dir', kids: [] }; fs.kids.push(dir); }
+      const name = 'рисунок ' + (dir.kids.length + 1) + '.bmp'; dir.kids.push({ name, type: 'img', url: out.toDataURL('image/png') });
+      W.querySelector('.tt span').textContent = 'Рисовалка — ' + name; st.textContent = 'Сохранено: C:\\Мои рисунки\\' + name + (extra ? '  (размер файла больше, чем должен быть)' : ''); Audio2.click();
+    };
+  },
+  // ---------- САПЁР: 9×9, 10 мин; ЛКМ — открыть, ПКМ — флажок ----------
+  mines() {
+    const W = this.win('Сапёр', 'mines', 300, 360), body = W.querySelector('.body'); body.classList.add('mn');
+    const N = 9, M = 10; let cells, over, opened, first, t0, iv;
+    body.innerHTML = '<div class="top"><b class="left">010</b><button class="face">🙂</button><b class="tm">000</b></div><div class="field"></div><div class="msg"></div>';
+    const field = body.querySelector('.field'), face = body.querySelector('.face'), left = body.querySelector('.left'), tm = body.querySelector('.tm'), msg = body.querySelector('.msg');
+    const nb = (i, f) => { const x = i % N, y = Math.floor(i / N); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((dx || dy) && X >= 0 && Y >= 0 && X < N && Y < N) f(Y * N + X); } };
+    const reset = () => {
+      clearInterval(iv); over = false; opened = 0; first = true; t0 = 0; face.textContent = '🙂'; msg.textContent = ''; tm.textContent = '000';
+      cells = Array.from({ length: N * N }, () => ({ mine: false, open: false, flag: false, n: 0 })); field.innerHTML = '';
+      cells.forEach((c, i) => { const b = document.createElement('i'); c.el = b; field.appendChild(b);
+        b.addEventListener('pointerdown', e => { e.stopPropagation(); if (over) return; if (e.button === 2) { if (!c.open) { c.flag = !c.flag; b.className = c.flag ? 'fl' : ''; left.textContent = String(M - cells.filter(c => c.flag).length).padStart(3, '0'); } return; } open(i); }); });
+      left.textContent = '010';
+    };
+    const plant = safe => { let k = 0; while (k < M) { const i = Math.floor(Math.random() * N * N); if (i === safe || cells[i].mine) continue; let near = false; nb(safe, j => { if (j === i) near = true; }); if (near) continue; cells[i].mine = true; k++; } cells.forEach((c, i) => nb(i, j => { if (cells[j].mine) c.n++; })); };
+    const open = i => {
+      const c = cells[i]; if (c.open || c.flag) return;
+      if (first) { first = false; plant(i); t0 = performance.now(); iv = setInterval(() => { if (!W.isConnected) return clearInterval(iv); tm.textContent = String(Math.min(999, Math.floor((performance.now() - t0) / 1000))).padStart(3, '0'); }, 500); }
+      if (c.mine) {   // мины — это глаза
+        over = true; clearInterval(iv); face.textContent = '😵'; cells.forEach(x => { if (x.mine) x.el.className = 'eye'; }); c.el.className = 'eye boom';
+        msg.textContent = pick(['Оно открыло глаза.', 'Под этой клеткой кто-то был.', 'Вы разбудили его.']); Audio2.ok && Audio2.burst('brown', 200, 1, 0.5, 0.5, Audio2.dry); return;
+      }
+      c.open = true; opened++; c.el.className = 'op n' + c.n; c.el.textContent = c.n || '';
+      if (!c.n) nb(i, open);
+      if (opened === N * N - M && !over) { over = true; clearInterval(iv); face.textContent = '😎'; msg.textContent = 'Все мины найдены. Выход — нет.'; Audio2.pickup(); Game.achieve && Game.achieve('mines'); }
+    };
+    face.onclick = reset; reset();
+  },
+  // ---------- КАМЕРЫ: живая картинка из коридоров рядом (и из-под потолка над тобой) ----------
+  camSpots() {
+    const P = Player, list = [];
+    // над тобой, под потолком за спиной: видно тебя за столом
+    const yaw = P.yaw, back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    // камера должна видеть тебя: от тебя до неё — ни одной стены (иначе ближе)
+    const clear = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 0.15); for (let i = 1; i <= n; i++) { const t = i / n; if (P.hitsWall(lerp(a.x, b.x, t), lerp(a.z, b.z, t), 0.22)) return false; } return true; };
+    let cp = null; for (const [db, ds] of [[1.7, 0.8], [1.4, 0.6], [1.7, -0.8], [1.4, -0.6], [1.1, 0.4], [1.1, -0.4], [0.8, 0.3], [0.6, 0]]) { const c = P.pos.clone().addScaledVector(back, db).addScaledVector(side, ds); if (clear(P.pos, c)) { cp = c; break; } }
+    if (!cp) cp = P.pos.clone().addScaledVector(back, 0.4);
+    list.push({ name: P.inBunker ? 'КАМ 01 · РАДИОРУБКА' : 'КАМ 01 · ЭТОТ КАБИНЕТ', p: cp.setY(P.inBunker ? 2.2 : 2.7), look: P.pos.clone().addScaledVector(back, -0.4).setY(0.95), you: true });
+    if (P.inBunker) {
+      list.push({ name: 'КАМ 02 · ЗАЛ', p: new THREE.Vector3(-24, 2.75, -228), look: new THREE.Vector3(0, 0.8, -200) });
+      list.push({ name: 'КАМ 03 · ДВЕРЬ', p: new THREE.Vector3(5, 2.75, -181.5), look: new THREE.Vector3(0, 1.2, -178) });
+      list.push({ name: 'КАМ 04 · СНАРУЖИ', p: new THREE.Vector3(3.5, 2.7, -170), look: new THREE.Vector3(0, 1.2, -158) });
+      return list;
+    }
+    // коридоры рядом: от центра клетки — вдоль самой длинной свободной линии
+    const cx0 = Math.floor(P.pos.x / CELL), cz0 = Math.floor(P.pos.z / CELL), seen = new Set();
+    for (let r = 2; r < 7 && list.length < 4; r++) for (let k = 0; k < 8 && list.length < 4; k++) {
+      const a = k / 8 * TAU + r, cx = cx0 + Math.round(Math.cos(a) * r), cz = cz0 + Math.round(Math.sin(a) * r), key = cx + ',' + cz; if (seen.has(key)) continue; seen.add(key);
+      const x = cx * CELL + 2, z = cz * CELL + 2; if (P.hitsWall(x, z, 0.3) || World.pit(cx, cz)) continue;
+      let best = null; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let d = 0; for (let s = 1; s < 18; s++) { if (P.hitsWall(x + dx * s, z + dz * s, 0.2)) break; d = s; } if (!best || d > best.d) best = { dx, dz, d }; }
+      if (!best || best.d < 5) continue;
+      let bk = 1.6; while (bk > 0 && !clear(new THREE.Vector3(x, 0, z), new THREE.Vector3(x - best.dx * bk, 0, z - best.dz * bk))) bk -= 0.4;
+      list.push({ name: 'КАМ 0' + (list.length + 1) + ' · КОРИДОР ' + (100 + ((cx * 7 + cz * 13) % 800 + 800) % 800), p: new THREE.Vector3(x - best.dx * Math.max(0, bk), 2.7, z - best.dz * Math.max(0, bk)), look: new THREE.Vector3(x + best.dx * 8, 0.9, z + best.dz * 8) });
+    }
+    return list;
+  },
+  cams() {
+    if (this.camW && this.camW.isConnected) { this.focus(this.camW); return; }
+    const W = this.camW = this.win('Камеры наблюдения', 'cam', 560, 400, 'cw'), body = W.querySelector('.body'); body.classList.add('cm');
+    const spots = this.camSpots();
+    body.innerHTML = '<div class="btns"></div><div class="view"><canvas width="384" height="240"></canvas><div class="osd"><b class="nm"></b><span class="rec">● ЗАПИСЬ</span><i class="ts"></i></div></div><div class="status"></div>';
+    const btns = body.querySelector('.btns'), cv = body.querySelector('canvas'), g = cv.getContext('2d'), nm = body.querySelector('.nm'), ts = body.querySelector('.ts'), st = body.querySelector('.status');
+    let cur = 0; const pickCam = i => { cur = i; [...btns.children].forEach((b, k) => b.classList.toggle('on', k === i)); nm.textContent = spots[i].name; Audio2.ok && Audio2.burst('white', 2400, 1, 0.08, 0.12, Audio2.dry); this.camSnow = 0.35; };
+    spots.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.name.split(' · ')[0]; b.onclick = () => pickCam(i); btns.appendChild(b); });
+    if (!spots.length) { st.textContent = 'Нет сигнала.'; return; }
+    pickCam(0);
+    const R = Gfx.r, rt = new THREE.WebGLRenderTarget(cv.width, cv.height), cam = new THREE.PerspectiveCamera(70, cv.width / cv.height, 0.05, 90), px = new Uint8Array(cv.width * cv.height * 4), img = g.createImageData(cv.width, cv.height);
+    this.camSnow = 0; this.watchT = 0; let frame = 0;
+    const draw = () => {
+      if (!W.isConnected || this.el.hidden) { rt.dispose(); this.watcherOff(); return; }
+      const s = spots[cur]; cam.position.copy(s.p); cam.lookAt(s.look); cam.rotateZ(0.02);
+      // кто-то стоит у тебя за спиной — только на камере 01 и только иногда
+      if (s.you) this.watcher(s); else if (this.wch) this.wch.obj.visible = false;
+      this.renderCam(R, rt, cam, px);
+      const W2 = cv.width, H2 = cv.height, t = performance.now() / 1000; frame++;
+      for (let y = 0; y < H2; y++) { const src = (H2 - 1 - y) * W2 * 4, dst = y * W2 * 4, line = Math.sin(y * 0.9 + t * 40) * 6, roll = ((y + t * 30) % H2) < 3 ? 40 : 0;
+        for (let x = 0; x < W2; x++) { const i = src + x * 4, o = dst + x * 4; let v = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) * 1.5 + 10 + line + roll + (Math.random() - 0.5) * 34;
+          if (this.camSnow > 0) v = lerp(v, Math.random() * 255, this.camSnow); img.data[o] = v * 0.78; img.data[o + 1] = v; img.data[o + 2] = v * 0.82; img.data[o + 3] = 255; } }
+      g.putImageData(img, 0, 0); this.camSnow = Math.max(0, this.camSnow - 0.12);
+      ts.textContent = '12.03.1986  ' + Game.clock() + ':' + String(Math.floor(t) % 60).padStart(2, '0');
+      st.textContent = s.you ? (this.wch && this.wch.on ? 'Движение в кадре: 1 объект.' : 'Движение в кадре: нет.') : 'Движение в кадре: ' + (this.motionNear(s) ? 'есть.' : 'нет.');
+      setTimeout(draw, 260);
+    };
+    draw();
+  },
+  // отрисовать сцену с камеры наблюдения: герой виден целиком, руки от первого лица и телефон спрятаны
+  renderCam(R, rt, cam, px) {
+    const P = Player, vis = VM.root ? VM.root.visible : false, ph = Phone.obj ? Phone.obj.visible : false, clipN = P.clip ? P.clip.normal.clone() : null, clipC = P.clip ? P.clip.constant : 0;
+    VM.setVisible(false); if (Phone.obj) Phone.obj.visible = false; if (P.clip) P.clip.set(new THREE.Vector3(0, 1, 0), 100);
+    const arms = ['UpperArm_R', 'UpperArm_L'].map(n => P.bones && P.bones[n]).filter(Boolean), sc = arms.map(b => b.scale.x); arms.forEach(b => b.scale.setScalar(1)); P.rig && P.rig.obj.updateMatrixWorld(true);
+    const fog = Game.scene.fog, far = fog ? fog.far : 0; if (fog) fog.far = Math.min(far, 46);
+    R.setRenderTarget(rt); R.render(Game.scene, cam); R.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, px); R.setRenderTarget(null);
+    if (fog) fog.far = far; arms.forEach((b, i) => b.scale.setScalar(sc[i])); P.rig && P.rig.obj.updateMatrixWorld(true);
+    VM.setVisible(vis); if (Phone.obj) Phone.obj.visible = ph; if (P.clip && clipN) P.clip.set(clipN, clipC);
+  },
+  motionNear(s) {
+    const near = p => p && p.distanceTo(s.p) < 22;
+    return Enemies.list.some(e => !e.dead && near(e.pos)) || (Monster.near && near(Monster.pos)) || NPC.list.some(n => near(n.pos));
+  },
+  // «наблюдатель»: появляется в кадре за спиной, когда долго сидишь; с каждым кадром — ближе. Обернёшься — никого
+  watcher(s) {
+    this.watchT += 0.26;
+    if (!this.wch && this.watchT > 9 && Math.random() < 0.06 && Models.gltf.humanoid) {
+      const rig = Models.animated('humanoid', { color: 0x2a2622 }); rig.play('idle'); Game.scene.add(rig.obj); this.wch = { rig, obj: rig.obj, on: true, k: 0 };
+      Audio2.ok && Audio2.burst('pink', 120, 1, 0.3, 2.5, Audio2.dry); Talk.flag('cam_watcher');
+    }
+    if (!this.wch) return;
+    const P = Player, w = this.wch; w.k = Math.min(1, w.k + 0.012); w.obj.visible = true;
+    const back = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), d = lerp(2.6, 0.55, w.k);
+    w.obj.position.set(P.pos.x + back.x * d, 0, P.pos.z + back.z * d); w.obj.rotation.set(0, Math.atan2(-back.x, -back.z), 0); w.rig.mixer.update(0.26); w.obj.updateMatrixWorld(true);
+    if (w.k >= 1 && !w.done) { w.done = true; this.camSnow = 1; Audio2.ok && Audio2.sting(); setTimeout(() => { if (this.el && !this.el.hidden) this.scare(); }, 400); }
+  },
+  watcherOff() {
+    if (!this.wch) return; const w = this.wch; this.wch = null; Game.scene.remove(w.obj);
+    if (w.k > 0.2) setTimeout(() => UI.msg('Ты резко обернулся. Никого. Только стул за спиной ещё качается.', 'danger'), 300);
   }
 };
 
@@ -5202,6 +5709,14 @@ const Props2 = {
       else if (kind === 'blue') { g.fillStyle = '#0a1f9c'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8ecff'; g.font = 'bold 13px monospace'; ['ФАТАЛЬНАЯ ОШИБКА 0E', '', 'ВЫХОД НЕ НАЙДЕН.', 'ВЫ НЕ МОЖЕТЕ УЙТИ.', '', 'НАЖМИТЕ ЛЮБУЮ КЛАВИШУ,', 'ЧТОБЫ ОСТАТЬСЯ.'].forEach((t, i) => g.fillText(t, 14, 26 + i * 20)); }
       else if (kind === 'snow') { const img = g.createImageData(w, h); for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 200; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); }
       else if (kind === 'face') g.drawImage(Scare.face(1), 0, 0, w, h);
+      else if (kind === 'os') {   // рабочий стол «Окна-86»: значки, окно почты, панель задач
+        g.fillStyle = '#3b5a6e'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 6; i++) { const ic = pcIcon(['mail', 'pc', 'cam', 'paint', 'mines', 'trash'][i], 22, true); g.drawImage(ic, 8 + Math.floor(i / 4) * 34, 8 + (i % 4) * 34); g.fillStyle = '#fff'; g.fillRect(9 + Math.floor(i / 4) * 34, 31 + (i % 4) * 34, 20, 2); }
+        g.fillStyle = '#d4d0c8'; g.fillRect(86, 30, 150, 104); g.fillStyle = '#0a246a'; g.fillRect(88, 32, 146, 12); g.fillStyle = '#fff'; g.fillRect(91, 48, 140, 82);
+        g.fillStyle = '#333'; for (let i = 0; i < 7; i++) g.fillRect(95, 53 + i * 11, 40 + (i * 37) % 80, 3);
+        g.fillStyle = '#a00'; g.fillRect(95, 53, 52, 3);
+        g.fillStyle = '#d4d0c8'; g.fillRect(0, h - 16, w, 16); g.fillStyle = '#fff'; g.fillRect(0, h - 16, w, 1); g.fillStyle = '#e33'; g.fillRect(4, h - 12, 4, 4); g.fillStyle = '#3b3'; g.fillRect(8, h - 12, 4, 4); g.fillStyle = '#36f'; g.fillRect(4, h - 8, 4, 4); g.fillStyle = '#fc3'; g.fillRect(8, h - 8, 4, 4);
+      }
       else { g.fillStyle = '#0b0c0d'; g.fillRect(0, 0, w, h); }
       for (let y = 0; y < h; y += 3) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y, w, 1); }
     });
@@ -5282,7 +5797,7 @@ const Props2 = {
     this.B(plast, 0.45, 0.025, 0.15, 0.0, 0.78, 0.22); this.B(dark, 0.07, 0.03, 0.1, 0.35, 0.78, 0.22);
     if (li === 5 || hash(cx, cz, 863) < 0.3) this.B(grey, 1.6, 1.3, 0.05, 0, 0.65, -0.45);   // перегородка кабинки
     for (const [arr, mat] of [[wood, M.desk], [grey, M.part], [dark, M.dark], [plast, M.plastic]]) if (arr.length) { const m = new THREE.Mesh(mergeGeometries(arr), mat); m.castShadow = m.receiveShadow = true; g.add(m); }
-    const kind = ['log', 'blue', 'snow', 'off', 'log'][Math.floor(hash(cx, cz, 864) * 5)];
+    const kind = ['log', 'blue', 'snow', 'off', 'os', 'os'][Math.floor(hash(cx, cz, 864) * 6)];
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.26), new THREE.MeshBasicMaterial({ map: this.screenTex(kind), color: kind === 'off' ? 0x777777 : new THREE.Color(1.5, 1.5, 1.5), toneMapped: false }));
     scr.position.set(0.05, 0.97, 0.122); g.add(scr); scr.userData.kind = kind;
     if (hash(cx, cz, 865) < 0.7) { const ch = LiminalProps.chair(); ch.position.set(0, 0, 0.62); ch.rotation.y = Math.PI + (hash(cx, cz, 866) - 0.5) * 0.8; g.add(ch); }
@@ -5330,12 +5845,14 @@ Object.assign(LIMINAL_USE, {
     if (Math.random() < 0.12 && Scare.ok(false)) { Scare.trigger('mirror', {}); return; }
     UI.msg(pick(['Вода из крана. Холодная, с привкусом железа (+25 воды)', 'Ты умылся и напился (+25 воды). В зеркале — только ты. Пока.', 'Кран долго хрипел, потом дал воду (+25 воды)']));
   } },
-  deskpc: { label: () => 'E — посмотреть, что на экране', use(it, P) {
+  // сесть за офисный компьютер: своя «Окна-86» — почта, отчёты, камеры, рисовалка, сапёр, терминал
+  deskpc: { label: it => 'E — сесть за компьютер' + (it.scr && it.scr.userData.kind === 'off' ? ' (выключен — включить)' : ''), use(it, P) {
     Audio2.click();
     if ((it.li || 0) >= 2 && Math.random() < 0.14 && Scare.ok(false)) { Scare.trigger('monitor', { it }); return; }
-    const k = (Props2._dk = ((Props2._dk ?? Math.floor(Math.random() * DESK_TEXTS.length)) + 1) % DESK_TEXTS.length);
-    UI.msg('🖥 ' + DESK_TEXTS[k]);
     if ((it.li || 0) === 5 && Phone.addNote) Phone.addNote('rules5', 'Правила офиса', RULES_NOTE);
+    PC.nextCtx = { kind: 'desk', it, li: it.li || 0 }; Game.openPanel('pc');
+    // после тебя на мониторе остаётся рабочий стол
+    if (it.scr) { it.scr.material.map = Props2.screenTex('os'); it.scr.material.color.setScalar(1.5); it.scr.userData.kind = 'os'; it.scr.material.needsUpdate = true; }
   } },
 });
 
@@ -5621,7 +6138,7 @@ const Music = {
     this.on = sel !== 'off' && sel !== 'hum';
     // громче в пустых залах, тише в бункере; в бункере пластинку крутит радио
     const want = !this.on ? 0.0001 : (P && P.inBunker ? 0.45 : 1) * (World.hall && P && World.hall(Math.floor(P.pos.x / CELL), Math.floor(P.pos.z / CELL)) ? 1.4 : 1);
-    N.out.gain.setTargetAtTime(want * 0.9, now, 0.8);
+    N.out.gain.setTargetAtTime(want * 0.9 * (1 - (Cues.duck || 0)), now, 0.8);
     if (!this.on) { if (this.cur) this.stop(); this.wait = 0; return; }
     if (this.cur && this.selWas !== sel && sel !== 'shuffle') { this.stop(); this.wait = 0; }
     this.selWas = sel;
@@ -5684,9 +6201,10 @@ const WallGrab = {
       a.t += dt; const p = a.p;
       const out = a.t < 0.3 ? a.t / 0.3 : a.t < a.hold ? 1 : Math.max(0, 1 - (a.t - a.hold) / 0.4);
       p.scale.y = Math.max(0.03, out); p.rotation.z = Math.sin(a.t * 9) * 0.05;
+      { const h = a.rig.hit[0]; h.a.copy(p.position); h.b.copy(p.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(p.quaternion), 1.8 * p.scale.y); }
       if (!a.grabbed && a.t > 0.28 && a.t < 0.6 && Math.hypot(P.pos.x - a.x, P.pos.z - a.z) < 2.1 && !P.dead) {
         a.grabbed = true; P.grabT = 1.8; P.slowT = 3; P.addInfection(3); Gfx.hurtG = 0.6; Audio2.hurt();
-        if (Math.random() < 0.45) P.damage(1, 'щупальце');
+        if (Math.random() < 0.45) P.hurtPart({ kind: 'leg', part: 'Leg_' + (Math.random() < 0.5 ? 'L' : 'R') }, 1, 'щупальце', { tentacle: p }); else P.limpT = Math.max(P.limpT || 0, 4);
         UI.msg('Щупальце из стены схватило тебя за ногу! Бей (ЛКМ) или рвись вперёд.', 'danger');
         if (!Talk.has('wallgrab')) { Talk.flag('wallgrab'); Game.unlock('rotwalls'); }
       }
@@ -5712,7 +6230,7 @@ const WallGrab = {
     const x = best.x + tx * 0.6, z = best.z + tz * 0.6, chunk = World.chunks.get(Math.floor(x / CHUNK_M) + ',' + Math.floor(z / CHUNK_M)); if (!chunk) return;
     const p = Tentacles.make(1.8, 1.25, 1); p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(best.nx, 0.25, best.nz).normalize()); p.position.set(x - best.nx * 0.08, 0.7, z - best.nz * 0.08); p.scale.y = 0.03; chunk.add(p);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), this.splatMat()); s.position.set(x + best.nx * 0.01, 0.75, z + best.nz * 0.01); s.lookAt(x + best.nx, 0.75, z + best.nz); chunk.add(s);   // чёрное пятно гнили на стене
-    this.a = { p, x, z, nx: best.nx, nz: best.nz, t: 0, hold: 2.3, grabbed: false };
+    this.a = { p, x, z, nx: best.nx, nz: best.nz, t: 0, hold: 2.3, grabbed: false, rig: Hitbox.capsules(p, [{ name: 'Tentacle', r: 0.13 }]) };
     const o = Audio2.ok ? Audio2.at(x, z) : null; if (o) { Audio2.burst('brown', 380, 1.6, 0.9, 0.45, o, 'bandpass'); Audio2.burst('white', 1500, 2, 0.3, 0.15, o, 'bandpass'); Audio2.thud(0.5, o); }
     return true;
   },
@@ -5732,7 +6250,7 @@ const BigMoths = {
       this.spawnT = rand(8, 18);
       let x = 0, z = 0, ok = false; for (let k = 0; k < 12 && !ok; k++) { const a = rand(0, TAU), r = rand(12, 22); x = Math.floor((P.pos.x + Math.sin(a) * r) / CELL) * CELL + 2; z = Math.floor((P.pos.z + Math.cos(a) * r) / CELL) * CELL + 2; ok = !P.hitsWall(x, z, 0.6) && !cellInBunkerZone(Math.floor(x / CELL), Math.floor(z / CELL)); }
       if (ok) {
-        const rig = Models.animated('moth', { color: 0x8a7a66 }); rig.play('fly'); rig.mixer.timeScale = 0.55; rig.obj.scale.setScalar(8); Game.scene.add(rig.obj);
+        const rig = Models.animated('moth', { color: 0x8a7a66 }); rig.play('fly'); rig.mixer.timeScale = 0.55; rig.obj.scale.setScalar(8); Game.scene.add(rig.obj); Hitbox.attach('moth', rig);
         this.list.push({ rig, pos: new THREE.Vector3(x, 2.1, z), vel: new THREE.Vector3(), home: new THREE.Vector3(x, 2.1, z), t: rand(0, 9), state: 'drift', cd: 0, dead: 0, buzzT: 0 });
         if (!Talk.has('bigmoth')) { Talk.flag('bigmoth'); setTimeout(() => UI.msg('Где-то рядом — тяжёлое хлопанье крыльев. Как будто бьётся простыня.', 'danger'), 600); }
       }
@@ -5753,19 +6271,94 @@ const BigMoths = {
       if (!P.hitsWall(nx, m.pos.z, 0.5)) m.pos.x = nx; else m.vel.x *= -0.5;
       if (!P.hitsWall(m.pos.x, nz, 0.5)) m.pos.z = nz; else m.vel.z *= -0.5;
       m.pos.y = clamp(m.pos.y + m.vel.y * dt + Math.sin(m.t * 3) * dt * 0.4, 0.9, 2.6);
-      o.position.copy(m.pos); const look = m.pos.clone().add(m.vel.lengthSq() > 0.01 ? m.vel : to); o.lookAt(look.x, m.pos.y, look.z);
+      o.position.copy(m.pos); const look = m.pos.clone().add(m.vel.lengthSq() > 0.01 ? m.vel : to); o.lookAt(look.x, m.pos.y, look.z); o.updateMatrixWorld(true); Hitbox.update(m.rig);
       m.buzzT -= dt; if (m.buzzT <= 0 && d < 20) { m.buzzT = rand(0.6, 1.2); Audio2.ok && Audio2.burst('brown', 140, 2.5, 0.35, 0.35, Audio2.at(m.pos.x, m.pos.z), 'bandpass'); }
-      if (m.state === 'hunt' && d < 1.1) {   // врезалась в лицо
-        m.state = 'retreat'; m.cd = 3.5; P.damage(1, 'огромная моль'); P.addInfection(5); Gfx.hurtG = 0.9;
-        UI.msg('Огромная моль врезалась в лицо! Пыль и горячая гниль. Выключи свет — она летит на него.', 'danger');
+      if (m.state === 'hunt' && d < 1.1) {   // летит в лицо: присел или отскочил — пролетит мимо
+        m.state = 'retreat'; m.cd = 3.5;
+        const hit = Hitbox.strike(P, m.pos.clone(), P.headY() - 0.12 * (1 - P.crouchK), 1.7, 0.1);
+        if (hit && P.crouchK < 0.6) { const r = P.hurtPart(hit, 1, 'огромная моль', m); P.addInfection(5); Gfx.hurtG = 0.9; UI.msg('Огромная моль врезалась ' + (r.where || 'в тебя') + '! Пыль и горячая гниль. Выключи свет — она летит на него.' + r.note, 'danger'); }
+        else { Audio2.ok && Audio2.burst('brown', 160, 2, 0.6, 0.5, Audio2.dry, 'bandpass'); UI.msg('Моль пронеслась над головой — крылья задели волосы.'); }
       }
     }
   },
   // удар или выстрел: если моль перед тобой — рассыпается пылью
   hit(P, range, cone) {
-    const cd = P.camera.getWorldDirection(new THREE.Vector3());
-    for (const m of this.list) { if (m.dead > 0) continue; const to = m.pos.clone().sub(P.camera.position), d = to.length(); if (d < range && to.normalize().dot(cd) > cone) { m.dead = 0.01; Audio2.ok && Audio2.burst('white', 900, 1, 0.5, 0.6, Audio2.at(m.pos.x, m.pos.z)); UI.msg('Моль рассыпалась серой пылью.'); return true; } }
+    const cd = P.camera.getWorldDirection(new THREE.Vector3()), p0 = P.camera.getWorldPosition(new THREE.Vector3()), p1 = p0.clone().addScaledVector(cd, range);
+    for (const m of this.list) { if (m.dead > 0) continue; const to = m.pos.clone().sub(P.camera.position), d = to.length(); const hb = m.rig.hit && m.rig.hit.length ? Hitbox.ray(m.rig, p0, p1) : null;
+      if (hb || (!(m.rig.hit && m.rig.hit.length) && d < range && to.normalize().dot(cd) > cone)) { m.dead = 0.01; Audio2.ok && Audio2.burst('white', 900, 1, 0.5, 0.6, Audio2.at(m.pos.x, m.pos.z)); UI.msg('Моль рассыпалась серой пылью.'); return true; } }
     return false;
+  },
+};
+
+/* ================= СТРАШНАЯ МУЗЫКА ПО СЦЕНАРИЯМ ================= */
+// Музыка сама включается в нужные моменты: долго стоишь в темноте — низкие струны; за тобой гонятся — пульс и тремоло скрипок;
+// в гигантском зале у колодца — «хор»; он рядом, но не видит — высокий скрип; мало здоровья — сердце и звон в ушах.
+// Плюс короткие удары-«стингеры»: новый уровень, провал сквозь стену, первая погоня, база (там — тёплый аккорд, можно выдохнуть).
+const Cues = {
+  L: null, duck: 0, darkT: 0, chaseT: 0, drumT: 0, lastLevel: -1, lastBase: null, cd: {}, wasChase: false, hallSeen: false,
+  setup() {
+    const A = Audio2; if (!A.ok || this.L) return; const c = A.ctx;
+    const out = this.out = c.createGain(); out.gain.value = 1; out.connect(A.dry); const send = c.createGain(); send.gain.value = 0.75; out.connect(send); send.connect(A.conv);
+    const layer = (type, freq, q = 0.7) => { const inp = c.createGain(), f = c.createBiquadFilter(), g = c.createGain(); f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0.0001; inp.connect(f); f.connect(g); g.connect(out); return { in: inp, f, g }; };
+    const osc = (type, fr, to, amp = 1, det = 0) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = fr; o.detune.value = det; g.gain.value = amp; o.connect(g); g.connect(to); o.start(); return o; };
+    const lfo = (fr, amt, param) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fr; g.gain.value = amt; o.connect(g); g.connect(param); o.start(); return o; };
+    // 1) темнота: низкий кластер (ля, си-бемоль, ми, фа) — пилы с плавающим строем, фильтр медленно «дышит»
+    const dark = layer('lowpass', 360, 1.2); [55, 58.27, 82.41, 87.31, 116.54].forEach((f, i) => { const o = osc('sawtooth', f, dark.in, 0.3); lfo(0.08 + i * 0.031, 7, o.detune); }); lfo(0.06, 170, dark.f.frequency);
+    // 2) погоня: тремоло скрипок (ми-фа-соль-бемоль вплотную) + низкая педаль
+    const chase = layer('bandpass', 1300, 0.6); const trem = c.createGain(); trem.gain.value = 0.5; trem.connect(chase.in); lfo(9.5, 0.5, trem.gain);
+    [659.3, 698.5, 740, 1318.5].forEach((f, i) => osc('sawtooth', f, trem, i === 3 ? 0.12 : 0.22, rand(-8, 8)));
+    const ped = layer('lowpass', 200); osc('sawtooth', 41.2, ped.in, 0.6); osc('sawtooth', 43.65, ped.in, 0.5);
+    // 3) зал и колодец: «хор» — голоса через форманты «а-а»
+    const choir = layer('lowpass', 2400); const ch2 = c.createGain(); ch2.gain.value = 1; ch2.connect(choir.in);
+    for (const fr of [110, 164.8, 220, 261.6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const g = c.createGain(); g.gain.value = 0.18; o.connect(g); lfo(4.6 + Math.random(), 3, o.detune); o.start();
+      for (const [ff, q, a] of [[730, 8, 1], [1090, 9, 0.6], [2440, 10, 0.25]]) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const ga = c.createGain(); ga.gain.value = a; g.connect(bp); bp.connect(ga); ga.connect(ch2); } }
+    // 4) он рядом и не видит: тонкий скрип смычка по краю тарелки
+    const near = layer('bandpass', 2700, 6); const nz = osc('sine', 2650, near.in, 0.6); lfo(0.13, 60, nz.frequency); osc('sine', 3970, near.in, 0.25);
+    // 5) мало здоровья: звон в ушах
+    const low = layer('highpass', 3000); osc('sine', 4700, low.in, 0.4); lfo(0.3, 30, low.f.frequency);
+    this.L = { dark, chase, ped, choir, near, low };
+  },
+  set(name, v, up = 1.6, down = 3) { const g = this.L[name].g.gain, t = Audio2.ctx.currentTime, cur = g.value; g.setTargetAtTime(Math.max(0.0001, v), t, v > cur ? up : down); },
+  update(dt, P) {
+    const A = Audio2; if (!A.ok || !P) return; this.setup(); if (!this.L) return;
+    const on = SETTINGS.cues !== false && !P.dead;
+    const lamp = P.inBunker ? 1 : World.lampLight(P.pos.x, 1.5, P.pos.z, 0) * Liminal.lampMul;
+    const dark = on && !P.safe && lamp < 0.14 && !P.light; this.darkT = dark ? this.darkT + dt : Math.max(0, this.darkT - dt * 2);
+    if (P.chased && on && !P.safe) { if (!this.wasChase && this.ok('chase', 25)) this.sting('chase'); this.chaseT = 6; } else this.chaseT = Math.max(0, this.chaseT - dt);
+    this.wasChase = !!P.chased;
+    const cx = Math.floor(P.pos.x / CELL), cz = Math.floor(P.pos.z / CELL), hall = on && !P.inBunker && World.hall(cx, cz);
+    const pit = hall && Math.hypot(P.pos.x - (Math.floor(cx / HALL_N) * 64 + 32), P.pos.z - (Math.floor(cz / HALL_N) * 64 + 32)) < 16;
+    if (hall && !this.hallSeen) { this.hallSeen = true; this.sting('hall'); } if (!hall) this.hallSeen = false;
+    const nearV = on && Monster.near && !Monster.sees ? clamp(1 - Monster.pos.distanceTo(P.pos) / 40, 0, 1) : 0;
+    const v = {
+      dark: this.darkT > 5 ? 0.12 * Math.min(1, (this.darkT - 5) / 6) : 0,
+      chase: this.chaseT > 0 ? 0.11 : 0, ped: this.chaseT > 0 ? 0.22 : 0,
+      choir: hall ? (pit ? 0.075 : 0.035) : 0, near: nearV * 0.04, low: on && P.hp <= 2 ? 0.018 : 0,
+    };
+    for (const k in v) this.set(k, v[k], k === 'chase' || k === 'ped' ? 0.4 : 1.6, 3);
+    // пульс погони: низкий удар 150 раз в минуту
+    if (this.chaseT > 0) { this.drumT -= dt; if (this.drumT <= 0) { this.drumT = 0.4; A.thud(0.34, this.out); if (Math.random() < 0.3) A.burst('white', 180, 1, 0.12, 0.08, this.out); } }
+    // пока звучит сценарий — обычная музыка тише
+    this.duck = clamp(Math.max(v.dark / 0.12, v.chase / 0.11, v.choir / 0.075) * 0.9, 0, 0.9);
+    // уровни и базы
+    const lv = Game.levelHere || 0;
+    if (lv !== this.lastLevel) { if (this.lastLevel >= 0 && on && !P.inBunker && this.ok('level', 20)) this.sting('level'); this.lastLevel = lv; }
+    const base = P.inBase ? P.inBase.name : P.inBunker ? 'bunker' : null;
+    if (base && base !== this.lastBase && on && this.ok('base', 30)) this.sting('base'); this.lastBase = base;
+    if (this.darkT > 5 && this.darkT - dt <= 5 && on && this.ok('dark', 60)) this.sting('dark');
+  },
+  ok(k, gap) { const now = Game.time; if (this.cd[k] && now - this.cd[k] < gap) return false; this.cd[k] = now; return true; },
+  // короткие удары
+  sting(kind) {
+    const A = Audio2; if (!A.ok || SETTINGS.cues === false) return; this.setup(); const c = A.ctx, t = c.currentTime, out = this.out;
+    const tone = (type, f0, f1, t0, dur, vol, filt = 3000) => { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = type; o.frequency.setValueAtTime(f0, t + t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + t0 + dur); f.type = 'lowpass'; f.frequency.value = filt; g.gain.setValueAtTime(0.0001, t + t0); g.gain.linearRampToValueAtTime(vol, t + t0 + Math.min(0.08, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + dur); o.connect(f); f.connect(g); g.connect(out); o.start(t + t0); o.stop(t + t0 + dur + 0.05); };
+    if (kind === 'level') { for (const f of [65.4, 69.3, 98, 103.8]) tone('sawtooth', f, f * 0.98, 0, 4.5, 0.07, 700); A.thud(0.8, out); A.burst('pink', 300, 0.7, 0.3, 3.5, out); }   // низкий «медный» кластер и удар
+    else if (kind === 'chase') { tone('sawtooth', 880, 1760, 0, 0.9, 0.06, 5000); tone('sawtooth', 932, 1865, 0.02, 0.9, 0.05, 5000); A.thud(0.7, out); }   // визг скрипок вверх
+    else if (kind === 'dark') { const s = A.src('pink'), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(3000, t + 2.4); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 2.4); g.gain.setValueAtTime(0.0001, t + 2.45); s.connect(f); f.connect(g); g.connect(out); s.stop(t + 2.5); setTimeout(() => A.thud(0.6, out), 2400); }   // нарастающий шорох — и обрыв
+    else if (kind === 'glitch') { for (const f of [220, 330, 440]) tone('square', f, f / 6, 0, 1.1, 0.05, 2200); A.burst('white', 900, 0.5, 0.3, 0.5, out); }   // «плёнку зажевало»: тон падает
+    else if (kind === 'hall') { for (const f of [130.8, 155.6, 196, 233.1]) tone('sine', f, f, 0, 6, 0.05, 1500); }   // огромное пространство: тихий широкий аккорд
+    else if (kind === 'base') { for (const f of [261.6, 329.6, 392, 523.3]) tone('triangle', f, f, 0, 3.5, 0.045, 2500); }   // свои: тёплый мажор
+    else if (kind === 'death') { for (const f of [55, 58.3, 77.8, 82.4, 110, 116.5]) tone('sawtooth', f, f * 0.94, 0, 6, 0.08, 900); A.thud(1, out); A.burst('white', 1800, 0.6, 0.5, 1.2, out); tone('sawtooth', 1400, 600, 0.05, 2.5, 0.05, 4000); }
   },
 };
 
@@ -5968,6 +6561,174 @@ const Talk = {
   }
 };
 const RADIO_LINES = ['…семь. Восемь…', 'Бункер, приём. Мы видим вас.', 'Не открывайте, когда мы постучим. Или открывайте. Мы подождём.', 'Здесь лучше. Спускайтесь.', 'Лёша, ты где.', 'Новенький, ты уже здесь был.', '…(детский смех)…', 'Испытание восемь ожидает оператора.'];
+
+/* ================= КРОВЬ: брызги, капли на полу, лужа ================= */
+const Blood = {
+  drops: [], splats: [], pools: [], _tex: null, _mat: null,
+  tex() {
+    if (this._tex) return this._tex;
+    const c = Tex.canvas(128, 128, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) { const x = 64 + rand(-26, 26), y = 64 + rand(-26, 26), r = rand(10, 30), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+      for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,.9)'; const a = rand(0, TAU), d = rand(36, 60); g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rand(2, 5), 0, TAU); g.fill(); }
+    });
+    return this._tex = Tex.make(c);
+  },
+  mat(col = 0x4a0505) { const m = new THREE.MeshStandardMaterial({ color: col, map: this.tex(), transparent: true, depthWrite: false, roughness: 0.15, metalness: 0.1 }); m.polygonOffset = true; m.polygonOffsetFactor = -4; return m; },
+  burst(at, dir, n = 36, sp = 3, col = 0x5a0707) {
+    const pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { pos.set([at.x, at.y, at.z], i * 3); vel.push(new THREE.Vector3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).multiplyScalar(1.3).addScaledVector(dir, sp * rand(0.3, 1)).add(new THREE.Vector3(0, 0.8, 0))); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ color: col, size: 0.05, transparent: true, depthWrite: false });
+    const o = new THREE.Points(g, m); o.frustumCulled = false; Game.scene.add(o); this.drops.push({ o, vel, t: 0, landed: new Uint8Array(n), col });
+  },
+  splat(x, z, r, col = 0x4a0505) {
+    if (this.splats.length > 80) { const old = this.splats.shift(); old.parent && old.parent.remove(old); }
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat(col)); s.rotation.set(-Math.PI / 2, 0, rand(0, TAU)); s.position.set(x, 0.007 + Math.random() * 0.003, z); s.scale.setScalar(r); s.receiveShadow = true;
+    Game.scene.add(s); this.splats.push(s); return s;
+  },
+  pool(x, z, rMax = 0.9) { const s = this.splat(x, z, 0.05, 0x330303); this.pools.push({ s, r: 0.05, rMax }); return s; },
+  update(dt) {
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i], p = d.o.geometry.attributes.position; d.t += dt;
+      for (let k = 0; k < d.vel.length; k++) {
+        if (d.landed[k]) continue; const v = d.vel[k]; v.y -= 9.8 * dt;
+        let y = p.getY(k) + v.y * dt; const x = p.getX(k) + v.x * dt, z = p.getZ(k) + v.z * dt;
+        if (y <= 0.012) { y = 0.012; d.landed[k] = 1; if (Math.random() < 0.35) this.splat(x, z, rand(0.06, 0.2), d.col); }
+        p.setXYZ(k, x, y, z);
+      }
+      p.needsUpdate = true; if (d.t > 1.6) d.o.material.opacity = Math.max(0, 1 - (d.t - 1.6) / 0.6);
+      if (d.t > 2.2) { Game.scene.remove(d.o); d.o.geometry.dispose(); d.o.material.dispose(); this.drops.splice(i, 1); }
+    }
+    for (const pl of this.pools) { if (pl.r < pl.rMax) { pl.r = Math.min(pl.rMax, pl.r + dt * 0.28); pl.s.scale.setScalar(pl.r * 2); } }
+  },
+  clear() { for (const s of this.splats) s.parent && s.parent.remove(s); for (const d of this.drops) Game.scene.remove(d.o); this.splats = []; this.drops = []; this.pools = []; },
+};
+
+/* ================= СМЕРТЬ ОТ ТРЕТЬЕГО ЛИЦА ================= */
+// Когда героя убивают, камера отлетает в сторону — как будто смотришь со стороны: кто напал, как он бьёт, как герой падает.
+// Клик, пробел или Esc — пропустить.
+const _dq = new THREE.Quaternion(), _dv = new THREE.Vector3();
+const DeathCam = {
+  on: false, t: 0, dur: 5.2,
+  start(cause) {
+    const P = Player; if (!P.rig || !P.bones || !P.bones.Hips || ['pit', 'void', 'rot'].includes(cause)) return false;
+    this.cause = cause; this.t = 0; this.on = true; this.hits = 0; this.prevView = P.view; this.skip = false;
+    // кто убил: тот, кто ударил последним (если он рядом), иначе ближайший гнилец
+    let K = null; const la = P.lastAttacker;
+    const near = (p, r = 6) => p && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < r;
+    if (la === Monster && Monster.rig && near(Monster.pos)) K = { kind: 'monster', rig: Monster.rig, pos: Monster.pos.clone() };
+    else if (la && la.rig && la.pos && near(la.pos)) K = { kind: la.kind || (la.vel ? 'moth' : 'rotter'), rig: la.rig, pos: la.pos.clone(), e: la.vel ? null : la, moth: !!la.vel };
+    else if (['гнилец', 'monster'].includes(cause)) { let bd = 4; for (const e of Enemies.list) if (!e.dead) { const d = e.pos.distanceTo(P.pos); if (d < bd) { bd = d; K = { kind: e.kind, rig: e.rig, pos: e.pos.clone(), e }; } } }
+    this.K = K;
+    // герой целиком: снимаем «срез» первого лица, руки на месте, предмет — в руке тела
+    P.view = 'third'; if (P.clip) P.clip.set(new THREE.Vector3(0, 1, 0), 100);
+    for (const n of ['UpperArm_R', 'UpperArm_L']) P.bones[n] && P.bones[n].scale.setScalar(1);
+    P.setHeld(P.hands[P.active]); VM.setVisible(false); if (Phone.obj) Phone.obj.visible = false;
+    const o = P.rig.obj; o.rotation.order = 'YXZ';
+    this.home = P.pos.clone(); this.home.y = 0;
+    // лицом к убийце; убийца — вплотную
+    let face = P.yaw + Math.PI;
+    if (K) {
+      face = Math.atan2(K.pos.x - this.home.x, K.pos.z - this.home.z);
+      const dist = K.kind === 'monster' ? 0.95 : K.moth ? 0.75 : 0.78;
+      K.pos.set(this.home.x + Math.sin(face) * dist, K.moth ? 1.55 : 0, this.home.z + Math.cos(face) * dist);
+      const ko = K.rig.obj; ko.position.copy(K.pos); ko.rotation.set(0, face + Math.PI, 0);
+      if (!K.moth) { const a = K.rig.actions; const clip = a.attack ? 'attack' : a.grab ? 'grab' : a.walk ? 'walk' : 'idle'; K.rig.play(clip, 0.15, clip === 'grab'); if (a[clip] && clip !== 'grab') a[clip].setLoop(THREE.LoopRepeat); if (a[clip]) a[clip].timeScale = clip === 'walk' ? 0.6 : 1; K.rig.mixer.timeScale = 1; }
+      if (K.e) { K.e.swing = 0; K.e.frozen = false; }
+    }
+    this.face = face; this.back = new THREE.Vector3(-Math.sin(face), 0, -Math.cos(face));
+    P.rig.play('idle', 0.2);
+    // камера: сбоку, на расстоянии, где нет стен
+    const mid = this.home.clone().addScaledVector(this.back, -0.35); this.mid = mid;
+    const n = new THREE.Vector3(Math.cos(face), 0, -Math.sin(face)); let best = { s: 1, d: 1.2 };
+    for (const s of [1, -1]) { let d = 3.4; for (let r = 0.4; r <= 3.4; r += 0.2) { const x = mid.x + n.x * s * r, z = mid.z + n.z * s * r; if (P.hitsWall(x, z, 0.22)) { d = r - 0.35; break; } } if (d > best.d) best = { s, d }; }
+    // если с боков тесно — немного сзади-сбоку (по коридору)
+    if (best.d < 1.6) for (const s of [1, -1]) { const dir = n.clone().multiplyScalar(s * 0.55).addScaledVector(this.back, 0.85).normalize(); let d = 3.4; for (let r = 0.4; r <= 3.4; r += 0.2) { if (P.hitsWall(mid.x + dir.x * r, mid.z + dir.z * r, 0.22)) { d = r - 0.35; break; } } if (d > best.d) best = { s, d, dir }; }
+    this.side = best.dir || n.multiplyScalar(best.s); this.dist = Math.max(1.1, best.d);
+    Game.camera.fov = 58; Game.camera.updateProjectionMatrix();
+    $('#hud').hidden = true; $('#touch').hidden = true; $('#letterbox').hidden = false; UI.prompt(null);
+    Cues.sting('death'); Audio2.sting(); if (K) Audio2.growl(K.pos.x, K.pos.z);
+    this.hitAt = K ? (K.moth ? [0.3, 0.9, 1.5] : [0.32, 0.85, 1.35, 2.5, 3.1, 3.7, 4.3]) : [];
+    return true;
+  },
+  scream(x, z) {   // короткий крик героя
+    const A = Audio2; if (!A.ok) return; const c = A.ctx, t = c.currentTime, out = A.at(x, z), o = c.createOscillator(), g = c.createGain();
+    const girl = SETTINGS.hero === 'girl', f0 = girl ? 520 : 300; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.45, t + 0.18); o.frequency.linearRampToValueAtTime(f0 * 0.8, t + 0.9);
+    for (const [ff, q] of [[800, 5], [1250, 7], [2600, 9]]) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; o.connect(bp); bp.connect(g); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0); g.connect(out); o.start(t); o.stop(t + 1.05);
+  },
+  tear(x, z) { const A = Audio2; if (!A.ok) return; const out = A.at(x, z); A.burst('brown', 420, 2.2, 0.9, 0.35, out, 'bandpass'); A.burst('white', 1900, 3, 0.35, 0.18, out, 'bandpass'); setTimeout(() => A.burst('pink', 260, 1.5, 0.6, 0.25, out), 90); A.thud(0.5, out); },
+  update(dt) {
+    const P = Player, K = this.K, o = P.rig.obj, cam = Game.camera; this.t += dt; const t = this.t;
+    if (Input.take('Escape') || Input.take('Attack') || Input.take('Space') || this.skip) return this.finish();
+    const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    // ---- удары: кровь, звук, вспышка ----
+    while (this.hits < this.hitAt.length && t >= this.hitAt[this.hits]) {
+      const i = this.hits++, neck = P.bones.Neck || P.bones.Chest, at = neck ? neck.getWorldPosition(new THREE.Vector3()) : this.home.clone().setY(1.4);
+      if (i >= 3 && P.bones.Chest) P.bones.Chest.getWorldPosition(at);
+      const dir = this.back.clone().add(new THREE.Vector3(rand(-0.6, 0.6), 0.3, rand(-0.6, 0.6))).normalize();
+      Blood.burst(at, dir, i < 3 ? 40 : 26, i < 3 ? 3.2 : 2.2); this.tear(at.x, at.z); this.shake = 1; Gfx.hurtG = 0.7; $('#hurt').style.opacity = 0.8; setTimeout(() => $('#hurt').style.opacity = 0, 260);
+      if (i === 0) this.scream(this.home.x, this.home.z);
+      if (i === 3) Blood.pool(this.home.x + this.back.x * 0.9, this.home.z + this.back.z * 0.9, 1.0);
+      if (K && i % 2 === 0) Audio2.growl(K.pos.x, K.pos.z);
+    }
+    this.shake = Math.max(0, (this.shake || 0) - dt * 3);
+    // ---- герой: закрывается руками — шатается — падает навзничь ----
+    const fall = ss(1.25, 2.05, t), bounce = t > 2.05 ? Math.sin(clamp((t - 2.05) / 0.35, 0, 1) * Math.PI) * 0.06 : 0;
+    P.rig.mixer.update(dt * (fall > 0.5 ? 0.15 : 1));
+    o.position.copy(this.home).addScaledVector(this.back, Math.sin(t * 9) * 0.03 * (1 - fall) + fall * 0.12); o.position.y = fall * 0.11;
+    o.rotation.set(-(fall * 1.5 - bounce) + Math.sin(t * 23) * 0.04 * this.shake * (1 - fall), this.face, Math.sin(t * 7) * 0.05 * (1 - fall));
+    o.updateMatrixWorld(true);
+    const b = P.bones, root = o, V = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+    const def = this.K && !this.K.moth ? ss(0, 0.25, t) * (1 - ss(1.2, 1.7, t)) : ss(0, 0.2, t) * (1 - ss(1.0, 1.4, t));
+    if (def > 0.01 && b.UpperArm_R && b.UpperArm_L) {
+      for (const [n, rest, dir] of [['UpperArm_R', V(-1, 0, 0), V(-0.35, 0.3, 0.88)], ['ForeArm_R', V(-1, 0, 0), V(0.5, 0.78, 0.38)], ['UpperArm_L', V(1, 0, 0), V(0.35, 0.3, 0.88)], ['ForeArm_L', V(1, 0, 0), V(-0.5, 0.78, 0.38)]]) {
+        const bone = b[n]; bone.parent.updateMatrixWorld(true); const qa = boneModelQ(root, bone); setBoneModel(root, bone, qa.slerp(aimBone(rest, dir, V(0, 0, 1), V(0, 1, 0)), def));
+      }
+    }
+    if (b.Head) { b.Head.quaternion.multiply(_dq.setFromAxisAngle(_PX, (this.K && this.K.kind === 'monster' ? -0.45 : -0.15) * (1 - fall) + Math.sin(t * 17) * 0.08 * this.shake)); }
+    if (fall > 0.6 && b.UpperArm_R) {   // лежит: руки раскинуты, пальцы подрагивают
+      const lay = ss(0.6, 1, fall);
+      for (const [n, rest, dir] of [['UpperArm_R', V(-1, 0, 0), V(-0.9, -0.1, 0.4)], ['UpperArm_L', V(1, 0, 0), V(0.95, 0.15, -0.2)]]) { const bone = b[n]; bone.parent.updateMatrixWorld(true); setBoneModel(root, bone, boneModelQ(root, bone).slerp(aimBone(rest, dir, V(0, 0, 1), V(0, 1, 0)), lay)); }
+    }
+    const tw = t > 2.4 ? Math.max(0, Math.sin(t * 19)) * Math.max(0, 1 - (t - 2.4) / 2.5) : 0;
+    poseFingers(b, 'R', 0.4 + tw * 0.8, 0.3); poseFingers(b, 'L', 0.5 + tw * 0.6, 0.3);
+    o.updateMatrixWorld(true);
+    // ---- убийца ----
+    if (K) {
+      const ko = K.rig.obj, chest = this.home.clone().addScaledVector(this.back, 0.85);
+      if (K.moth) {   // моль бьётся в лицо, потом улетает
+        const away = ss(1.6, 3.0, t), hp = this.home.clone().addScaledVector(this.back, -0.45 - away * 4); hp.y = 1.55 + Math.sin(t * 6) * 0.15 + away * 0.8;
+        ko.position.copy(hp); ko.lookAt(this.home.x, 1.5, this.home.z); K.rig.mixer.update(dt * 1.6);
+      } else {
+        const over = ss(1.6, 2.6, t), lean = ss(1.8, 2.8, t);
+        const p = K.pos.clone().lerp(chest.clone().addScaledVector(this.back, K.kind === 'monster' ? -0.55 : -0.3), over); ko.position.set(p.x, 0, p.z);
+        ko.rotation.set(lean * (K.kind === 'monster' ? 0.5 : 0.26), this.face + Math.PI, 0, 'YXZ');
+        K.rig.mixer.update(dt * (t > 2.4 ? 1.4 : 1));
+        if (K.e && K.e.bones && !K.e.z) { K.e.swing = 0.55 * (1 - ((t * 1.8) % 1)); ko.updateMatrixWorld(true); Enemies.pose(K.e); poseFingers(K.e.bones, 'R', 0.9, 0.3, 2); poseFingers(K.e.bones, 'L', 0.9, 0.3, 2); }
+      }
+      ko.updateMatrixWorld(true); Hitbox.update(K.rig);
+    }
+    Hitbox.update(P.rig); Blood.update(dt);
+    // ---- камера: сбоку, медленно подъезжает, опускается к телу; трясётся от ударов ----
+    const push = ss(0, this.dur, t), d = this.dist * (1 - 0.22 * push), orbit = (t - 2) * 0.05;
+    const side = this.side.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), orbit);
+    const target = this.mid.clone().lerp(this.home.clone().addScaledVector(this.back, 0.75), fall); target.y = lerp(1.25, 0.45, fall);
+    const cp = this.mid.clone().addScaledVector(side, d); cp.y = lerp(1.45, 1.05, push);
+    if (P.hitsWall(cp.x, cp.z, 0.15)) cp.lerp(this.mid, 0.4);
+    const n1 = (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.4) * 0.01, sh = this.shake * 0.05;
+    cp.x += n1 + rand(-sh, sh) * 0.3; cp.y += n1 * 0.6 + rand(-sh, sh) * 0.3;
+    cam.position.copy(cp); cam.up.set(0, 1, 0); cam.lookAt(target); cam.rotateZ(Math.sin(t * 0.7) * 0.02 + rand(-sh, sh) * 0.2);
+    $('#blackout').style.opacity = t > this.dur - 0.6 ? 1 : 0;
+    if (t >= this.dur) this.finish();
+  },
+  finish() {
+    if (!this.on) return; this.on = false; const P = Player;
+    P.view = this.prevView || 'first'; $('#letterbox').hidden = true; Game.camera.fov = 72; Game.camera.updateProjectionMatrix();
+    Game.finishOver(this.cause);
+  },
+};
 
 /* ================= ЖИТЕЛИ БУНКЕРА ================= */
 const NPC_DEFS = [
@@ -6244,6 +7005,7 @@ const Game = {
     addEventListener('resize', () => { Gfx.resize(); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
     Input.init(canvas);
     canvas.addEventListener('click', () => { if (this.state === 'play') this.lockPointer(); });
+    addEventListener('pointerdown', () => { if (this.state === 'deathcam' && DeathCam.t > 0.6) DeathCam.skip = true; });
     // касание экрана телефона пальцем (короткое нажатие, без движения)
     let td = null; canvas.addEventListener('pointerdown', e => { td = [e.clientX, e.clientY]; });
     canvas.addEventListener('pointerup', e => { if (td && Math.hypot(e.clientX - td[0], e.clientY - td[1]) < 12 && this.state === 'play') Phone.touchAt(e.clientX, e.clientY); td = null; });
@@ -6290,13 +7052,14 @@ const Game = {
     for (const m of MUSIC) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; $('#sMusic').appendChild(o); }
     $('#sMusic').onchange = e => { SETTINGS.music = e.target.value; saveSettings(); Music.stop(); Music.wait = 0.5; };
     $('#sScare').onchange = e => { SETTINGS.scares = e.target.value; saveSettings(); };
+    $('#sCues').onchange = e => { SETTINGS.cues = e.target.value === '1'; saveSettings(); };
     $('#sQual').onchange = e => { SETTINGS.quality = e.target.value; SETTINGS.dist = QUALITY[SETTINGS.quality].dist; $('#sDist').value = String(SETTINGS.dist); saveSettings(); this.rebuildWorld();
       if (!!Q().hd !== Models.hd) { this.save(); $('#sReset').textContent = 'Перезапуск…'; setTimeout(() => location.reload(), 700); } };   // другие модели — нужна перезагрузка
     $('#sReset').onclick = () => { clearGame(); this.newGame(); $('#mPlay').textContent = 'Играть'; $('#sReset').textContent = 'Сброшено'; };
     $('#pHelp').textContent = IS_TOUCH ? 'Джойстик — идти. «Бег» — включить бег. «Взять» — взять, говорить, крутить вентиль. «Удар» — ударить или использовать то, что в руке. «Рука» — другая рука. «Жук» — бросить жука. «Вид» — от первого или третьего лица.'
-      : 'WASD — идти · Shift — бег · Мышь — смотреть · ЛКМ — удар или использовать предмет в руке · E — взять / говорить / вентиль · F — фонарик · X — другая рука · Q — бросить жука · V — вид от 1-го / 3-го лица · Tab — сумка · P — телефон · H — показать хитбоксы';
+      : 'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · Мышь — смотреть · ЛКМ — удар или использовать предмет в руке · E — взять / говорить / вентиль · F — фонарик · X — другая рука · Q — бросить жука · V — вид от 1-го / 3-го лица · Tab — сумка · P — телефон (ПКМ — поднести ближе) · H — показать хитбоксы';
   },
-  openSettings() { $('#sMusic').value = SETTINGS.music || 'shuffle'; $('#sScare').value = SETTINGS.scares || 'all'; $('#sVoice').value = SETTINGS.voices ? '1' : '0'; $('#sVhs').value = SETTINGS.vhs ? '1' : '0'; $('#sQual').value = SETTINGS.quality; $('#sDiff').value = SETTINGS.diff; $('#sSens').value = SETTINGS.sens; $('#sVol').value = SETTINGS.vol; $('#sDist').value = String(SETTINGS.dist); $('#sReset').textContent = 'Сбросить'; this.show('setScr'); },
+  openSettings() { $('#sCues').value = SETTINGS.cues === false ? '0' : '1'; $('#sMusic').value = SETTINGS.music || 'shuffle'; $('#sScare').value = SETTINGS.scares || 'all'; $('#sVoice').value = SETTINGS.voices ? '1' : '0'; $('#sVhs').value = SETTINGS.vhs ? '1' : '0'; $('#sQual').value = SETTINGS.quality; $('#sDiff').value = SETTINGS.diff; $('#sSens').value = SETTINGS.sens; $('#sVol').value = SETTINGS.vol; $('#sDist').value = String(SETTINGS.dist); $('#sReset').textContent = 'Сбросить'; this.show('setScr'); },
   renderCodex() {
     const box = $('#codexBody'); box.innerHTML = '<h2>Кодекс</h2>';
     for (const [id, [t, txt]] of Object.entries(CODEX)) { const d = document.createElement('div'); const b = document.createElement('b'); const p = document.createElement('p');
@@ -6325,7 +7088,7 @@ const Game = {
   },
   newGame() {
     clearGame(); this.loaded = false; this.introDone = false; this.started = true;
-    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset();
+    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); $('#letterbox').hidden = true;
     this.time = 0; this.kills = 0; this.day = 1; World.anomalyBoost = 0; World.picked.clear(); this.endedHeart = false;
     Talk.flags = new Set(); Liminal.said = new Set(); PC.unlocked = false; PC.read = new Set(); Phone.msgs = []; Phone.notes = Phone.notes.filter(n => n.id === 'start'); Phone.badge = 0; Phone.open = false;
     if (Fall.active) Fall.active = false;
@@ -6354,7 +7117,19 @@ const Game = {
   pause() { if (this.state !== 'play') return; this.state = 'pause'; this.unlockPointer(); this.show('pauseScr'); this.save(); },
   resume() { this.state = 'play'; this.show(null); this.lockPointer(); },
   over(cause) {
-    if (this.state === 'dead') return; this.state = 'dead'; Player.dead = true; this.unlockPointer(); clearGame();
+    if (this.state === 'dead' || this.state === 'deathcam') return; Player.dead = true; this.unlockPointer(); clearGame();
+    if (this.panel) this.closePanel();
+    // смерть от третьего лица: камера сбоку, видно, кто и как убил
+    try { if (DeathCam.start(cause)) { this.state = 'deathcam'; return; } } catch (e) { console.warn(e); }
+    this.finishOver(cause);
+  },
+  // хитбоксы всех: герой (от третьего лица и в сцене смерти), он, гнильцы, жители, кот, огромные моли, щупальце из стены
+  drawHit(P) {
+    if (Hitbox.debug) Hitbox.drawDebug(this.scene, [P.view !== 'first' || this.state === 'deathcam' ? P.rig : null, Monster.near && Monster.rig, ...Enemies.list.map(e => e.rig), ...NPC.list.map(n => n.rig), Cat.rig, ...BigMoths.list.map(m => m.rig), WallGrab.a && WallGrab.a.rig, DeathCam.on && DeathCam.K && DeathCam.K.rig].filter(Boolean));
+    else if (Hitbox.debugGroup && Hitbox.debugGroup.visible) Hitbox.drawDebug(this.scene, []);
+  },
+  finishOver(cause) {
+    this.state = 'dead'; Player.dead = true;
     const [t, txt] = DEATH[cause] || ['ТЫ УМЕР', 'Комнаты забрали ещё одного.'];
     $('#blackout').style.opacity = 1;
     setTimeout(() => { $('#deadTitle').textContent = t; $('#deadText').textContent = txt + ' Прожито дней: ' + this.day + '. Гнильцов: ' + this.kills + '.'; this.show('deadScr'); $('#blackout').style.opacity = 0; }, 900);
@@ -6485,14 +7260,16 @@ const Game = {
     if (this.state === 'play' && Fall.active) {   // падение в колодец: только камера и этажи
       Fall.update(dt, P); Audio2.ok && Audio2.listen(cam); Gfx.update(dt, null); Gfx.render(); Input.endFrame(); return;
     }
+    if (this.state === 'deathcam') { DeathCam.update(dt); this.drawHit(P); Audio2.ok && Audio2.listen(cam); Gfx.update(dt, null); Gfx.render(); Input.endFrame(); return; }
     if (this.state === 'play') {
       P.update(dt); if (Fall.active) { Gfx.render(); Input.endFrame(); return; }
+      if (P.dead && P.lookAt) { const m = new THREE.Matrix4().lookAt(cam.position, P.lookAt, new THREE.Vector3(0, 1, 0)); cam.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), Math.min(1, dt * 8)); }
       Liminal.update(dt, P);
       World.update(P.pos.x, P.pos.z, this.scene);
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
       Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
-      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Ambience.update(dt, P);
+      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -6509,15 +7286,14 @@ const Game = {
     } else if (this.state === 'dead' && P.lookAt) {   // смотрим ему в лицо
       Monster.update(dt, P); const m = new THREE.Matrix4().lookAt(cam.position, P.lookAt, new THREE.Vector3(0, 1, 0)); cam.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), Math.min(1, dt * 8));
     }
-    if (Hitbox.debug) Hitbox.drawDebug(this.scene, [P.rig, Monster.near && Monster.rig, ...Enemies.list.map(e => e.rig), ...NPC.list.map(n => n.rig)].filter(Boolean));
-    else if (Hitbox.debugGroup && Hitbox.debugGroup.children.length) Hitbox.drawDebug(this.scene, []);
+    this.drawHit(P);
     Audio2.ok && Audio2.listen(cam);
     Gfx.light = this.hemi.intensity; Gfx.update(dt, this.state === 'play' ? P : null);
     if (this.panel !== 'pc') Gfx.render();   // за компьютером 3D-картинку не рисуем — экран закрыт
     Input.endFrame();
   }
 };
-window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab };
+window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2 };
 Game.init();
 
 </script>
