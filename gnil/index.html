@@ -1267,7 +1267,7 @@ const Halls = {
       }
       const ring = []; for (const [w, d, x, z] of [[8.6, 0.3, 0, -4.15], [8.6, 0.3, 0, 4.15], [0.3, 8, -4.15, 0], [0.3, 8, 4.15, 0]]) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate(I.cx + x, 0.004, I.cz + z); ring.push(g); }
       conc.push(...ring);
-      group.userData.bigPit = [I.cx, I.cz];
+      group.userData.bigPit = [I.cx, I.cz]; Tentacles.shaft(group, I.cx, I.cz, 0, st.li);
     }
     // монолит: дом без дверей посреди зала, окна изредка горят
     if (I.mono && inChunk(I.mono[0], I.mono[1])) { const g = new THREE.BoxGeometry(7, 11.5, 7); g.translate(I.mono[0], 5.75, I.mono[1]); const m = new THREE.Mesh(g, M.mono); m.castShadow = m.receiveShadow = true; group.add(m); }
@@ -1323,6 +1323,74 @@ const Halls = {
     }
     const cx = Math.floor(P.pos.x / CELL), cz = Math.floor(P.pos.z / CELL);
     if (World.hall(cx, cz) && !Talk.has('saw_hall')) { Talk.flag('saw_hall'); Game.achieve('hall'); Game.unlock('halls'); UI.toast('Гигантский зал', 2500); UI.msg('Потолок теряется в темноте. Колонны — как ноги чего-то огромного. Посередине — дыра, и из неё тянет теплом.'); }
+  }
+};
+
+/* ================= ЩУПАЛЬЦА: поднимаются из гигантских колодцев и свисают из дыр в потолке; подойдёшь — хлестнут ================= */
+// модель лежит вдоль X: основание (толстое) на +X, кончик на −X. Колышутся в шейдере (кончик сильнее), хлещут — поворотом вокруг основания.
+const Tentacles = {
+  mat: null,
+  material() {
+    if (this.mat) return this.mat; let src = null; Models.gltf.tentacle.scene.traverse(o => { if (o.isMesh && !src) src = o.material; });
+    const m = this.mat = src.clone(); m.roughness = 0.35; m.metalness = 0.1; m.color = new THREE.Color(0x9a8a8e); if ('emissive' in m) m.emissive = new THREE.Color(0x120406);
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uTime = World.uniforms.uTime;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float tt = clamp((0.49 - position.x) / 0.98, 0.0, 1.0), ph = modelMatrix[3].x * 0.37 + modelMatrix[3].z * 0.53 + modelMatrix[3].y * 0.2, w = tt * tt;
+        transformed.y += sin(uTime * 1.3 + tt * 4.0 + ph) * w * 0.16 + sin(uTime * 3.1 + tt * 9.0 + ph) * w * 0.02;
+        transformed.z += cos(uTime * 0.9 + tt * 3.1 + ph * 1.7) * w * 0.16;`);
+    };
+    m.customProgramCacheKey = () => 'tentacle'; return m;
+  },
+  // щупальце: опора в основании; up = +1 растёт вверх, −1 свисает вниз
+  make(len, thick, up) {
+    const mat = this.material(), m = Models.instance('tentacle'); m.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.frustumCulled = false; } });
+    const inner = new THREE.Group(); m.scale.set(len / 0.98, thick, thick); m.position.x = -0.49 * len / 0.98; inner.add(m); inner.rotation.z = up > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const pivot = new THREE.Group(); pivot.add(inner); return pivot;
+  },
+  // из колодца гигантского зала: 3–5 штук у стенок шахты
+  shaft(group, cx, cz, seed, li) {
+    if (!Models.ready.tentacle) return; const r = k => hash(Math.round(cx), Math.round(cz), 900 + k);
+    if (r(0) > (li >= 2 ? 0.85 : 0.45)) return;
+    const n = 3 + Math.floor(r(1) * 3), list = group.userData.tentacles || (group.userData.tentacles = []);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + r(2 + i) * 0.8, x = cx + Math.cos(a) * 2.4, z = cz + Math.sin(a) * 2.4, len = 10 + r(10 + i) * 5;
+      const p = this.make(len, 5 + r(20 + i) * 2.5, 1); p.position.set(x, -6.5, z); p.userData.rest = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), 0.12 + r(30 + i) * 0.15);
+      p.quaternion.copy(p.userData.rest); group.add(p);
+      list.push({ p, x, z, up: 1, len, reach: 8.5, cd: rand(2, 5), lashT: 0, base: -6.5 });
+    }
+  },
+  // свисает из дыры в потолке (глубокие уровни)
+  ceiling(group, x, z, seed) {
+    if (!Models.ready.tentacle) return; const len = 2.1 + seed * 0.6, p = this.make(len, 1.5 + seed * 0.5, -1); p.position.set(x, WALL_H + 0.25, z); p.userData.rest = new THREE.Quaternion(); group.add(p);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), this._hm || (this._hm = new THREE.MeshBasicMaterial({ color: 0x030202 }))); hole.rotation.x = Math.PI / 2; hole.position.set(x, WALL_H - 0.004, z); group.add(hole);
+    (group.userData.tentacles || (group.userData.tentacles = [])).push({ p, x, z, up: -1, len, reach: 1.7, cd: rand(1, 3), lashT: 0, base: WALL_H });
+  },
+  lashSound(x, z) { if (!Audio2.ok) return; const out = Audio2.at(x, z); Audio2.burst('pink', 700, 1.4, 0.9, 0.35, out, 'bandpass'); Audio2.burst('white', 2200, 2, 0.35, 0.12, out, 'bandpass'); Audio2.thud(0.6, out); },
+  _q: new THREE.Quaternion(), _a: new THREE.Vector3(),
+  update(dt, P) {
+    if (P.dead || P.inBunker) return;
+    for (const g of World.chunks.values()) for (const t of g.userData.tentacles || []) {
+      const dx = P.pos.x - t.x, dz = P.pos.z - t.z, d = Math.hypot(dx, dz); t.cd -= dt;
+      if (d > 30 && t.lashT <= 0) continue;
+      if (t.lashT <= 0 && t.cd <= 0 && d < t.reach) {   // замах
+        t.lashT = 0.9; t.cd = rand(3.5, 6.5); t.ux = dx / (d || 1); t.uz = dz / (d || 1); t.hit = false;
+        t.amp = t.up > 0 ? clamp(Math.asin(Math.min(1, (d + 0.5) / t.len)) + 0.15, 0.35, 1.25) : 0.9;
+        if (!Talk.has('tentacle')) { Talk.flag('tentacle'); UI.msg(t.up > 0 ? 'Из колодца поднялось щупальце. Толщиной с человека.' : 'С потолка свисает что-то тёмное и мокрое. Оно шевельнулось.', 'danger'); }
+      }
+      if (t.lashT > 0) {
+        t.lashT -= dt; const k = 1 - t.lashT / 0.9, s = k < 0.35 ? -0.35 * Math.sin(k / 0.35 * Math.PI / 2) : Math.sin(Math.min(1, (k - 0.35) / 0.3) * Math.PI / 2) * (1 - Math.max(0, (k - 0.7) / 0.3));   // назад — удар — обратно
+        const ang = s * t.amp * (t.up > 0 ? 1 : -1);
+        this._a.set(t.uz, 0, -t.ux).normalize(); this._q.setFromAxisAngle(this._a, ang); t.p.quaternion.copy(t.p.userData.rest).premultiply(this._q);
+        if (!t.hit && k > 0.5) { t.hit = true; this.lashSound(t.x + t.ux * 2, t.z + t.uz * 2);
+          if (Math.hypot(P.pos.x - t.x, P.pos.z - t.z) < t.reach + 0.6 && !P.rotter) {
+            P.damage(1, 'щупальце'); P.addInfection(4); P.slowT = 1.2; Gfx.hurtG = 0.7;
+            const L = Math.hypot(P.pos.x - t.x, P.pos.z - t.z) || 1, nx = P.pos.x + (P.pos.x - t.x) / L * 1.2, nz = P.pos.z + (P.pos.z - t.z) / L * 1.2; if (!P.hitsWall(nx, nz, 0.3) && !World.pitAt(nx, nz, 0)) P.pos.set(nx, 0, nz);
+            UI.msg('Щупальце хлестнуло тебя (−1 и заражение)', 'danger');
+          } }
+        if (t.lashT <= 0) t.p.quaternion.copy(t.p.userData.rest);
+      }
+    }
   }
 };
 
@@ -1803,9 +1871,10 @@ const ITEMS = {
   bandage: { name: 'Пластырь', kind: 'heal', hp: 1, color: 0xd8b48c },
   cigar: { name: 'Сигара', kind: 'trade', color: 0x6b4426 },
   almond: { name: 'Миндальная вода', kind: 'drink', water: 60, inf: -6, color: 0xdff4ff },
+  torch: { name: 'Фонарик', kind: 'light', color: 0x4a4430 },
 };
 const ITEM_TABLE = [['can', 28], ['water', 28], ['bug', 14], ['iron', 14], ['bone', 6], ['pills', 4], ['battery', 5], ['knife', 3], ['pack', 1.2], ['work', 1.2], ['hazmat', 0.8], ['rebar', 0.6],
-  ['ammo', 4], ['bandage', 5], ['cigar', 1.5], ['glock', 0.35]];
+  ['ammo', 4], ['bandage', 5], ['cigar', 1.5], ['glock', 0.35], ['torch', 1.6]];
 function rollItem(h) {
   let tot = ITEM_TABLE.reduce((a, b) => a + b[1], 0), x = h * tot;
   for (const [id, w] of ITEM_TABLE) { if ((x -= w) <= 0) return id; } return 'can';
@@ -1859,6 +1928,7 @@ const Props = {
     if (id === 'water' && Models.ready.bottle) { const b = Models.instance('bottle'); b.rotation.z = Math.PI / 2; b.position.x = 0.15; b.position.y = 0.05; return onFloor(b); }
     if (id === 'pack' && Models.ready.pack) { const p = Models.instance('pack'); p.scale.setScalar(0.85); return onFloor(p); }
     if (id === 'rebar' && Models.ready.rebar) return onFloor(Models.instance('rebar'));
+    if (id === 'torch' && Models.ready.torch) { const t = this.torchMesh(); t.rotation.y = 0.6; t.position.y = 0.11; return onFloor(t); }
     // новые модели: банка тушёнки, пластырь, сигара, пистолет, коробка патронов
     if (id === 'can' && Models.ready.stew) return onFloor(Models.instance('stew'));
     if (id === 'bandage' && Models.ready.bandage) { const b = Models.instance('bandage'); b.scale.setScalar(1.3); return onFloor(b); }
@@ -1894,6 +1964,17 @@ const Props = {
     const m = new THREE.MeshLambertMaterial({ color: it.color, emissive: it.color, emissiveIntensity: 0.25 });
     const mesh = new THREE.Mesh(g, m); if (id === 'rebar') mesh.rotation.z = Math.PI / 2;
     return mesh;
+  },
+  // фонарик: старый, оливковый, с кольцом на хвосте. Модель снята с руками — где были пальцы, корпус пустой; внутрь вставлен сплошной «сердечник»
+  torchMesh() {
+    const g = new THREE.Group(), m = Models.instance('torch'); g.add(m);
+    const core = this._tcm || (this._tcm = new THREE.MeshStandardMaterial({ color: 0x3b3626, roughness: 0.55, metalness: 0.15 }));
+    const body = new THREE.CylinderGeometry(0.052, 0.052, 0.39, 18); body.rotateX(Math.PI / 2); body.translate(-0.031, 0.052, -0.135);
+    const neck = new THREE.CylinderGeometry(0.098, 0.052, 0.1, 18); neck.rotateX(Math.PI / 2); neck.translate(-0.031, 0.052, -0.38);
+    const head = new THREE.CylinderGeometry(0.1, 0.1, 0.07, 18); head.rotateX(Math.PI / 2); head.translate(-0.031, 0.052, -0.455);
+    g.add(new THREE.Mesh(mergeGeometries([body, neck, head]), core));
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({ color: 0x8a8670 })); lens.rotation.y = Math.PI; lens.position.set(-0.031, 0.052, -0.492); g.add(lens); g.userData.lens = lens;
+    g.scale.setScalar(0.45); return g;
   },
   spawnCell(group, cx, cz, st, rot) {
     const X = cx * CELL, Z = cz * CELL, key = cx + ',' + cz;
@@ -2079,7 +2160,7 @@ const BunkerLife = {
 /* ================= МОДЕЛИ ================= */
 const MODEL_FILES = { monster: 'monster', man: 'man', scientist: 'scientist', worker: 'worker', soldier: 'soldier', door: 'door', shelf: 'shelf', plant: 'plant', eyewall: 'eyewall', moth: 'moth', bottle: 'bottle', pack: 'pack', beetle: 'beetle',
   bones: 'bones', locker: 'locker', rebar: 'rebar', barrier: 'barrier',
-  hands: 'hands', cat: 'cat', glock: 'glock', crates: 'crates', rack: 'rack', hazsuit: 'hazmat', stew: 'stew', bandage: 'bandage', cigar: 'cigar', humanoid: 'humanoid', crawler: 'crawler', woman: 'woman', phone: 'phone' };
+  hands: 'hands', cat: 'cat', glock: 'glock', crates: 'crates', rack: 'rack', hazsuit: 'hazmat', stew: 'stew', bandage: 'bandage', cigar: 'cigar', humanoid: 'humanoid', crawler: 'crawler', woman: 'woman', phone: 'phone', torch: 'flash', ghosthand: 'ghosthand', tentacle: 'tentacle' };
 const TEX_FILES = { floor: 'concrete_floor.jpg', floorN: 'concrete_floor_n.jpg', wall: 'concrete_wall.jpg', wallN: 'concrete_wall_n.jpg' };
 const ASSET_EXT = '.glb';   // на странице Claude — текст base64; в версии для сайта — обычные .glb
 function b64bytes(s) {   // быстрое чтение base64 в байты
@@ -2093,7 +2174,7 @@ const Models = {
   gltf: {}, ready: {}, tex: {},
   async load(onProgress) {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const names = Object.keys(MODEL_FILES); let done = 0;
-    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant', 'hands', 'cat', 'glock', 'crates', 'rack', 'hazsuit', 'humanoid', 'crawler', 'woman', 'phone'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
+    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant', 'hands', 'cat', 'glock', 'crates', 'rack', 'hazsuit', 'humanoid', 'crawler', 'woman', 'phone', 'torch', 'ghosthand', 'tentacle'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
     this.hd = !!Q().hd;
     const tl = new THREE.TextureLoader();
     await Promise.all(Object.entries(TEX_FILES).map(async ([k, f]) => { try { const t = await tl.loadAsync('assets/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!k.endsWith('N')) t.colorSpace = THREE.SRGBColorSpace; this.tex[k] = t; } catch (e) { console.warn('texture', f, e); } }));
@@ -2957,7 +3038,7 @@ const Player = {
   capacity() { return (this.pack ? ITEMS.pack.slots : 0) + (this.suit ? ITEMS[this.suit].slots : 0); },
   headY() { return this.collapsed ? 0.35 : 1.65; },
   reset() {
-    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, null], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0, ammo: 0, catDay: 0, rotter: SETTINGS.hero === 'rotter', stage: 0, slowT: 0 });
+    Object.assign(this, { hp: 6, water: 100, food: 100, inf: 0, stamina: 1, battery: 100, hands: [null, null], active: 1, bag: [], suit: null, pack: false, collapsed: false, dead: false, light: false, walked: 0, ammo: 0, catDay: 0, rotter: SETTINGS.hero === 'rotter', stage: 0, slowT: 0, torchBat: 100, torchOn: false });
     this.pos.set(2, 0, 2); this.yaw = 0; this.pitch = 0;
     $('#mask').style.opacity = 0; $('#maskglass').style.opacity = 0; Audio2.breath(false);
   },
@@ -2973,6 +3054,7 @@ const Player = {
     else if (id === 'water' && Models.ready.bottle) { m = Models.instance('bottle'); m.rotation.x = Math.PI / 2; m.position.z = -0.13; }
     else if (id === 'bug' && Models.ready.beetle) { m = Models.instance('beetle'); m.scale.setScalar(2.5); m.position.set(0, 0.03, 0); }
     else if (id === 'pack' && Models.ready.pack) { m = Models.instance('pack'); m.scale.setScalar(0.55); m.rotation.x = Math.PI; m.position.y = -0.02; }
+    else if (id === 'torch' && Models.ready.torch) { const t = Props.torchMesh(); t.rotation.y = Math.PI; t.position.set(0.014, -0.024, -0.075); m = new THREE.Group(); m.add(t); this.torchLens = t.userData.lens; }
     else {
       m = Props.itemMesh(id);
       if (['can', 'pills', 'battery'].includes(id)) m.rotation.x = Math.PI / 2;
@@ -3017,7 +3099,8 @@ const Player = {
     if (!this.rotter) { this.water = clamp(this.water - DRAIN * dt, 0, 100); this.food = clamp(this.food - DRAIN * dt, 0, 100); }
     else { this.water = this.food = 100; this.inf = 100; }
     if (World.rot(this.pos.x, this.pos.z) > 0.5) this.addInfection(0.03 * dt);
-    this.battery = clamp(this.battery - (this.light ? dt / 6 : 0), 0, 100); if (this.battery <= 0 && this.light) this.toggleLight(false);
+    if (this.torchOn && this.light && this.heldId === 'torch') { this.torchBat = Math.max(0, (this.torchBat ?? 100) - dt * 0.17); if (this.torchBat <= 0) { this.toggleLight(false); UI.msg('Фонарик мигнул и погас. Батарейка села.'); } }
+    else { this.battery = clamp(this.battery - (this.light ? dt / 6 : 0), 0, 100); if (this.battery <= 0 && this.light) this.toggleLight(false); }
     this.regenT += dt; if (this.regenT > 90) { this.regenT = 0; if (this.water > 40 && this.food > 40 && this.inf < 60 && this.hp < this.maxHp) { this.hp++; UI.msg('Немного полегчало (+1 здоровье)'); } }
     if (this.inf >= 100 && !this.rotter) return this.becomeRotter();
     this.stages(dt);
@@ -3064,6 +3147,7 @@ const Player = {
     if (this.beam) { this.beam.visible = this.light && !!Q().hd && this.view === 'first'; this.beam.material.uniforms.uOp.value = 0.006 + 0.008 * (1 - clamp(Game.hemi ? Game.hemi.intensity : 0.5, 0, 1)); }
     // фонарь — перед руками: руки в его конус не попадают (иначе засвечены) и видны силуэтом на фоне света
     const vmOn = this.view === 'first' && VM.ready; this.flash.position.set(vmOn ? 0.16 : 0.22, vmOn ? -0.16 : -0.2, vmOn ? -0.5 : 0);
+    if (this.torchOn && this.heldId !== 'torch') { this.torchOn = false; if (this.light) { this.light = false; this.lightCfg(); } }   // фонарик убрали — он гаснет
     this.actions();
     Game.achieveCheck();
   },
@@ -3140,8 +3224,18 @@ const Player = {
     if (this.hp <= 0) Game.over(from);
   },
   toggleLight(on = !this.light) {
+    if (this.heldId === 'torch') {   // в руке фонарик — светит он: ярче, дальше, у́же; у него своя батарейка
+      if (on && (this.torchBat ?? 100) <= 0) { UI.msg('Фонарик сел. Вставь батарейку (держи фонарик и используй батарейку из сумки).'); return; }
+      this.torchOn = on; this.light = on; Audio2.click(); this.lightCfg(); return;
+    }
     if (on && this.battery <= 0) { UI.msg('Телефон разряжен. Зарядка — в бункере у розеток или батарейкой.'); return; }
-    this.light = on; this.flash.intensity = on ? 36 : 0;
+    this.torchOn = false; this.light = on; this.lightCfg();
+  },
+  lightCfg() {
+    const t = this.torchOn && this.heldId === 'torch';
+    this.flash.intensity = this.light ? (t ? 78 : 36) : 0; this.flash.distance = t ? 44 : 26; this.flash.angle = t ? 0.3 : 0.45; this.flash.penumbra = t ? 0.35 : 0.5;
+    if (this.torchLens) this.torchLens.material.color.setHex(t && this.light ? 0xfff4d0 : 0x8a8670);
+    if (this.torchLens && t && this.light) this.torchLens.material.color.multiplyScalar(2.2);
   },
   // взаимодействие: ближайшее перед собой
   interactable() {
@@ -3244,6 +3338,7 @@ const Player = {
     else if (it.kind === 'drink') { this.water = Math.min(100, this.water + it.water); if (it.inf) this.inf = Math.max(0, this.inf + it.inf); Audio2.gulp(); UI.msg(id === 'almond' ? 'Миндальная вода: прохладная, сладкая (+' + it.water + ' воды, гниль отступила)' : 'Выпил воду (+' + it.water + ' воды)'); }
     else if (it.kind === 'med') { this.inf = Math.max(0, this.inf + it.inf); UI.msg('Таблетки: гниль отступила (' + it.inf + ')'); }
     else if (it.kind === 'heal') { if (this.hp >= this.maxHp) { UI.msg('Ты цел — пластырь пока не нужен.'); return false; } this.hp = Math.min(this.maxHp, this.hp + it.hp); UI.msg('Заклеил рану пластырем (+1 здоровье)'); Audio2.zip && Audio2.burst('white', 2500, 2, 0.08, 0.2, Audio2.dry, 'bandpass'); }
+    else if (it.kind === 'charge' && this.heldId === 'torch' && (this.torchBat ?? 100) < 100) { this.torchBat = 100; UI.msg('Новая батарейка в фонарике (100%)'); Audio2.click(); }
     else if (it.kind === 'charge') { this.battery = Math.min(100, this.battery + it.charge); UI.msg('Телефон заряжен (+' + it.charge + '%)'); }
     else if (it.kind === 'suit') return this.wear(id);
     else if (it.kind === 'pack') { this.pack = true; UI.msg('Рюкзак надет: +10 мест'); }
@@ -3282,6 +3377,7 @@ const Player = {
     if (Cat.mode === 'held') { UI.msg('Руки заняты — на руках Рыжик. Посади его на плечо или на пол (E).'); return; }
     const id = this.hands[this.active], it = id && ITEMS[id];
     if (it && it.kind === 'throw') return this.throwBug();
+    if (it && it.kind === 'light') return this.toggleLight();
     if (it && ['food', 'drink', 'med', 'charge', 'suit', 'pack', 'heal'].includes(it.kind)) return this.consume(id, this.active);
     if (this.attackCd > 0) return;
     if (it && it.kind === 'gun') return this.shoot(it);
@@ -4791,6 +4887,7 @@ const Props2 = {
     if (east && h(2) < (L.toilets || 0.006) * 1.4 + 0.005) this.sink(group, cx, cz, X, Z, key, li);
     else if (h(3) < (L.pcs || 0.004)) { this.desk(group, cx, cz, X, Z, key, li, h(4)); return true; }
     if (li >= 1 && Models.ready.cat && h(5) < 0.0025 + li * 0.0012) this.cat(group, cx, cz, X, Z, li, h(6));
+    if (li >= 2 && h(10) < 0.004 + (li - 2) * 0.003) Tentacles.ceiling(group, X + 1 + h(11) * 2, Z + 1 + h(12) * 2, h(13));   // щупальце из дыры в потолке
     if (li >= 3 && h(8) < 0.003 + (li - 3) * 0.002) { Halls.pile(group, X + 2, Z + 2, h(9), 0); Props.addBox(cx, cz, [X + 1.2, X + 2.8, Z + 1.2, Z + 2.8]); return true; }
     return false;
   },
@@ -4997,10 +5094,38 @@ const Scare = {
       Liminal.blackT = 1.3; Audio2.flickerSound();
       setTimeout(() => { if (P.dead) return; const p = this.front(5); this.ghost('crawler', 0x8a867a, ob => { ob.position.set(p.x, 0, p.z); ob.rotation.y = p.yaw; }, 1.3); setTimeout(() => { Liminal.blackT = 0.25; }, 1100); }, 1300);
     }
-    else if (kind === 'hand') { this.init(); this.handT = 1.8; this.el.style.display = 'block'; this.breath(); }
+    else if (kind === 'hand') { this.handT = 2.2; if (!this.hand3d()) { this.init(); this.el.style.display = 'block'; } this.breath(); }
     return true;
   },
-  // рука на плече (рисуется поверх экрана): длинные серые пальцы с тёмными ногтями
+  // рука на плече в 3D: копия модели рук, серо-зелёная, правой руки нет; заходит из-за спины, пальцы сжимают плечо
+  hand3d() {
+    if (this._h3) return this._h3; if (!Game.camera) return null;
+    if (Models.ready.ghosthand) {   // настоящая модель расслабленной кисти: бледная, мёртвая; пальцы смотрят вперёд, ладонь вниз
+      const m = Models.instance('ghosthand'), root = new THREE.Group(), inner = new THREE.Group();
+      m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 2; o.material = o.material.clone(); o.material.map = null; o.material.color = new THREE.Color(0xb3b7a6); o.material.roughness = 0.7; o.material.metalness = 0; o.material.emissive = new THREE.Color(0x14160f); } });
+      m.position.set(-0.227, 0.025, -0.09); inner.add(m); inner.scale.setScalar(0.5); root.add(inner); root.visible = false; Game.camera.add(root);
+      return this._h3 = { root, model: true };
+    }
+    if (!Models.ready.hands) return null;
+    const o = SkeletonUtils.clone(Models.gltf.hands.scene), root = new THREE.Group(), b = {};
+    root.scale.setScalar(VM.S * 1.15); root.add(o); root.visible = false; Game.camera.add(root);
+    o.traverse(m => { if (m.isBone) b[m.name] = m; if (m.isMesh) { m.frustumCulled = false; m.renderOrder = 2; m.material = m.material.clone(); m.material.map = null; m.material.color = new THREE.Color(0xa9ad9c); m.material.roughness = 0.75; m.material.metalness = 0; if ('emissive' in m.material) { m.material.emissive = new THREE.Color(0x121410); } } });
+    if (b.Arm_R) b.Arm_R.scale.setScalar(0.0001);   // только левая рука — чужая
+    return this._h3 = { root, b };
+  },
+  poseHand3d(k, grip) {
+    const H = this._h3; if (!H) return; H.root.visible = k > 0.01; if (!H.root.visible) return;
+    if (H.model) {   // кисть заходит из-за левого плеча и ложится на него; пальцы чуть сжимаются (наклоном)
+      H.root.position.set(lerp(-0.45, -0.22, k), lerp(-0.2, -0.16, k) + Math.sin(performance.now() / 170) * 0.002, lerp(0.1, -0.32, k));
+      H.root.rotation.set(-0.38 - grip * 0.2, -0.3, 0.28, 'YXZ'); return;
+    }
+    const hb = (f, p) => { const Y = new THREE.Vector3(...f).normalize(), Z0 = new THREE.Vector3(...p), Z = Z0.sub(Y.clone().multiplyScalar(Z0.dot(Y))).normalize(), X = Y.clone().cross(Z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); };
+    // запястье — за плечом, пальцы ложатся вперёд и вниз, ладонью на плечо
+    const w = new THREE.Vector3(lerp(-0.36, -0.2, k), lerp(-0.1, -0.06, k) + Math.sin(performance.now() / 180) * 0.002, lerp(0.05, -0.15, k));
+    const q = hb([0.35, -0.3 - grip * 0.12, -1], [0.05, -1, -0.3]);
+    const ctx = { b: H.b, root: H.root }; VM.arm.call(ctx, 'L', w, q, 0.05); VM.fingers.call(ctx, 'L', 0.12 + grip * 0.5, 0.3, 0.1 + grip * 0.45, 1.6);
+  },
+  // рука на плече (рисуется поверх экрана): длинные серые пальцы с тёмными ногтями — запасной вариант, если нет модели рук
   drawHand(g, w, h, k) {
     const s = h / 900, x0 = -260 * s + k * 230 * s, y0 = h - 120 * s;
     g.save(); g.translate(x0, y0); g.rotate(-0.35); g.scale(s, s);
@@ -5013,13 +5138,15 @@ const Scare = {
   update(dt, P) {
     // привидения
     for (let i = this.shows.length - 1; i >= 0; i--) { const s = this.shows[i]; s.t += dt; s.rig.mixer.update(dt); if (s.tick) s.tick(s, dt); if (s.t > s.life) { Game.scene.remove(s.rig.obj); this.shows.splice(i, 1); } }
+    // рука на плече (3D)
+    if (this._h3) { if (this.handT > 0) { const k = Math.min(1, (2.2 - this.handT) / 0.4) * Math.min(1, this.handT / 0.35), grip = Math.min(1, Math.max(0, (2.2 - this.handT - 0.3) / 0.6)); this.poseHand3d(k, grip); this.handT -= dt; } else this._h3.root.visible = false; }
     // вспышка лица и рука на плече
-    if (this.el && (this.flashT > 0 || this.handT > 0)) {
+    if (this.el && (this.flashT > 0 || (this.handT > 0 && !this._h3))) {
       const c = this.el, g = this.g; if (c.width !== innerWidth) { c.width = innerWidth; c.height = innerHeight; }
       g.clearRect(0, 0, c.width, c.height);
       if (this.flashT > 0) { this.flashT -= dt; const f = this.face(this.flashKind), S = Math.max(c.width, c.height) * (1.05 + Math.random() * 0.08); g.globalAlpha = Math.random() < 0.15 ? 0.4 : 1; g.drawImage(f, (c.width - S) / 2 + rand(-20, 20), (c.height - S) / 2 + rand(-20, 20), S, S); g.globalAlpha = 1; }
-      if (this.handT > 0) { this.handT -= dt; const k = Math.min(1, (1.8 - this.handT) / 0.35) * Math.min(1, this.handT / 0.3); this.drawHand(g, c.width, c.height, k); }
-      if (this.flashT <= 0 && this.handT <= 0) { g.clearRect(0, 0, c.width, c.height); c.style.display = 'none'; }
+      if (this.handT > 0 && !this._h3) { this.handT -= dt; const k = Math.min(1, (1.8 - this.handT) / 0.35) * Math.min(1, this.handT / 0.3); this.drawHand(g, c.width, c.height, k); }
+      if (this.flashT <= 0 && (this.handT <= 0 || this._h3)) { g.clearRect(0, 0, c.width, c.height); c.style.display = 'none'; }
     }
     if (P.inBunker || P.dead || Fall.active || Game.state !== 'play' || Game.time < 150) return;
     const lv = Game.levelHere || 0;
@@ -5429,7 +5556,7 @@ const NPC_DEFS = [
       { id: 'levels', q: 'Что там, дальше?', keys: ['уров', 'дальш', 'глуб', 'этаж'], a: 'Чем дальше от начала — тем глубже. Сначала жёлтые комнаты, потом тесные коридоры, тёмные залы. А в самой глубине — гнилое сердце. Туда не ходи.' },
       { id: 'phone', q: 'Где зарядить телефон?', keys: ['заряд', 'телефон', 'батар', 'розет'], a: 'Розетки у задней стены, держи кнопку — заряжается. Или дай кило железа — заряжу до полного. Батарейки тоже годятся.' },
     ],
-    trades: [{ give: 'cigar', n: 1, getN: ['iron', 3], label: 'Отдать сигару за 3 кг железа' }, { give: 'iron', n: 1, charge: true, label: 'Зарядить телефон до 100%' }, { give: 'iron', n: 2, get: 'knife', label: 'Нож' }, { give: 'iron', n: 5, get: 'rebar', label: 'Арматура с молью' }, { give: 'iron', n: 6, get: 'pack', label: 'Рюкзак' }] },
+    trades: [{ give: 'cigar', n: 1, getN: ['iron', 3], label: 'Отдать сигару за 3 кг железа' }, { give: 'iron', n: 1, charge: true, label: 'Зарядить телефон до 100%' }, { give: 'iron', n: 2, get: 'knife', label: 'Нож' }, { give: 'iron', n: 5, get: 'rebar', label: 'Арматура с молью' }, { give: 'iron', n: 6, get: 'pack', label: 'Рюкзак' }, { give: 'iron', n: 3, get: 'torch', label: 'Фонарик (ярче телефона, своя батарейка)' }] },
   { id: 'lesha', name: 'Лёша', model: 'worker', tint: { color: 0xc7b49a }, at: [-19, -195], face: 1.2,
     greet: { first: 'Ты… ты оттуда? Ты его видел? Я Лёша. Я тут… просто тут. Еду меняю, если что.', hi: 'Ты вернулся! Я думал, всё…', low: 'Не трогай меня.', angry: 'Уйди! Уйди!' },
     topics: [
@@ -5760,12 +5887,12 @@ const Game = {
   },
   save() {
     if (!this.started || Player.dead) return; const P = Player;
-    saveGame({ v: 1, p: { x: P.pos.x, z: P.pos.z, yaw: P.yaw, hp: P.hp, water: P.water, food: P.food, inf: P.inf, battery: P.battery, hands: P.hands, active: P.active, bag: P.bag, suit: P.suit, pack: P.pack, walked: P.walked, view: P.view, ammo: P.ammo, catDay: P.catDay, rotter: P.rotter },
+    saveGame({ v: 1, p: { x: P.pos.x, z: P.pos.z, yaw: P.yaw, hp: P.hp, water: P.water, food: P.food, inf: P.inf, battery: P.battery, hands: P.hands, active: P.active, bag: P.bag, suit: P.suit, pack: P.pack, walked: P.walked, view: P.view, ammo: P.ammo, catDay: P.catDay, rotter: P.rotter, torchBat: P.torchBat },
       t: this.time, kills: this.kills, m: { dist: Monster.near ? Math.max(60, Monster.pos.distanceTo(P.pos)) : Monster.dist, ang: Monster.ang, waved: Monster.waved }, npc: NPC.state(), picked: [...World.picked], ach: [...this.ach], codex: [...this.codex], door: Bunker.doorOpen, phone: Phone.state(), talk: Talk.state(), lim: Liminal.state(), pc: { u: PC.unlocked, r: [...PC.read] }, cat: Cat.state() });
   },
   load(sv) {
     this.newGame(); this.loaded = true; const P = Player, p = sv.p;
-    Object.assign(P, { yaw: p.yaw, hp: p.hp, water: p.water, food: p.food, inf: p.inf, battery: p.battery, hands: p.hands, active: p.active, bag: p.bag, suit: p.suit, pack: p.pack, walked: p.walked || 0, view: p.view || 'first', ammo: p.ammo || 0, catDay: p.catDay || 0 });
+    Object.assign(P, { yaw: p.yaw, hp: p.hp, water: p.water, food: p.food, inf: p.inf, battery: p.battery, hands: p.hands, active: p.active, bag: p.bag, suit: p.suit, pack: p.pack, walked: p.walked || 0, view: p.view || 'first', ammo: p.ammo || 0, catDay: p.catDay || 0, torchBat: p.torchBat ?? 100 });
     P.yawS = P.yaw; P.pitchS = P.pitch;
     if (p.rotter) { P.rotter = true; P.makeBody(this.scene); }
     Phone.load(sv.phone); Talk.load(sv.talk); Liminal.load(sv.lim); if (sv.pc) { PC.unlocked = !!sv.pc.u; PC.read = new Set(sv.pc.r || []); }
@@ -5916,7 +6043,7 @@ const Game = {
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
       Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
-      Halls.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Ambience.update(dt, P);
+      Halls.update(dt, P); Tentacles.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Ambience.update(dt, P);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -5941,7 +6068,7 @@ const Game = {
     Input.endFrame();
   }
 };
-window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS };
+window.__game = { Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash };
 Game.init();
 
 </script>
