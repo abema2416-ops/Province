@@ -2750,8 +2750,9 @@ const Models = {
       try {
         // модель лежит как текст (base64 от .glb): такие файлы страница-артефакт отдаёт без ограничений
         // v16: у каждой модели четыре версии — lo (1/4 треугольников), md (1/3), hi (1/2), ul (полная); берём по уровню графики
-        let r = await fetch('assets/' + (Q().poly || 'md') + '/' + MODEL_FILES[n] + ASSET_EXT).catch(() => null);
-        if (!r || !r.ok) r = await fetch('assets/ul/' + MODEL_FILES[n] + ASSET_EXT); if (!r.ok) throw new Error('HTTP ' + r.status);
+        let r = null;
+        for (const t of [...new Set([Q().poly || 'md', 'hi', 'md', 'lo', 'ul'])]) { r = await fetch('assets/' + t + '/' + MODEL_FILES[n] + ASSET_EXT).catch(() => null); if (r && r.ok) break; }   // нет нужной версии — ближайшая
+        if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status));
         const g = await loader.parseAsync(ASSET_EXT === '.glb' ? await r.arrayBuffer() : b64bytes(await r.text()).buffer, 'assets/');
         g.scene.traverse(o => { if (o.isMesh) { o.userData.shared = true; o.frustumCulled = !o.isSkinnedMesh; if (o.material.map) o.material.map.anisotropy = 4; if (o.material.metalness !== undefined) { o.material.metalness = Math.min(o.material.metalness, 0.15); o.material.roughness = Math.max(o.material.roughness, 0.6); } } });
         if (['table', 'desk', 'anvil', 'stove', 'bench'].includes(n)) g.scene.traverse(o => { if (o.isMesh && o.material.map) { const m = o.material; m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.32; } });   // мебель светлее: как стены с «запечённым» светом
