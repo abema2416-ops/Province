@@ -22,6 +22,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .screen h1{font:700 clamp(46px,11vw,96px)/.9 Georgia,serif;letter-spacing:.12em;margin:0;color:#d8d0b5;text-shadow:0 0 18px rgba(163,34,27,.55)}
 .screen h2{font:700 26px Georgia,serif;margin:0 0 4px}
 .screen .sub{color:var(--dim);max-width:52ch;text-align:center;margin:0}
+.screen .credits{color:var(--dim);opacity:.65;font-size:11px;max-width:70ch;text-align:center;margin:6px 0 0}.screen .credits a{color:inherit}
 .menu{display:flex;flex-direction:column;gap:10px;width:min(320px,90vw)}
 .menu button{font-size:18px;text-align:left;padding:12px 18px;background:rgba(18,16,11,.85)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;max-width:min(640px,94vw);max-height:80vh;overflow:auto}
@@ -300,6 +301,8 @@ select,input[type=range],input[type=text]{font:inherit;background:#100f0b;color:
     <button id="mFriends">Играть с друзьями</button>
   </div>
   <p class="sub" id="mNote"></p>
+  <p class="credits">Модели монстров: <a href="https://sketchfab.com/3d-models/the-human-deer-7644694337404bb18eb68e6b637740a1" target="_blank" rel="noopener">«The Human Deer»</a> — ceeleste,
+    <a href="https://sketchfab.com/3d-models/nightmare-creature-1-9fb509d207d744babeb5d87a486f7de1" target="_blank" rel="noopener">«Nightmare Creature 1»</a> — Rodolfoisreal1423 (Sketchfab, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).</p>
 </div>
 
 <div class="screen" id="heroScr" hidden>
@@ -2659,7 +2662,8 @@ const BunkerLife = {
 /* ================= МОДЕЛИ ================= */
 const MODEL_FILES = { monster: 'monster', man: 'man', scientist: 'scientist', worker: 'worker', soldier: 'soldier', door: 'door', shelf: 'shelf', plant: 'plant', eyewall: 'eyewall', moth: 'moth', bottle: 'bottle', pack: 'pack', beetle: 'beetle',
   bones: 'bones', locker: 'locker', rebar: 'rebar', barrier: 'barrier', table: 'table', desk: 'desk',
-  hands: 'hands', cat: 'cat', glock: 'glock', crates: 'crates', rack: 'rack', hazsuit: 'hazmat', stew: 'stew', bandage: 'bandage', cigar: 'cigar', humanoid: 'humanoid', crawler: 'crawler', woman: 'woman', phone: 'phone', torch: 'flash', ghosthand: 'ghosthand', tentacle: 'tentacle' };
+  hands: 'hands', cat: 'cat', glock: 'glock', crates: 'crates', rack: 'rack', hazsuit: 'hazmat', stew: 'stew', bandage: 'bandage', cigar: 'cigar', humanoid: 'humanoid', crawler: 'crawler', woman: 'woman', phone: 'phone', torch: 'flash', ghosthand: 'ghosthand', tentacle: 'tentacle',
+  deer: 'deer', night: 'night' };   // монстры со Sketchfab (CC BY 4.0): «The Human Deer» — ceeleste, «Nightmare Creature 1» — Rodolfoisreal1423
 const TEX_FILES = { floor: 'concrete_floor.jpg', floorN: 'concrete_floor_n.jpg', wall: 'concrete_wall.jpg', wallN: 'concrete_wall_n.jpg' };
 const ASSET_EXT = '.glb';   // на странице Claude — текст base64; в версии для сайта — обычные .glb
 function b64bytes(s) {   // быстрое чтение base64 в байты
@@ -2673,7 +2677,7 @@ const Models = {
   gltf: {}, ready: {}, tex: {},
   async load(onProgress) {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const names = Object.keys(MODEL_FILES); let done = 0;
-    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant', 'hands', 'cat', 'glock', 'crates', 'rack', 'hazsuit', 'humanoid', 'crawler', 'woman', 'phone', 'torch', 'ghosthand', 'tentacle'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
+    const HD = ['man', 'scientist', 'worker', 'soldier', 'monster', 'door', 'shelf', 'plant', 'hands', 'cat', 'glock', 'crates', 'rack', 'hazsuit', 'humanoid', 'crawler', 'woman', 'phone', 'torch', 'ghosthand', 'tentacle', 'deer', 'night'];   // на «Высоком» и «Ультра» — модели по 40–110 тысяч треугольников и текстуры 2048
     this.hd = !!Q().hd;
     const tl = new THREE.TextureLoader();
     await Promise.all(Object.entries(TEX_FILES).map(async ([k, f]) => { try { const t = await tl.loadAsync('assets/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!k.endsWith('N')) t.colorSpace = THREE.SRGBColorSpace; this.tex[k] = t; } catch (e) { console.warn('texture', f, e); } }));
@@ -2987,7 +2991,11 @@ function hitPart(n) {
   if (/^(Chest|Spine|Shoulder)/.test(n)) return 'torso'; if (/^Hips/.test(n)) return 'belly';
   if (/^(UpperArm|ForeArm)/.test(n)) return 'arm'; if (/^(Hand|Claws)/.test(n)) return 'hand'; if (/^(Thumb|Index|Middle|Ring|Pinky)/.test(n)) return 'finger';
   if (/^(UpLeg|Leg)/.test(n)) return 'leg'; if (/^(Foot|Toe)/.test(n)) return 'foot';
-  if (/head/i.test(n)) return 'head'; if (/tent/i.test(n)) return 'tentacle'; if (/wing/i.test(n)) return 'wing';
+  if (/head|jaw|skull/i.test(n)) return 'head'; if (/tent/i.test(n)) return 'tentacle'; if (/wing/i.test(n)) return 'wing';
+  // чужие скелеты (монстры со Sketchfab): spine_1, Upper_arm.L, R_knee_J и т. п.
+  if (/neck/i.test(n)) return 'neck'; if (/spine|clavicle|shoulder|chest/i.test(n)) return 'torso'; if (/hip|pelvis/i.test(n)) return 'belly';
+  if (/finger|thumb|index|middle|ring|pink/i.test(n)) return 'finger'; if (/hand|wrist|claw/i.test(n)) return 'hand'; if (/arm|elbow/i.test(n)) return 'arm';
+  if (/foot|feet|toe|heel|ankle/i.test(n)) return 'foot'; if (/leg|knee|thigh|shin|calf/i.test(n)) return 'leg';
   return 'other';
 }
 const PART_RU = { head: 'в голову', neck: 'в шею', torso: 'в грудь', belly: 'в живот', arm: 'по руке', hand: 'по кисти', finger: 'по пальцам', leg: 'по ноге', foot: 'по ступне', tentacle: 'по щупальцу', wing: 'по крылу', other: '' };
@@ -4414,9 +4422,11 @@ const Enemies = {
     const P = Player, dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; slide(e.pos, dx / d * 0.35, dz / d * 0.35, 0.3);
     const k = hitPart(part), where = part === 'Jaw' ? 'в челюсть' : PART_RU[k];
     UI.msg((where ? (k === 'head' || k === 'neck' ? 'Удар ' + where + '! ' : 'Попал ' + where + '. ') : 'Попал. ') + '−' + dmg + (e.hp > 0 ? ' (осталось ' + e.hp + ')' : ''));
+    if (e.night) Nightmare.onHurt(e);
     if (e.hp <= 0) this.kill(e);
   },
   kill(e) {
+    if (e.night) { e.dead = true; e.deadT = 0; Game.kills++; Nightmare.onDeath(e); return; }
     e.dead = true; e.deadT = 0; World.picked.add(e.key); Game.kills++; Game.unlock('rotter'); Audio2.thud && Audio2.thud(0.6);
     if (Math.random() < 0.55) {   // у гнильцов часто остаётся железо
       const id = Math.random() < 0.8 ? 'iron' : pick(['can', 'water', 'bug']), mesh = Props.itemMesh(id);
@@ -4428,6 +4438,7 @@ const Enemies = {
   update(dt, P) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i], o = e.rig.obj;
+      if (e.dead && e.night) { e.deadT += dt; e.rig.mixer.update(dt); if (e.deadT > 40) { Game.scene.remove(o); this.list.splice(i, 1); } continue; }   // Кошмар: своё движение смерти
       if (e.dead) {   // падает и через 30 секунд исчезает
         e.deadT += dt; o.rotation.x = -Math.min(1, e.deadT / 0.6) * Math.PI / 2 * 0.97; o.position.y = Math.min(1, e.deadT / 0.6) * 0.2;
         e.rig.mixer.update(dt * 0.2);
@@ -4436,6 +4447,11 @@ const Enemies = {
       }
       const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, toP = Math.hypot(dx, dz);
       if (toP > 70) continue;
+      if (e.night) {   // Кошмар думает и двигается сам (0995_nightmare.js)
+        Nightmare.think(e, P, dt, dx, dz, toP);
+        o.position.copy(e.pos); o.rotation.y = turnTo(o.rotation.y, e.face, dt * 7); e.rig.mixer.update(dt); o.updateMatrixWorld(true);
+        o.traverse(m => { if (m.isMesh) m.material.emissiveIntensity = e.flash > 0 ? 1.2 : 0.15; }); Hitbox.update(e.rig); continue;
+      }
       const speed = this.think(e, P, dt, dx, dz, toP);
       e.moanT -= dt; if (e.moanT <= 0 && toP < 20 && e.state !== 'ambush') { e.moanT = rand(6, 14); Audio2.growl(e.pos.x, e.pos.z); }
       if (!(e.z && e.swing > 0)) {
@@ -8765,7 +8781,9 @@ const KeyHint = {
   },
 };
 
-/* ================= ОСОБЫЕ МОНСТРЫ: код готов, ждём модели =================
+/* ================= ОСОБЫЕ МОНСТРЫ =================
+   Великан теперь — олень-человек («The Human Deer», автор ceeleste, Sketchfab, CC BY 4.0): движения ходьбы, захвата
+   и удержания сделаны в Blender поверх его собственного «дыхания».
    Здесь — поведение особых монстров для разных уровней. Пока у них нет моделей (model: null), они спят и в игре не
    появляются. Когда придут модели: положить файл в assets (например, giant.glb, с анимациями idle / walk / grab или attack),
    вписать имя в поле model — и монстр начнёт появляться на своих уровнях.
@@ -8776,7 +8794,7 @@ const KeyHint = {
      mimic   — ДВОЙНИК: стоит как человек. Пока смотришь — замер; отвернёшься — подходит. Касание — больно.
      runner  — БЕГУН длинных коридоров: свет мигает, крик — и он бежит. Свет фонаря в лицо — исчезает. */
 const SPECIAL_DEFS = [
-  { id: 'giant', name: 'Великан', model: null, levels: [0, 1, 2, 3, 4, 5, 6], where: 'hall', kind: 'giant', height: 13, speed: 1.3, reach: 8, hold: 6.5, cooldown: 40, chance: 0.6, tint: { color: 0x9a9088 } },
+  { id: 'giant', name: 'Великан', model: 'deer', levels: [0, 1, 2, 3, 4, 5, 6], where: 'hall', kind: 'giant', height: 13, speed: 1.3, reach: 8, hold: 6.5, cooldown: 40, chance: 0.6, tint: { color: 0x9a9088 } },
   { id: 'ceiling', name: 'Потолочник', model: null, levels: [1, 3, 6], where: 'narrow', kind: 'ceiling', height: 2.1, hold: 3.5, dmg: 2, cooldown: 90, chance: 0.35 },
   { id: 'mimic', name: 'Двойник', model: null, levels: [4, 5], where: 'any', kind: 'mimic', height: 1.8, speed: 4.2, dmg: 2, cooldown: 120, chance: 0.3 },
   { id: 'runner', name: 'Бегун', model: null, levels: [1, 6], where: 'corridor', kind: 'runner', height: 2.0, speed: 8, dmg: 2, cooldown: 150, chance: 0.25 },
@@ -8790,10 +8808,15 @@ const Special = {
     const rig = Models.animated(m, d.tint || { color: 0x7a746c }); Hitbox.attach(m, rig); Game.scene.add(rig.obj);
     rig.obj.position.set(x, 0, z); rig.mixer.update(0.01); rig.obj.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(rig.obj), h = Math.max(0.1, box.max.y - box.min.y); rig.obj.scale.multiplyScalar(d.height / h);
+    if (d.kind === 'giant') {   // в тёмном зале его видно бледным силуэтом: кожа чуть светится сама (как «запечённый» свет)
+      rig.obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const m = o.material; if (m.map) { m.emissive = new THREE.Color(1, 0.96, 0.92); m.emissiveMap = m.map; m.emissiveIntensity = 0.3; } });
+      Game.unlock && Game.unlock('giant');
+    }
     const play = (...names) => { for (const n of names) if (rig.actions[n]) { rig.play(n, 0.25); return n; } return null; };
     play('idle', 'walk');
-    let hand = null; rig.obj.traverse(o => { if (!hand && o.isBone && /hand_?r|righthand|hand\.r|claw/i.test(o.name)) hand = o; });
-    const s = { d, rig, pos: new THREE.Vector3(x, 0, z), face: rand(0, TAU), state: 'idle', t: 0, hand, play, esc: 0, hp: 6 };
+    let hand = null; rig.obj.traverse(o => { if (!hand && o.isBone && /hand_?r|righthand|hand\.r|^r_hand|claw/i.test(o.name)) hand = o; });
+    let head = null; rig.obj.traverse(o => { if (!head && o.isBone && /^C_Head_J/i.test(o.name)) head = o; });
+    const s = { d, rig, pos: new THREE.Vector3(x, 0, z), face: rand(0, TAU), state: 'idle', t: 0, hand, head, play, esc: 0, hp: 6 };
     this.list.push(s); return s;
   },
   kill(s) { Game.scene.remove(s.rig.obj); this.list = this.list.filter(x => x !== s); this.cd[s.d.id] = this.t; if (Player.heldBy === s) this.release(Player, false); },
@@ -8847,7 +8870,7 @@ const Special = {
     if (s.state === 'walk') {
       this.step(s, dx, dz, dist, d.speed * (s.t % 1.6 < 0.8 ? 1.2 : 0.6), dt);
       if (((s.stepT = (s.stepT || 0) - dt)) <= 0) { s.stepT = 1.6; Audio2.ok && Audio2.thud(0.5 * clamp(1 - dist / 60, 0.2, 1)); Gfx.hurtG = Math.max(Gfx.hurtG || 0, 0.05); }
-      if (dist < d.reach) { s.state = 'reach'; s.t = 0; s.play('grab', 'attack', 'idle'); Audio2.ok && Audio2.growl(s.pos.x, s.pos.z); }
+      if (dist < d.reach) { s.state = 'reach'; s.t = 0; if (s.rig.actions.grab) s.rig.play('grab', 0.3, true); else s.play('attack', 'idle'); Audio2.ok && Audio2.growl(s.pos.x, s.pos.z); }
       if (!World.hall(Math.floor(P.pos.x / CELL), Math.floor(P.pos.z / CELL)) && dist > d.reach * 1.6) { s.state = 'leave'; s.t = 0; }
       return;
     }
@@ -8858,7 +8881,7 @@ const Special = {
     }
     if (s.state === 'hold') { this.holdTick(s, dt, P, 2.6 + d.height * 0.55); return; }
     if (s.state === 'stun') { if (s.t > 4) { s.state = 'leave'; s.t = 0; } return; }
-    if (s.state === 'leave') { this.step(s, -dx, -dz, 1, d.speed, dt); if (s.t > 8) this.kill(s); }
+    if (s.state === 'leave') { if (s.rig.cur !== 'walk') s.play('walk'); this.step(s, -dx, -dz, 1, d.speed, dt); if (s.t > 8) this.kill(s); }
   },
   // ---------- ПОТОЛОЧНИК ----------
   ceiling(s, dt, P, dx, dz, dist) {
@@ -8887,6 +8910,7 @@ const Special = {
   // ---------- схватил: подняло вверх, вырывайся ----------
   grab(s, P) {
     s.state = 'hold'; s.t = 0; s.esc = 0; P.heldBy = s; P.onGround = false; P.vy = 0; Phone.open && Phone.toggle(); Placed.cancel();
+    if (s.rig.actions.hold) s.rig.play('hold', 1.0);   // поднимает к морде
     Audio2.ok && Audio2.growl(s.pos.x, s.pos.z); DeathCam.scream && DeathCam.scream(P.pos.x, P.pos.z);
     UI.msg('Тебя схватили! Вырывайся — жми ' + (IS_TOUCH ? '«Удар»' : 'ЛКМ') + ' как можно чаще' + (P.heldId && ITEMS[P.heldId].kind === 'weapon' ? ' — бей оружием!' : '!'), 'danger');
   },
@@ -8895,7 +8919,13 @@ const Special = {
     const at = s.hand ? s.hand.getWorldPosition(new THREE.Vector3()) : s.pos.clone().setY(liftY);
     if (!s.hand) at.addScaledVector(new THREE.Vector3(Math.sin(s.face), 0, Math.cos(s.face)), 0.8);
     const k = Math.min(1, s.t / 1.2);
-    P.pos.x = lerp(P.pos.x, at.x, k * 0.2); P.pos.z = lerp(P.pos.z, at.z, k * 0.2); P.pos.y = lerp(P.pos.y || 0, Math.max(0, at.y - 1.3), k * 0.15); P.vy = 0; P.onGround = false; P.grabT = 0.2;
+    let ty = Math.max(0, at.y - 1.3);
+    if (s.head) {   // великан держит тебя перед мордой: глаза — на уровне его глаз, взгляд сам поворачивается к нему
+      const hp = s.head.getWorldPosition(new THREE.Vector3()); ty = Math.max(0, hp.y - 1.45);
+      const hx = hp.x - P.pos.x, hz = hp.z - P.pos.z, eye = (P.pos.y || 0) + 1.6;
+      P.yaw = turnTo(P.yaw, Math.atan2(-hx, -hz), dt * 2.5); P.pitch = lerp(P.pitch, clamp(Math.atan2(hp.y + 0.2 - eye, Math.hypot(hx, hz)), -1.2, 1.2), Math.min(1, dt * 2.5));
+    }
+    P.pos.x = lerp(P.pos.x, at.x, k * 0.2); P.pos.z = lerp(P.pos.z, at.z, k * 0.2); P.pos.y = lerp(P.pos.y || 0, ty, k * 0.15); P.vy = 0; P.onGround = false; P.grabT = 0.2;
     if (s.esc >= 1) return this.release(P, true, s);
     s.esc = Math.max(0, s.esc - dt * 0.18);
     const bar = $('#escbar'); if (bar) { bar.hidden = false; bar.firstElementChild.style.width = Math.round(Math.min(1, s.esc) * 100) + '%'; }
@@ -8923,6 +8953,207 @@ const Special = {
   // проверка без моделей: подставить чужие модели (только для проверки кода)
   enableTest() { this.test = true; SPECIAL_DEFS.find(d => d.id === 'giant').stand = 'monster'; SPECIAL_DEFS.find(d => d.id === 'ceiling').stand = 'crawler'; SPECIAL_DEFS.find(d => d.id === 'mimic').stand = 'man'; SPECIAL_DEFS.find(d => d.id === 'runner').stand = 'humanoid'; },
   reset() { for (const s of [...this.list]) this.kill(s); this.cd = {}; Player.heldBy = null; },
+};
+
+/* ================= КОШМАР: охотник с первого уровня и глубже =================
+   Модель «Nightmare Creature 1» — автор Rodolfoisreal1423 (Mr.Prizz), Sketchfab, лицензия CC BY 4.0. У модели 21 своё движение.
+   Как он живёт:
+     • сидит в темноте над телом и ест (хруст слышно издалека) — или бродит, идёт на запах;
+     • заметил (увидел, услышал бег или ты ударил) — встаёт, кричит и бежит. Бежит быстрее, чем ты идёшь, чуть медленнее твоего бега;
+     • бьёт когтями (три разных удара) и кусает; с нескольких метров прыгает;
+     • свет фонаря в глаза — закрывает морду лапами на секунду, потом злится ещё сильнее;
+     • потерял тебя — опускается на четвереньки и ползёт туда, где слышал; не нашёл — уползает в темноту;
+     • 9 здоровья: убить можно, но лучше бежать. В базы и бункер не заходит. */
+const NIGHT = { h: 2.25, hp: 9, walk: 1.5, crawl: 1.25, reach: 1.9, sight: 24, dark: 11 };
+const Nightmare = {
+  e: null, cd: 150, said: {},
+  reset() { if (this.e) this.remove(this.e); this.e = null; this.cd = 150; },
+  remove(e) { Game.scene.remove(e.rig.obj); Enemies.list = Enemies.list.filter(x => x !== e); if (this.e === e) this.e = null; },
+  speed(e) { return 4.25 + Math.max(0, (e.lv || 1) - 1) * 0.12; },   // бег: 4,3–4,9 м/с (ты идёшь 3, бежишь 5)
+  // ---------- появиться / исчезнуть ----------
+  update(dt, P) {
+    if (this.e && !Enemies.list.includes(this.e)) this.e = null;   // умер и исчез, или мир пересобран
+    const e = this.e;
+    if (e) {
+      if (e.dead) return;
+      const d = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z);
+      if (d > 85 || P.inBunker || (Game.levelHere || 0) !== e.lv || P.dead) { this.remove(e); this.cd = rand(90, 180); return; }
+      if (P.safe && !['leave', 'eat'].includes(e.state)) { e.state = 'leave'; e.t = 0; e.aggro = false; UI.msg('Кошмар остановился у входа в лагерь — и уполз в темноту.'); }
+      return;
+    }
+    if (!Models.ready.night || P.dead || P.safe || P.inBunker || (typeof Fall !== 'undefined' && Fall.active) || Game.time < 150) return;
+    const lv = Game.levelHere || 0; if (lv < 1) return;
+    this.cd -= dt; if (this.cd > 0) return;
+    this.cd = 6;   // пробуем раз в 6 секунд
+    if (Math.random() > 0.2 + lv * 0.06) return;
+    const spot = this.spot(P); if (!spot) return;
+    this.spawn(spot[0], spot[1], lv, Math.random() < 0.6 ? 'eat' : 'prowl');
+  },
+  // место: 22–38 м от тебя, там, где ты не видишь, не в лагере и не в яме
+  spot(P) {
+    for (let k = 0; k < 24; k++) {
+      const a = rand(0, TAU), r = rand(22, 38), cx = Math.floor((P.pos.x + Math.sin(a) * r) / CELL), cz = Math.floor((P.pos.z + Math.cos(a) * r) / CELL);
+      const x = cx * CELL + CELL / 2, z = cz * CELL + CELL / 2;
+      if (cellInBunkerZone(cx, cz) || Bases.cellIn(cx, cz) || World.pit(cx, cz) || World.bigPit(cx, cz) || P.hitsWall(x, z, 0.7)) continue;
+      if (!World.chunks.get(Math.floor(x / CHUNK_M) + ',' + Math.floor(z / CHUNK_M))) continue;   // только там, где мир уже построен
+      if (los(P.pos.x, P.pos.z, x, z)) continue;
+      return [x, z];
+    }
+    return null;
+  },
+  spawn(x, z, lv, state) {
+    if (!Models.ready.night) return null;
+    const rig = Models.animated('night', { color: 0xf2ece6, emissive: 0x140606 });
+    rig.obj.traverse(o => { if (o.isMesh && o.material.map) { o.material.emissive = new THREE.Color(1, 0.93, 0.9); o.material.emissiveMap = o.material.map; } });   // в темноте чуть видна кожа
+    rig.actions.attack = rig.actions.attack_1;   // сцена смерти ищет движение «attack»
+    rig.obj.position.set(x, 0, z); rig.obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig.obj), h = Math.max(0.1, box.max.y - box.min.y); rig.obj.scale.multiplyScalar(NIGHT.h / h);
+    Hitbox.attach('night', rig); Game.scene.add(rig.obj);
+    const e = { rig, kind: 'night', night: true, bones: bonesOf(rig), pos: new THREE.Vector3(x, 0, z), home: new THREE.Vector3(x, 0, z), face: rand(0, TAU), hp: NIGHT.hp, maxHp: NIGHT.hp,
+      key: 'night:' + Math.round(Game.time), chunk: Game.scene, lv, aggro: false, cd: 0, swing: 0, path: null, pathT: 0, losT: 0, sees: false, dead: false, deadT: 0, flash: 0,
+      z: false, state, t: 0, lostT: 0, lightCd: 0, leapCd: 3, moanT: rand(3, 6), chew: 0 };
+    rig.obj.rotation.y = e.face;
+    if (state === 'eat' && Models.ready.bones) {   // перед ним — обглоданные кости (так и остаются на полу)
+      const ch = World.chunks.get(Math.floor(x / CHUNK_M) + ',' + Math.floor(z / CHUNK_M));
+      if (ch) { const b = Models.instance('bones'); b.position.set(x + Math.sin(e.face) * 0.8, 0.02, z + Math.cos(e.face) * 0.8); b.rotation.y = rand(0, TAU); b.scale.multiplyScalar(1.6); ch.add(b); }
+    }
+    this.play(e, state === 'eat' ? 'eating' : 'walk', 0.01); rig.mixer.time = rand(0, 3);
+    Enemies.list.push(e); this.e = e; return e;
+  },
+  // ---------- движения ----------
+  play(e, n, fade = 0.25, once = false, force = false) {
+    const r = e.rig, a = r.actions[n]; if (!a) return;
+    if (r.cur === n) { if (force) { a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.play(); } return; }
+    r.play(n, fade, once);
+  },
+  // ---------- звуки ----------
+  roarSound(e) {
+    if (!Audio2.ok) return; const o = Audio2.at(e.pos.x, e.pos.z);
+    Audio2.growl(e.pos.x, e.pos.z); setTimeout(() => Audio2.ok && Audio2.growl(e.pos.x, e.pos.z), 220);
+    Audio2.burst('brown', 220, 0.8, 1.0, 1.6, o, 'bandpass'); Audio2.burst('white', 900, 1.2, 0.6, 1.2, o, 'bandpass'); Audio2.thud(0.5, o);
+  },
+  crunch(e) { if (!Audio2.ok) return; const o = Audio2.at(e.pos.x, e.pos.z); Audio2.burst('white', 2400, 1.5, 0.35, 0.12, o, 'bandpass'); Audio2.burst('brown', 300, 1.2, 0.3, 0.2, o, 'bandpass'); },
+  // смотришь ли ты на него (камерой)
+  looked(e, P, toP, k = 0.8) { const cd = P.camera.getWorldDirection(new THREE.Vector3()); return (cd.x * (e.pos.x - P.pos.x) + cd.z * (e.pos.z - P.pos.z)) / (toP || 1) > k && los(P.pos.x, P.pos.z, e.pos.x, e.pos.z); },
+  wake(e, P, face) {
+    e.state = 'roar'; e.t = 0; e.aggro = true; e.face = face; this.play(e, 'roar', 0.3, true, true); this.roarSound(e);
+    Gfx.hurtG = Math.max(Gfx.hurtG || 0, 0.35); P.hurtShake = Math.max(P.hurtShake || 0, 0.6);
+    if (!this.said.roar) { this.said.roar = true; UI.msg('Оно поднялось во весь рост и закричало. БЕГИ!', 'danger'); } else UI.msg('Кошмар снова тебя заметил!', 'danger');
+    Game.unlock('nightmare');
+    return 0;
+  },
+  // ---------- мозг (вызывается из Enemies.update вместо обычного) ----------
+  think(e, P, dt, dx, dz, toP) {
+    e.t += dt; e.cd = Math.max(0, e.cd - dt); e.flash = Math.max(0, e.flash - dt); e.lightCd = Math.max(0, e.lightCd - dt); e.leapCd = Math.max(0, e.leapCd - dt);
+    const ux = dx / (toP || 1), uz = dz / (toP || 1), face = Math.atan2(dx, dz);
+    // глаза и уши
+    e.losT -= dt;
+    if (e.losT <= 0) {
+      e.losT = 0.2;
+      const dot = (dx * Math.sin(e.face) + dz * Math.cos(e.face)) / (toP || 1), range = (P.light ? NIGHT.sight : NIGHT.dark) * (e.state === 'eat' ? 0.55 : 1);
+      e.sees = !P.dead && !P.safe && toP < range && (dot > -0.2 || toP < 3) && los(e.pos.x, e.pos.z, P.pos.x, P.pos.z);
+    }
+    const heard = !P.dead && !P.safe && ((P.running && toP < 16) || (P.speed > 0.3 && P.crouchK < 0.5 && toP < 6) || toP < 2.2);
+    if (e.sees) { e.lastSeen = P.pos.clone(); e.lostT = 0; } else e.lostT += dt;
+    if (heard && !e.sees) e.heard = P.pos.clone();
+    const st = e.state;
+    // сидит над телом и ест
+    if (st === 'eat') {
+      this.play(e, 'eating', 0.3);
+      if (!this.said.eat && toP < 20 && this.looked(e, P, toP)) { this.said.eat = true; UI.msg('Впереди в темноте кто-то сидит на корточках и жуёт. Хруст костей. Не шуми — обойди.', 'danger'); }
+      if (e.sees || e.provoked || (heard && toP < 9)) return this.wake(e, P, face);
+      if ((e.chew -= dt) <= 0 && toP < 28) { e.chew = rand(0.5, 1.3); this.crunch(e); }
+      if (e.t > 120) { e.state = 'prowl'; e.t = 0; }   // доел — идёт искать ещё
+      return 0;
+    }
+    // бродит и идёт на запах
+    if (st === 'prowl') {
+      if (e.sees || e.provoked || (heard && toP < 10)) return this.wake(e, P, face);
+      if (toP > 6) { followPath(e, e.heard || P.pos, NIGHT.walk, dt, 0.4); this.play(e, 'walk', 0.3); } else this.play(e, 'idle', 0.4);
+      if ((e.moanT -= dt) <= 0 && toP < 30) { e.moanT = rand(5, 10); Audio2.ok && Audio2.growl(e.pos.x, e.pos.z); }
+      if (e.t > 150) { e.state = 'leave'; e.t = 0; }
+      return NIGHT.walk;
+    }
+    if (st === 'roar') { e.face = face; if (e.t > 1.75) { e.state = 'chase'; e.t = 0; } return 0; }
+    if (st === 'hurt') { if (e.t > 0.55) { e.state = 'chase'; e.t = 0; } return 0; }
+    if (st === 'shield') {   // закрылся лапами от света
+      if (e.t > 1.3) { e.state = 'chase'; e.t = 0; if (Math.random() < 0.5) { e.state = 'roar'; e.t = 0.9; this.play(e, 'roar', 0.2, true, true); this.roarSound(e); } }
+      return 0;
+    }
+    if (st === 'attack') {
+      e.face = turnTo(e.face, face, dt * 6);
+      const before = e.swing; e.swing -= dt;
+      if (before > e.hitAt && e.swing <= e.hitAt) this.strike(e, P, toP);
+      if (e.swing <= 0) { e.state = 'chase'; e.t = 0; }
+      return 0;
+    }
+    if (st === 'leap') {   // прыжок: летит на тебя несколько метров
+      const fly = e.t > 0.3 && e.t < 0.95;
+      if (fly) { const s = Math.min(Math.max(0, toP - 1.0), 7.5 * dt); if (s > 0) slide(e.pos, ux * s, uz * s, 0.4); }
+      e.face = turnTo(e.face, face, dt * 4);
+      if (e.t > 0.95 && !e.leapHit) { e.leapHit = true; if (toP < 2.3) { e.atk = 'leap'; this.strike(e, P, toP); } else Audio2.ok && Audio2.thud(0.6, Audio2.at(e.pos.x, e.pos.z)); }
+      if (e.t > 1.5) { e.state = 'chase'; e.t = 0; e.leapHit = false; }
+      return fly ? 7.5 : 0;
+    }
+    if (st === 'search') {   // потерял: на четвереньках, туда, где слышал
+      if (e.sees) { e.state = 'rise'; e.t = 0; this.play(e, 'crawl_to_state', 0.2, true); return 0; }
+      if (e.t < 1.2) return 0;
+      const goal = e.heard || e.lastSeen || (toP < 12 ? P.pos : null);   // совсем рядом — чует носом
+      if (goal && goal.distanceTo(e.pos) > 1) { followPath(e, goal, NIGHT.crawl, dt, 0.4); this.play(e, 'crawl', 0.3); return NIGHT.crawl; }
+      e.heard = null; e.lastSeen = null; this.play(e, 'crawl_idle', 0.4);
+      if (e.t > 30) { e.state = 'leave'; e.t = 0; }
+      return 0;
+    }
+    if (st === 'rise') { if (e.t > 1.2) return this.wake(e, P, face); return 0; }
+    if (st === 'leave') {   // уползает в темноту
+      const away = new THREE.Vector3(e.pos.x - ux * 10, 0, e.pos.z - uz * 10);
+      if (e.rig.cur !== 'crawl') { this.play(e, 'crawl', 0.4); }
+      followPath(e, away, NIGHT.crawl * 1.4, dt, 0.4);
+      if (e.t > 14 || (toP > 40 && !this.looked(e, P, toP, 0.5))) { this.remove(e); this.cd = rand(120, 240); }
+      return NIGHT.crawl;
+    }
+    // ---------- погоня ----------
+    if (P.light && e.lightCd <= 0 && toP < 13 && e.sees && this.looked(e, P, toP, 0.96)) {
+      e.state = 'shield'; e.t = 0; e.lightCd = 7; this.play(e, 'defence', 0.15, true, true); Audio2.ok && Audio2.growl(e.pos.x, e.pos.z);
+      if (!this.said.light) { this.said.light = true; UI.msg('Свет ударил ему в глаза — оно закрылось лапами. Ненадолго!'); }
+      return 0;
+    }
+    if (toP < NIGHT.reach && e.cd <= 0 && !P.dead) return this.attack(e);
+    if (e.sees && toP > 4 && toP < 8 && e.leapCd <= 0 && Math.random() < dt * 0.8) { e.state = 'leap'; e.t = 0; e.leapCd = rand(5, 8); this.play(e, 'jump', 0.15, true, true); Audio2.ok && Audio2.growl(e.pos.x, e.pos.z); return 0; }
+    if (!e.sees && e.lostT > 5) { e.state = 'search'; e.t = 0; this.play(e, 'state_to_crawl', 0.3, true); return 0; }
+    const sp = this.speed(e), goal = e.sees ? P.pos : (e.lastSeen || e.heard || P.pos);
+    if (e.sees && toP < 5) { const s = Math.min(toP - 1.1, sp * dt); if (s > 0) slide(e.pos, ux * s, uz * s, 0.4); e.face = face; }
+    else followPath(e, goal, sp, dt, 0.4);
+    if (toP < 2.2) this.play(e, 'battle_idle', 0.2); else { this.play(e, 'run', 0.2); if (e.rig.actions.run) e.rig.actions.run.timeScale = sp / 4.6; }
+    if ((e.step = (e.step || 0) - dt) <= 0) { e.step = 0.3; Audio2.ok && Audio2.thud(0.22 * clamp(1 - toP / 30, 0.1, 1), Audio2.at(e.pos.x, e.pos.z)); }
+    return sp;
+  },
+  attack(e) {
+    const n = pick(['attack_1', 'attack_2', 'attack_3', 'bite']), a = e.rig.actions[n], dur = a ? a.getClip().duration : 0.85;
+    e.atk = n; e.swing = dur; e.hitAt = dur * 0.55; e.state = 'attack'; e.t = 0; e.cd = dur + 0.3;
+    this.play(e, n, 0.1, true, true); Audio2.ok && Audio2.growl(e.pos.x, e.pos.z);
+    return 0;
+  },
+  strike(e, P, toP) {
+    if (toP > NIGHT.reach + 0.6 || P.dead) { Audio2.swing(); return; }
+    const sb = e.bones.Neck_014 || e.bones.spine_5_013, from = sb ? sb.getWorldPosition(new THREE.Vector3()) : e.pos.clone().setY(1.5);
+    const bite = e.atk === 'bite', leap = e.atk === 'leap', aimY = bite ? rand(1.35, 1.75) : rand(0.9, 1.7);
+    const hit = Hitbox.strike(P, from, aimY + (P.pos.y || 0) * 0.3, 2.8, 0.18);
+    if (!hit) { Audio2.swing(); UI.msg(bite ? 'Зубы клацнули у самого лица!' : 'Когти прошли мимо!' + (P.crouchK > 0.5 ? ' Присел вовремя.' : '')); return; }
+    const r = P.hurtPart(hit, bite || leap ? 3 : 2, 'кошмар', e); P.addInfection(8); P.slowT = Math.max(P.slowT || 0, leap ? 2 : 1); Gfx.hurtG = 1;
+    UI.msg((leap ? 'Кошмар прыгнул и сбил тебя' : bite ? 'Кошмар вцепился зубами' : 'Кошмар полоснул когтями') + (r.where ? ' ' + r.where : '') + ' (−' + r.d + ').' + r.note, 'danger');
+  },
+  // ранили (из Enemies.hurt)
+  onHurt(e) {
+    if (e.dead) return;
+    e.provoked = true; e.lastSeen = Player.pos.clone();
+    if (['eat', 'prowl', 'search', 'leave'].includes(e.state)) { this.wake(e, Player, Math.atan2(Player.pos.x - e.pos.x, Player.pos.z - e.pos.z)); return; }
+    if (e.hp > 0 && e.state !== 'attack' && e.state !== 'leap') { e.state = 'hurt'; e.t = 0; this.play(e, Math.random() < 0.5 ? 'hit_1' : 'hit_2', 0.08, true, true); Audio2.ok && Audio2.growl(e.pos.x, e.pos.z); }
+  },
+  onDeath(e) {
+    this.play(e, Math.random() < 0.5 ? 'death_1' : 'death_2', 0.1, true, true); e.state = 'dead';
+    UI.msg('Кошмар рухнул и затих. Сердце колотится так, что больно.', 'danger'); Game.achieve('night'); this.cd = rand(240, 400);
+  },
 };
 
 /* ================= АВТО-КАЧЕСТВО: против лагов ================= */
@@ -9281,7 +9512,7 @@ const Voice = {
 /* ================= ИГРА: экраны, интерфейс, главный цикл ================= */
 const ACH = {
   bunker: 'Убежище — дошёл до бункера', place: 'Хозяин — поставил вещь, куда захотел', mines: 'Сапёр — нашёл все мины', door: 'Вентиль — открыл дверь бункера', wave: 'Он помахал тебе', km: 'Тысяча шагов',
-  level3: 'Гнилое сердце — дошёл до третьего уровня', kill1: 'Первый гнилец', suit: 'В костюме', day2: 'Пережил первый день',
+  level3: 'Гнилое сердце — дошёл до третьего уровня', kill1: 'Первый гнилец', night: 'Убил Кошмар', suit: 'В костюме', day2: 'Пережил первый день',
   quest_rot3: 'Задание: Три гнильца', quest_bugs: 'Задание: Жуки для Веры', quest_radio: 'Задание: Передатчик', radio: 'Спасение',
   cat: 'Рыжик — погладил кота', catfriend: 'Свой кот — приручил Рыжика', hall: 'Гигант — нашёл гигантский зал', scares: 'Сердце в пятках — пережил все 10 скримеров',
   base_meg: 'Альфа — нашёл базу М.Э.Г.', base_cult: 'Улыбка — нашёл святилище культа', base_pipes: 'Насосная — нашёл станцию в трубах', base_crew: 'Ремонтники', base_office: 'Отдел кадров', base_dead: 'Последний лагерь',
@@ -9309,11 +9540,14 @@ const CODEX = {
   cat: ['Рыжик', 'Толстый рыжий кот бункера. Чужих не подпускает. Угости тушёнкой (или дважды налей воды) — станет твоим: ходит за тобой, гуляет рядом, даётся на руки и на плечо. Погладь — станет спокойнее (раз в день +1 здоровье). Шипит на дверь — снаружи ОН. Шипит в темноту на прогулке — рядом гнилец.'],
   gun: ['Пистолет', 'Котов меняет пистолет на 12 кг железа, патроны — по 6 штук за 3 кг. Гнильца кладёт, особенно в голову. Его пуля только отбрасывает. Выстрел слышно издалека.'],
   tall: ['Гнилая и Долговязый', 'Гнильцы глубоких уровней. У них светятся глаза — в темноте их видно раньше, чем их самих. Гнилая бьёт когтями, Долговязый выше всех и бегает. Оба заражают сильнее.'],
+  giant: ['Великан-олень', 'В гигантских залах ходит существо выше колонн: оленьи рога, длинные руки до пола, вместо морды — пальцы. Пол дрожит от его шагов. Подойдёшь близко — тянет руку, хватает и поднимает к самой морде. Вырывайся: жми удар как можно чаще, с ножом или арматурой — быстрее.'],
+  nightmare: ['Кошмар', 'Живёт с первого уровня и глубже. Сидит в темноте над телом и ест — хруст слышно издалека. Не шуми и обойди. Заметит — встанет, закричит и побежит: быстрее, чем ты идёшь, чуть медленнее твоего бега. Бьёт когтями, кусает, прыгает с нескольких метров. Свет фонаря в глаза — закрывается лапами на секунду. Потерял тебя — ползёт на четвереньках туда, где слышал. 9 здоровья. В лагеря не заходит.'],
   anomaly: ['Искажения', 'Около 15% мест дрожат и плывут. Каждый день их становится больше, но не больше 30%.'],
 };
 const TOPIC_CODEX = { cat: 'cat', gun: 'gun', him: 'monster', light: 'monster', bugs: 'bugs', rotters: 'rotter', rot: 'rot', moth: 'moth', eyes: 'eyes', levels: 'levels', anomaly: 'anomaly', door: 'bunker' };
 const DEATH = {
   monster: ['ОН ТЕБЯ НАШЁЛ', 'Улыбка была последним, что ты видел.'],
+  'кошмар': ['КОШМАР', 'Оно ело кого-то до тебя. Теперь ест тебя.'],
   giant: ['ТЕБЯ ПОДНЯЛИ', 'Огромная рука подняла тебя под самый потолок зала. Дальше ты не помнишь.'],
   rot: ['ГНИЛЬ', 'Заражение дошло до конца. Теперь ты бродишь по коридорам вместе с ними.'],
   'гнилец': ['ТЕБЯ ЗАГРЫЗЛИ', 'Гнильцы не устают. Ты устал раньше.'],
@@ -9404,7 +9638,7 @@ const Game = {
   // новое качество: пересобрать графику и куски мира (текстуры, сетка пола, тени)
   rebuildWorld() {
     Perf.reset(); Gfx.apply();
-    for (const [k, g] of World.chunks) this.scene.remove(g); World.chunks.clear(); World.job = null; Enemies.list = []; Gfx.reflect.length = 0;
+    for (const [k, g] of World.chunks) this.scene.remove(g); World.chunks.clear(); World.job = null; Nightmare.reset(); Enemies.list = []; Gfx.reflect.length = 0;
     for (const m of World.materials.values()) { m.map && m.map.dispose(); m.dispose(); } World.materials.clear(); World.wallTexCache = {}; Props._pm = null; World.prewarm();
     this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
   },
@@ -9422,12 +9656,12 @@ const Game = {
   },
   newGame() {
     clearGame(); this.loaded = false; this.introDone = false; this.started = true;
-    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
+    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Nightmare.reset(); Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
     this.time = 0; this.kills = 0; this.day = 1; World.anomalyBoost = 0; World.picked.clear(); this.endedHeart = false;
     Talk.flags = new Set(); Liminal.said = new Set(); PC.unlocked = false; PC.read = new Set(); Phone.msgs = []; Phone.notes = Phone.notes.filter(n => n.id === 'start'); Phone.badge = 0; Phone.open = false;
     if (Fall.active) Fall.active = false;
     if (Phone.obj) Phone.push('Неизвестный', 'Бункер — 200 м на север. Не задерживайся. Он уже идёт.', true);
-    for (const [k, g] of World.chunks) this.scene.remove(g); World.chunks.clear(); World.job = null; Enemies.list = []; Gfx.reflect.length = 0; for (const b of Bugs.list) this.scene.remove(b.o); Bugs.list = [];
+    for (const [k, g] of World.chunks) this.scene.remove(g); World.chunks.clear(); World.job = null; Nightmare.reset(); Enemies.list = []; Gfx.reflect.length = 0; for (const b of Bugs.list) this.scene.remove(b.o); Bugs.list = [];
     if (Bunker.doorOpen) { Bunker.doorOpen = false; Bunker.doorAction && (Bunker.doorAction.stop(), Bunker.doorAction.reset()); Bunker.doorMixer && Bunker.doorMixer.update(0); }
     World.uniforms.uLamp.value = 1;
   },
@@ -9614,7 +9848,7 @@ const Game = {
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
       Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
-      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
+      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Nightmare.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -9638,7 +9872,7 @@ const Game = {
     Input.endFrame();
   }
 };
-window.__game = { Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
+window.__game = { SPECIAL_DEFS, Nightmare, Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
 Game.init();
 
 </script>
