@@ -2018,7 +2018,7 @@ const World = {
   patch(m, wobble, surf = '') {
     const useAO = surf === 'floor' || surf === 'ceil', useRot = surf === 'wall';
     const band = m.userData.band, tint = m.userData.tint || [1, 1, 1];
-    const det = (surf === 'floor' || surf === 'wall') && m.userData.det && Detail.on() ? m.userData.det : null;   // объёмный ковёр / обои (v16)
+    const det = (surf === 'floor' || surf === 'wall' || surf === 'ceil') && m.userData.det && Detail.on() ? m.userData.det : null;   // объёмный ковёр / обои (v16)
     m.onBeforeCompile = sh => {
       sh.uniforms.uLamp = this.uniforms.uLamp; sh.uniforms.uTime = this.uniforms.uTime; sh.uniforms.uTintL = { value: new THREE.Color(...tint) };
       if (useRot) { sh.uniforms.uBandCol = { value: new THREE.Color(...(band || [0, 0, 0])) }; sh.uniforms.uBandH = { value: band ? band[3] : 0 }; }
@@ -2160,7 +2160,7 @@ const World = {
     const RED = [1.15, 0.32, 0.26];   // шестой уровень: весь свет — аварийный красный
     const COLD = [0.74, 0.86, 1.06];   // седьмой: холодный свет люминесцентных ламп в коробах
     const floorMat = this.mat('floor', st.ct, () => { const t = Tex.carpet(st.ct); const m = Mat({ map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), color: st.ct === 6 ? 0x8c8579 : 0xffffff }, st.ct === 6 ? 0.6 : st.ct === 7 ? 0.55 : 0.95); if (st.ct === 7 && m.metalness !== undefined) m.metalness = 0.35; if ([0, 1, 2, 4, 5].includes(st.ct) && Detail.on()) { m.userData.det = 'carpet'; m.normalMap = null; } if (L.red) m.userData.tint = RED; if (L.vent) m.userData.tint = COLD; return m; }, 'floor');
-    const ceilMat = L.vent ? this.mat('ceilV', 'v', () => { const t = Tex.wallpaper(8); const m = Mat({ map: t.map, normalMap: t.normalMap, color: 0x9aa0a4 }, 0.6); m.userData.tint = COLD; return m; }, 'ceil') : L.pipes && Models.tex.wall ? this.mat('ceilP', 'p', () => { const t = Models.tex.wall.clone(); t.repeat.set(0.5, 0.5); t.needsUpdate = true; return Mat({ map: t, color: 0x6e6a62 }, 0.95); }, '') : this.mat('ceil', L.red ? 'c6' : 'c', () => { const t = Tex.ceiling(); const m = Mat({ map: t.map, normalMap: t.normalMap }, 0.97); if (L.red) m.userData.tint = RED; return m; }, 'ceil');
+    const ceilMat = L.vent ? this.mat('ceilV', 'v', () => { const t = Tex.wallpaper(8); const m = Mat({ map: t.map, normalMap: t.normalMap, color: 0x9aa0a4 }, 0.6); m.userData.tint = COLD; return m; }, 'ceil') : L.pipes && Models.tex.wall ? this.mat('ceilP', 'p', () => { const t = Models.tex.wall.clone(); t.repeat.set(0.5, 0.5); t.needsUpdate = true; return Mat({ map: t, color: 0x6e6a62 }, 0.95); }, '') : this.mat('ceil', L.red ? 'c6' : 'c', () => { const t = Tex.ceiling(); const m = Mat({ map: t.map, normalMap: t.normalMap }, 0.97); if (L.red) m.userData.tint = RED; if (Detail.on()) m.userData.det = 'ceil'; return m; }, 'ceil');
     const fm = new THREE.Mesh(plane(0, false), floorMat); fm.receiveShadow = true; group.add(fm);
     group.userData.floorGeo = fm.geometry; group.userData.floorStep = step0; group.userData.carpetMat = floorMat.userData.det === 'carpet' ? floorMat : null;   // для ворса
     yield;
@@ -4214,7 +4214,7 @@ const Player = {
       if (Monster.near && Monster.rig) { const h = Hitbox.ray(Monster.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { m: true, h }; }
       for (const n of NPC.list) { const h = Hitbox.ray(n.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { npc: n, h }; }
       if (Cat.rig && !Cat.carried()) { const h = Hitbox.ray(Cat.rig, p0, p1); if (h && (!best || h.s < best.h.s)) best = { cat: true, h }; }
-      if (!best) return;
+      if (!best) return Hits.miss(this, w, p0, dir, id);
       if (best.cat) return Cat.hurt(this);
       if (best.npc) return NPC.hurt(best.npc);
       Audio2.hit();
@@ -4241,6 +4241,7 @@ const Player = {
     // выстрел слышно далеко: он идёт на звук, гнильцы вокруг просыпаются
     if (Monster.near) Monster.lastSeen = this.pos.clone(); else Monster.dist = Math.max(60, Monster.dist - 35);
     for (const e of Enemies.list) if (!e.dead && e.pos.distanceTo(this.pos) < 22) e.aggro = true;
+    if (!best && Hits.shot(this, p0, dir, d)) return;
     const at = best ? (best.h.point ? best.h.point.clone() : p0.clone().addScaledVector(dir, best.h.s * p0.distanceTo(p1))) : p1.clone().addScaledVector(dir, -0.05);
     Sparks.burst(at, best && !best.m ? 0x7a1010 : 0xffd27a, best ? 14 : 9, best ? 1.4 : 2.4);
     if (!best) return;
@@ -9615,6 +9616,7 @@ const Detail = {
   },
   // в шейдер пола или стены (MeshStandardMaterial, «Высокое» и «Ультра»)
   inject(sh, kind) {
+    if (kind === 'ceil') return this.injectCeil(sh);
     const T = this.tex[kind], D = DETAIL[kind];
     Object.assign(sh.uniforms, { tDD: { value: T.d }, tDN: { value: T.n }, tDR: { value: T.r }, tDH: { value: T.h }, uDetS: { value: D.tile }, uPom: { value: D.depth }, uDetAvg: { value: new THREE.Vector3(...D.avg) }, uDetMix: { value: D.mix }, uDetN: { value: D.n }, uSteps: this.uSteps });
     sh.vertexShader = 'varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
@@ -9636,11 +9638,51 @@ const Detail = {
     const color = kind === 'carpet'
       ? `diffuseColor.rgb *= mix(vec3(1.0), clamp(dCol / uDetAvg, 0.0, 3.0), uDetMix); diffuseColor.rgb *= mix(0.5, 1.08, smoothstep(0.15, 0.85, dH));`
       : `diffuseColor.rgb *= mix(vec3(1.0), clamp(dCol / uDetAvg, 0.0, 2.2), uDetMix); diffuseColor.rgb *= mix(0.82, 1.04, dH);`;
+    let pre2 = pre, color2 = color, nrmX = '', roughX = '';
+    if (kind === 'wall') {   // плесень с объёмом: пушистые бугорки поверх обоев, у пола и в сырых местах — гуще
+      pre2 = pre.split('textureGrad(tDH, pom, gx, gy).r').join('tHW(pom, gx, gy)').split('textureGrad(tDH, prv, gx, gy).r').join('tHW(prv, gx, gy)');
+      color2 = color + `
+        float mA = mMoldF(pom), fz = gnoise(pom * uDetS * 520.0), spore = step(0.93, gh(floor(pom * uDetS * 900.0)));
+        vec3 moldC = mix(vec3(0.035, 0.045, 0.025), vec3(0.2, 0.24, 0.16), smoothstep(0.35, 0.95, fz) * smoothstep(0.2, 0.7, mA));
+        moldC = mix(moldC, vec3(0.62, 0.64, 0.55), spore * smoothstep(0.45, 0.8, mA) * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, moldC, clamp(mA * 1.5, 0.0, 0.94));
+        float wetS = smoothstep(0.62, 0.8, gnoise(vec2(pom.x * uDetS * 4.0, 0.0))) * (1.0 - smoothstep(0.4, 2.6, vW.y));`;
+      nrmX = `{ float e = 0.0016 / uDetS, m0 = mMoldF(pom), mx = mMoldF(pom + vec2(e, 0.0)), my = mMoldF(pom + vec2(0.0, e));
+          vec3 mn = normalize(vec3(-(mx - m0) * 1.1, -(my - m0) * 1.1, 1.0)); vec3 mW = normalize(dT * mn.x + dB * mn.y + dN * mn.z); normal = normalize(mix(normal, (viewMatrix * vec4(mW, 0.0)).xyz, clamp(m0 * 1.6, 0.0, 1.0))); }`;
+      roughX = `roughnessFactor = mix(roughnessFactor, 1.0, clamp(mMoldF(pom) * 1.6, 0.0, 1.0)); roughnessFactor = mix(roughnessFactor, 0.12, wetS * 0.8);`;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
+        float mMold(vec2 uv) { vec2 w = uv * uDetS; float m = smoothstep(0.5, 0.68, gnoise(w * 2.2 + 17.0) * 0.65 + gnoise(w * 5.1 + 3.0) * 0.35);
+          return m * (1.0 - smoothstep(0.25, 2.3, w.y) * 0.8) * mix(0.35, 1.0, vRot); }
+        float mMoldF(vec2 uv) { float m = mMold(uv); if (m < 0.01) return 0.0; vec2 w = uv * uDetS; return m * (0.45 + 0.35 * gnoise(w * 170.0) + 0.2 * gnoise(w * 430.0)); }
+        float tHW(vec2 p, vec2 gx, vec2 gy) { return max(textureGrad(tDH, p, gx, gy).r, mMoldF(p) * 0.98); }
+        void main() {`);
+    }
     sh.fragmentShader = head + sh.fragmentShader
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + pre + '\n' + color)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + pre2 + '\n' + color2)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 tn = textureGrad(tDN, pom, gx, gy).xyz * 2.0 - 1.0; tn.xy *= uDetN; vec3 nW = normalize(dT * tn.x + dB * tn.y + dN * tn.z); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(roughnessFactor, textureGrad(tDR, pom, gx, gy).r * 1.05, 0.8), 0.04, 1.0);');
+        { vec3 tn = textureGrad(tDN, pom, gx, gy).xyz * 2.0 - 1.0; tn.xy *= uDetN; vec3 nW = normalize(dT * tn.x + dB * tn.y + dN * tn.z); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }\n` + nrmX)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(roughnessFactor, textureGrad(tDR, pom, gx, gy).r * 1.05, 0.8), 0.04, 1.0);\n' + roughX);
+  },
+  // потолок «Армстронг»: рейки подвеса выступают, плитка утоплена, по ней — дырочки и трещинки (рельеф без текстур)
+  injectCeil(sh) {
+    sh.uniforms.uSteps = this.uSteps;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uSteps;
+      float cH(vec2 p) { vec2 f = fract(p / 1.2); float rail = max(1.0 - smoothstep(0.012, 0.026, f.x), smoothstep(0.974, 0.988, f.y));
+        vec2 hp = p * 64.0, hi = floor(hp), hf = fract(hp) - 0.5; float hole = gh(hi) > 0.5 ? smoothstep(0.2, 0.07, length(hf + (vec2(gh(hi + 1.3), gh(hi + 2.7)) - 0.5) * 0.5)) : 0.0;
+        float bev = smoothstep(0.026, 0.06, f.x) * (1.0 - smoothstep(0.94, 0.974, f.y)); float sag = gnoise(floor(p / 1.2) * 3.1) * 0.12;
+        float face = 0.5 + gnoise(p * 21.0) * 0.1 + sag - hole * 0.42;
+        return max(rail, face * mix(0.78, 1.0, bev)); }
+      void main() {`).replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 cN = vec3(0.0, -1.0, 0.0), cT = vec3(1.0, 0.0, 0.0), cB = vec3(0.0, 0.0, 1.0);
+      vec3 cV = normalize(cameraPosition - vW); vec3 cVt = vec3(dot(cV, cT), dot(cV, cB), dot(cV, cN)); vec2 cp = vW.xz; float cD = length(cameraPosition - vW);
+      if (cD < 10.0 && cVt.z > 0.03 && uSteps > 0.5) { float layers = mix(uSteps, uSteps * 0.4, clamp(cVt.z, 0.0, 1.0)), dl = 1.0 / layers;
+        vec2 dUV = cVt.xy / max(cVt.z, 0.15) * 0.014 * dl * (1.0 - smoothstep(6.0, 10.0, cD)); float cl = 0.0, h = 1.0 - cH(cp);
+        for (int i = 0; i < 30; i++) { if (cl >= h || float(i) >= layers) break; cp -= dUV; h = 1.0 - cH(cp); cl += dl; } }
+      float cHH = cH(cp); diffuseColor.rgb *= mix(0.42, 1.02, smoothstep(0.08, 0.5, cHH)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.12, step(0.99, cHH));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float e = 0.0025, h0 = cH(cp), hx = cH(cp + vec2(e, 0.0)), hy = cH(cp + vec2(0.0, e)); vec3 tn = normalize(vec3(-(hx - h0) / e * 0.012, -(hy - h0) / e * 0.012, 1.0));
+        normal = normalize((viewMatrix * vec4(normalize(cT * tn.x + cB * tn.y + cN * tn.z), 0.0)).xyz); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.45, step(0.99, cH(cp)));');
   },
 };
 
@@ -9669,6 +9711,9 @@ const Fur = {
           vec2 off = (vec2(r1, r2) - 0.5) * 0.35;
           if (vLay > top || length(f - off) > (1.0 - vLay / top) * 0.55 + 0.08) discard;
           diffuseColor.rgb *= mix(0.42, 1.12, vLay / max(top, 0.01)) * (0.85 + 0.3 * r2);
+          float tipK = pow(vLay / max(top, 0.01), 3.0); vec3 Vf = normalize(cameraPosition - vW);
+          diffuseColor.rgb += vec3(0.05, 0.042, 0.03) * tipK * pow(1.0 - abs(Vf.y), 2.0) * (0.4 + r1) * (1.0 - smoothstep(2.0, 6.0, camF));   // блик на кончиках ворсинок
+          diffuseColor.rgb *= 1.0 - smoothstep(0.82, 0.95, gh(floor(vW.xz * 40.0))) * 0.35;   // свалявшиеся грязные клочки
         }`);
     };
     m.customProgramCacheKey = () => 'fur' + L + (floorMat.customProgramCacheKey ? floorMat.customProgramCacheKey() : '');
@@ -9952,6 +9997,930 @@ const Craft = {
   },
 };
 
+/* ================= v17. ТЕЛО ПРИ СМЕРТИ: физика суставов + 24 разных смерти =================
+   Тело — 15 точек (таз, грудь, голова, плечи, локти, кисти, бёдра, колени, стопы), связанных «костями» постоянной длины.
+   Тяжесть тянет вниз, пол и стены не пускают, колени и локти гнутся только в свою сторону. Кости модели каждый кадр
+   поворачиваются вслед за точками — поэтому тело падает по-настоящему: цепляется за стену, складывается, катится.
+   «Мышцы» в первые секунды держат позу (шатается, падает на колени, хватается за горло, ползёт), потом отпускают.
+   Какая смерть — зависит от того, куда попали, откуда ударили и есть ли рядом стена. Тело остаётся там, где умер. */
+const RAG_BONES = ['Hips', 'Chest', 'Head', 'UpperArm_L', 'ForeArm_L', 'Hand_L', 'UpperArm_R', 'ForeArm_R', 'Hand_R', 'UpLeg_L', 'Leg_L', 'Foot_L', 'UpLeg_R', 'Leg_R', 'Foot_R'];
+const RAG_RAD = [0.12, 0.13, 0.11, 0.06, 0.05, 0.05, 0.06, 0.05, 0.05, 0.08, 0.06, 0.06, 0.08, 0.06, 0.06];
+const RAG_MASS = [3, 3, 1.4, 1, 0.8, 0.5, 1, 0.8, 0.5, 1.6, 1.2, 0.7, 1.6, 1.2, 0.7];
+const RAG_STICK = [[0, 1], [1, 2], [1, 3], [1, 6], [3, 6], [0, 9], [0, 12], [9, 12], [3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11], [12, 13], [13, 14],
+  [3, 9, 0.6], [6, 12, 0.6], [3, 12, 0.6], [6, 9, 0.6], [1, 9, 0.8], [1, 12, 0.8], [0, 3], [0, 6], [2, 3, 0.7], [2, 6, 0.7]];
+const RAG_AIM = [['Neck', 2], ['UpperArm_L', 4], ['ForeArm_L', 5], ['UpperArm_R', 7], ['ForeArm_R', 8], ['UpLeg_L', 10], ['Leg_L', 11], ['UpLeg_R', 13], ['Leg_R', 14]];
+const LEGS = [9, 10, 11, 12, 13, 14], TORSO = [0, 1, 2, 3, 6], ARMS = [3, 4, 5, 6, 7, 8];
+const _rv = Array.from({ length: 8 }, () => new THREE.Vector3()), _rq = Array.from({ length: 5 }, () => new THREE.Quaternion()), _rm = new THREE.Matrix4(), _rs = new THREE.Vector3();
+function ragWQ(o, out) { o.matrixWorld.decompose(_rs, out, _rv[7]); return out; }
+function ragBasis(x, y, out) { const X = _rv[4].copy(x).normalize(), Z = _rv[5].crossVectors(X, y).normalize(), Y = _rv[6].crossVectors(Z, X); _rm.makeBasis(X, Y, Z); return out.setFromRotationMatrix(_rm); }
+const ss01 = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+// 24 смерти. fall — куда валится (относительно лица); k — сколько секунд держат ноги/тело/руки; beh — что делает
+const DEATHS = [
+  { id: 'back', name: 'Навзничь', fall: 'back', imp: 1.2, k: [0.15, 0.3, 0.2], beh: ['fingers'] },
+  { id: 'face', name: 'Лицом вниз', fall: 'fwd', imp: 1.0, k: [0.1, 0.35, 0.15], beh: ['twitch'] },
+  { id: 'knees_face', name: 'На колени — ничком', fall: 'knees', then: 'fwd', k: [0.05, 1.3, 0.9], beh: ['twitch'] },
+  { id: 'knees_side', name: 'На колени — на бок', fall: 'knees', then: 'side', k: [0.05, 1.2, 0.8], beh: ['breath'] },
+  { id: 'spin', name: 'Разворачивается и падает', fall: 'spin', imp: 0.8, k: [0.6, 0.8, 0.3], beh: ['twitch'] },
+  { id: 'stagger', name: 'Пятится и падает', fall: 'stagger', k: [1.4, 1.6, 0.4], beh: ['fingers'] },
+  { id: 'lurch', name: 'Шатается вперёд и ползёт', fall: 'lurch', k: [1.0, 1.2, 0.3], beh: ['crawl'] },
+  { id: 'throat', name: 'Хватается за горло', fall: 'knees', then: 'side', k: [0.4, 1.6, 9], beh: ['clutch:neck', 'writhe'] },
+  { id: 'chest', name: 'Хватается за грудь', fall: 'back', imp: 0.3, k: [0.9, 1.1, 9], beh: ['clutch:chest', 'breath'] },
+  { id: 'belly', name: 'Держится за живот', fall: 'knees', then: 'side', k: [0.3, 1.0, 9], beh: ['clutch:belly', 'curl'] },
+  { id: 'thrown', name: 'Отброшен ударом', fall: 'thrown', imp: 4.2, k: [0, 0, 0], beh: ['fingers'] },
+  { id: 'headshot', name: 'Голова назад — обмяк', fall: 'drop', head: 3.2, k: [0, 0, 0], beh: [] },
+  { id: 'crumple', name: 'Оседает на месте', fall: 'drop', imp: 0.2, k: [0, 0.15, 0], beh: ['fingers'] },
+  { id: 'crawl', name: 'Ползёт, пока может', fall: 'fwd', imp: 0.6, k: [0.1, 0.4, 0.2], beh: ['crawl', 'crawl2'] },
+  { id: 'reach', name: 'Тянет руку', fall: 'back', imp: 0.8, k: [0.2, 0.4, 0.3], beh: ['reach'] },
+  { id: 'seizure', name: 'Судороги', fall: 'back', imp: 0.6, k: [0.1, 0.3, 0.1], beh: ['convulse'] },
+  { id: 'fetal', name: 'Сворачивается клубком', fall: 'side', imp: 0.8, k: [0.2, 0.5, 0.3], beh: ['curl', 'breath'] },
+  { id: 'wall', name: 'Сползает по стене', fall: 'wall', k: [0.6, 2.2, 0.3], beh: ['fingers', 'breath'] },
+  { id: 'left', name: 'Валится влево', fall: 'left', imp: 1.3, k: [0.1, 0.25, 0.1], beh: ['twitch'] },
+  { id: 'right', name: 'Валится вправо', fall: 'right', imp: 1.3, k: [0.1, 0.25, 0.1], beh: ['twitch'] },
+  { id: 'brace', name: 'Опирается рукой — и падает', fall: 'brace', k: [0.2, 1.7, 1.4], beh: ['fingers'] },
+  { id: 'agony', name: 'Бьётся в агонии', fall: 'side', imp: 0.9, k: [0.1, 0.3, 0.1], beh: ['writhe', 'twitch'] },
+  { id: 'breath', name: 'Последний вдох', fall: 'back', imp: 0.7, k: [0.2, 0.5, 0.2], beh: ['breath', 'reach2'] },
+  { id: 'pushed', name: 'Толчок в спину', fall: 'pushed', imp: 3.0, k: [0, 0.1, 0.05], beh: ['twitch'] },
+];
+
+const Rag = {
+  // ---------- выбор смерти ----------
+  pick(rig, o = {}) {
+    const obj = rig.obj; obj.updateMatrixWorld(true);
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(ragWQ(obj, _rq[0])).setY(0).normalize(), r = new THREE.Vector3(-f.z, 0, f.x);
+    const at = obj.getWorldPosition(new THREE.Vector3()), free = (d, a = 0.7, b = 1.45) => !Player.hitsWall(at.x + d.x * a, at.z + d.z * a, 0.15) && !Player.hitsWall(at.x + d.x * b, at.z + d.z * b, 0.15);
+    const ok = { back: free(f.clone().negate()), fwd: free(f), left: free(r.clone().negate()), right: free(r) };
+    const wallBehind = Player.hitsWall(at.x - f.x * 0.55, at.z - f.z * 0.55, 0.2) && !Player.hitsWall(at.x - f.x * 0.3, at.z - f.z * 0.3, 0.12);
+    const good = d => {
+      if (d.fall === 'wall') return wallBehind;
+      if (o.noFwd && ['fwd', 'lurch', 'pushed'].includes(d.fall)) return false;
+      if (d.fall === 'back' || d.fall === 'stagger' || d.fall === 'thrown') return ok.back;
+      if (d.fall === 'fwd' || d.fall === 'lurch' || d.fall === 'pushed' || d.then === 'fwd') return ok.fwd;
+      if (d.fall === 'left') return ok.left; if (d.fall === 'right') return ok.right;
+      if (d.fall === 'side' || d.then === 'side') return ok.left || ok.right;
+      return true;
+    };
+    let pool = DEATHS.filter(good);
+    const part = (o.part || '').toLowerCase();
+    if (/head|neck/.test(part)) { const p2 = pool.filter(d => ['headshot', 'crumple', 'throat', 'back', 'spin', 'seizure'].includes(d.id)); if (p2.length) pool = p2; }
+    else if (/leg|foot/.test(part)) { const p2 = pool.filter(d => ['knees_face', 'knees_side', 'brace', 'crawl', 'fetal', 'lurch'].includes(d.id)); if (p2.length) pool = p2; }
+    else if (/belly/.test(part)) { const p2 = pool.filter(d => ['belly', 'fetal', 'knees_side', 'agony'].includes(d.id)); if (p2.length) pool = p2; }
+    if (o.strong) { const p2 = pool.filter(d => ['thrown', 'pushed', 'spin', 'left', 'right', 'headshot'].includes(d.id)); if (p2.length && Math.random() < 0.6) pool = p2; }
+    if (wallBehind && Math.random() < 0.5) pool = [DEATHS.find(d => d.id === 'wall')];
+    return pool.length ? pick(pool) : DEATHS.find(d => d.id === 'crumple');
+  },
+  // ---------- старт: снимок позы ----------
+  start(rig, D, o = {}) {
+    const obj = rig.obj, B = {}; obj.traverse(b => { if (b.isBone) B[b.name] = b; });
+    for (const n of RAG_BONES) if (!B[n]) return null;
+    if (!B.Neck || !B.Spine || !B.Spine1) return null;
+    obj.updateMatrixWorld(true);
+    obj.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
+    const p = [], pp = [], L = [];
+    for (const n of RAG_BONES) p.push(B[n].getWorldPosition(new THREE.Vector3()));
+    const nk = B.Neck.getWorldPosition(new THREE.Vector3()); p[2].addScaledVector(p[2].clone().sub(nk).normalize(), 0.08);
+    const floorY = obj.position.y > -1 ? Math.min(p[11].y, p[14].y) - 0.06 : 0;
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(ragWQ(obj, _rq[0])).setY(0).normalize(), r = new THREE.Vector3(-f.z, 0, f.x), up = new THREE.Vector3(0, 1, 0);
+    const R = { rig, obj, B, D, p, pp, L, f, r, t: 0, floorY, p0: p.map(v => v.clone()), hips0: p[0].clone(), boxT: 0, boxes: [], calm: 0, sleep: false, kicks: [], rnd: Math.random() * 100, side: Math.random() < 0.5 ? -1 : 1, crawlPh: 0, dur: 7 };
+    for (const s of RAG_STICK) L.push(p[s[0]].distanceTo(p[s[1]]));
+    R.armL = [p[3].distanceTo(p[4]) + p[4].distanceTo(p[5]), p[6].distanceTo(p[7]) + p[7].distanceTo(p[8])];
+    R.legL = [p[9].distanceTo(p[10]) + p[10].distanceTo(p[11]), p[12].distanceTo(p[13]) + p[13].distanceTo(p[14])];
+    R.headHips = p[2].distanceTo(p[0]);
+    // направление «вперёд» относительно таза, чтобы колени гнулись вперёд, а локти назад
+    const x0 = p[9].clone().sub(p[12]), y0 = p[1].clone().sub(p[0]); R.fs = Math.sign(new THREE.Vector3().crossVectors(x0, y0).dot(f)) || 1;
+    R.hipsOff = ragBasis(x0, y0, new THREE.Quaternion()).invert().multiply(ragWQ(B.Hips, new THREE.Quaternion()));
+    R.chestOff = ragBasis(p[3].clone().sub(p[6]), p[2].clone().sub(p[1]), new THREE.Quaternion()).invert().multiply(ragWQ(B.Chest, new THREE.Quaternion()));
+    R.aim = RAG_AIM.map(([n, ti]) => { const b = B[n], bp = b.getWorldPosition(new THREE.Vector3()); const v = p[ti].clone().sub(bp).normalize().applyQuaternion(ragWQ(b, new THREE.Quaternion()).invert()); return [b, ti, v]; });
+    // начальная скорость: движение + толчок смерти
+    const vel = (o.vel || new THREE.Vector3()).clone(), h = 1 / 60;
+    const dirOf = s => s === 'back' || s === 'stagger' || s === 'thrown' ? f.clone().negate() : s === 'fwd' || s === 'lurch' || s === 'pushed' ? f.clone() : s === 'left' ? r.clone().negate() : s === 'right' ? r.clone() : s === 'side' ? r.clone().multiplyScalar(R.side) : null;
+    let fd = dirOf(D.fall); if (o.from && (D.fall === 'thrown' || D.fall === 'pushed')) { fd = p[0].clone().sub(o.from).setY(0).normalize(); }
+    if (D.fall === 'side' && !this.freeDir(p[0], fd)) fd.negate();
+    R.fd = fd || (D.then ? (D.then === 'fwd' ? f.clone() : r.clone().multiplyScalar(this.freeDir(p[0], r) ? 1 : -1)) : f.clone().negate());
+    for (let i = 0; i < 15; i++) {
+      const v = vel.clone();
+      if (D.imp) { const up = i <= 2 || i === 3 || i === 6 ? 1 : 0.25; v.addScaledVector(R.fd, D.imp * up); if (D.fall === 'thrown' || D.fall === 'pushed') v.y += 1.0 * up; }
+      if (D.head && i === 2) v.addScaledVector(f, -D.head).y += 0.6;
+      pp.push(p[i].clone().addScaledVector(v, -h));
+    }
+    R.hold = D.k.slice(); R.kStart = R.hold.map(k => k);
+    if (D.fall === 'wall') R.wallN = f.clone();
+    R.dur = { crawl: 9, lurch: 9, seizure: 8.5, agony: 8.5, reach: 8, breath: 8.5, wall: 8, throat: 8.5 }[D.id] || 7;
+    return R;
+  },
+  freeDir(at, d) { return d && !Player.hitsWall(at.x + d.x * 0.8, at.z + d.z * 0.8, 0.15) && !Player.hitsWall(at.x + d.x * 1.4, at.z + d.z * 1.4, 0.15); },
+  kick(R, i, v) { if (!R) return; R.pp[i].addScaledVector(v, -1 / 60); R.sleep = false; R.calm = 0; },
+  // ---------- шаг физики ----------
+  step(R, dt) {
+    if (R.sleep) return;
+    dt = Math.min(dt, 1 / 30); R.t += dt; const t = R.t, D = R.D, p = R.p, pp = R.pp, n = 2, h = dt / n;
+    R.boxT -= dt; if (R.boxT <= 0) { R.boxT = 0.3; R.boxes = World.boxesNear(p[0].x, p[0].z, 1, true).filter(b => b[1] - b[0] < 3 && b[3] - b[2] < 3 || b[1] - b[0] < 0.6 || b[3] - b[2] < 0.6); }
+    const k = i => { const g = LEGS.includes(i) ? 0 : ARMS.includes(i) && i !== 3 && i !== 6 ? 2 : 1; return R.hold[g] > 0 ? 1 - ss01(R.hold[g] * 0.55, R.hold[g], t) : 0; };
+    let motion = 0;
+    for (let s = 0; s < n; s++) {
+      // 1) движение и тяжесть
+      for (let i = 0; i < 15; i++) {
+        const v = _rv[0].subVectors(p[i], pp[i]).multiplyScalar(0.993);
+        pp[i].copy(p[i]); p[i].add(v); p[i].y -= 9.8 * h * h; motion += v.lengthSq();
+      }
+      // 2) «мышцы»: держат позу и делают то, что задано смертью
+      this.muscles(R, k, h);
+      // 3) кости и суставы
+      for (let it = 0; it < 7; it++) {
+        RAG_STICK.forEach((st, j) => this.stick(p, st[0], st[1], R.L[j], st[2] || 1));
+        this.minD(p, 3, 5, R.armL[0] * 0.42); this.minD(p, 6, 8, R.armL[1] * 0.42); this.minD(p, 9, 11, R.legL[0] * 0.5); this.minD(p, 12, 14, R.legL[1] * 0.5);
+        this.minD(p, 2, 0, R.headHips * 0.9); this.minD(p, 5, 2, 0.12); this.minD(p, 8, 2, 0.12); this.minD(p, 11, 14, 0.12); this.minD(p, 10, 13, 0.12);
+        this.hinge(R);
+        this.collide(R);
+      }
+    }
+    // толчки: подёргивания, удары по телу
+    if (motion < 2e-6 * 15 && t > 2.5 && !this.busy(R)) { R.calm += dt; if (R.calm > 1.2) { R.sleep = true; R.onSleep && R.onSleep(R); } } else R.calm = 0;
+  },
+  busy(R) { const t = R.t, b = R.D.beh; return (b.includes('crawl') && t < 7) || (b.includes('convulse') && t < 6) || (b.includes('writhe') && t < 6.5) || (b.includes('breath') && t < 7.5) || (b.includes('reach') && t < 6.5) || (b.includes('twitch') && t < 4.5) || (R.D.fall === 'wall' && t < 4); },
+  stick(p, a, b, L, w) { const d = _rv[1].subVectors(p[b], p[a]), l = d.length() || 1e-6, c = (l - L) / l * 0.5 * w, ma = RAG_MASS[a], mb = RAG_MASS[b], wa = mb / (ma + mb) * 2, wb = ma / (ma + mb) * 2; p[a].addScaledVector(d, c * wa); p[b].addScaledVector(d, -c * wb); },
+  minD(p, a, b, L) { const d = _rv[1].subVectors(p[b], p[a]), l = d.length() || 1e-6; if (l >= L) return; const c = (l - L) / l * 0.5; p[a].addScaledVector(d, c); p[b].addScaledVector(d, -c); },
+  hinge(R) {   // колени — вперёд, локти — назад
+    const p = R.p, x = _rv[2].subVectors(p[9], p[12]), y = _rv[3].subVectors(p[1], p[0]), f = _rv[1].crossVectors(x, y).normalize().multiplyScalar(R.fs);
+    for (const [a, m, b, s] of [[9, 10, 11, 1], [12, 13, 14, 1], [3, 4, 5, -1], [6, 7, 8, -1]]) {
+      const mid = _rv[0].addVectors(p[a], p[b]).multiplyScalar(0.5), d = _rv[0].subVectors(p[m], mid).dot(f) * s;
+      if (d < 0.015) p[m].addScaledVector(f, (0.015 - d) * s);
+    }
+  },
+  collide(R) {
+    const p = R.p, pp = R.pp, fy = R.floorY;
+    for (let i = 0; i < 15; i++) {
+      const r = RAG_RAD[i], q = p[i];
+      if (q.y < fy + r) { q.y = fy + r; const fr = 0.35; pp[i].x += (q.x - pp[i].x) * fr; pp[i].z += (q.z - pp[i].z) * fr; if (pp[i].y < q.y) pp[i].y = q.y; }
+      if (q.y < WALL_H) for (const b of R.boxes) {
+        if (q.x > b[0] - r && q.x < b[1] + r && q.z > b[2] - r && q.z < b[3] + r) {
+          const dx1 = q.x - (b[0] - r), dx2 = b[1] + r - q.x, dz1 = q.z - (b[2] - r), dz2 = b[3] + r - q.z, m = Math.min(dx1, dx2, dz1, dz2);
+          if (m === dx1) q.x = b[0] - r; else if (m === dx2) q.x = b[1] + r; else if (m === dz1) q.z = b[2] - r; else q.z = b[3] + r;
+          pp[i].y += (q.y - pp[i].y) * 0.3;
+        }
+      }
+    }
+  },
+  pull(R, i, target, a) { const d = _rv[2].subVectors(target, R.p[i]).multiplyScalar(a); R.p[i].add(d); R.pp[i].addScaledVector(d, 0.75); },
+  muscles(R, k, h) {
+    const D = R.D, t = R.t, p = R.p, f = R.f, H0 = R.hips0, up = _rv[6].set(0, 1, 0);
+    // поза стоя (сдвинутая и повёрнутая по сценарию) — к ней тянут мышцы, пока держат
+    let off = _rv[3].set(0, 0, 0), spin = 0, sink = 0;
+    if (D.fall === 'stagger') { const s = ss01(0, 1.5, t); off.addScaledVector(f, -0.85 * s).addScaledVector(R.r, Math.sin(t * 5) * 0.12 * s); }
+    if (D.fall === 'lurch') { const s = ss01(0, 1.1, t); off.addScaledVector(f, 0.7 * s).addScaledVector(R.r, Math.sin(t * 4.5) * 0.15 * s); }
+    if (D.fall === 'spin') spin = R.side * 2.2 * ss01(0, 0.9, t);
+    if (D.fall === 'knees' || D.fall === 'brace') sink = ss01(0, 0.55, t) * (D.fall === 'brace' ? 0.35 : 0.5);
+    if (D.fall === 'wall') { sink = ss01(0.2, 2.2, t) * 0.75; off.addScaledVector(f, -0.12 * ss01(0, 0.5, t)); }
+    const c = Math.cos(spin), s = Math.sin(spin);
+    for (let i = 0; i < 15; i++) {
+      const kk = k(i); if (kk <= 0.001) continue;
+      const q = _rv[4].subVectors(R.p0[i], H0); const x = q.x * c - q.z * s, z = q.x * s + q.z * c; q.x = x; q.z = z;
+      const T = _rv[5].copy(H0).add(q).add(off);
+      if (sink > 0 && !LEGS.includes(i)) T.y -= sink; if (sink > 0 && (i === 10 || i === 13)) { T.y = R.floorY + 0.08; T.addScaledVector(f, 0.2); }
+      if (sink > 0 && (i === 11 || i === 14)) T.addScaledVector(f, -0.35).y = R.floorY + 0.12;
+      if (D.fall === 'wall' && (i === 10 || i === 13 || i === 11 || i === 14)) T.addScaledVector(f, sink * 0.6);
+      this.pull(R, i, T, Math.min(1, kk * h * 22));
+    }
+    // после того как мышцы отпустили — заваливается в нужную сторону
+    const after = D.fall === 'knees' || D.fall === 'brace' ? R.kStart[1] * 0.6 : D.fall === 'stagger' || D.fall === 'lurch' ? 1.3 : D.fall === 'spin' ? 0.7 : -1;
+    if (after > 0 && t > after && t < after + 0.25) { const dir = D.then === 'fwd' || D.fall === 'lurch' ? f : D.fall === 'stagger' ? _rv[0].copy(f).negate() : R.fd; for (const i of [1, 2, 3, 6]) p[i].addScaledVector(dir, 0.012); }
+    if (D.fall === 'brace' && t < R.kStart[2]) { const hand = R.side > 0 ? 8 : 5; const T = _rv[5].copy(p[0]).addScaledVector(R.fd, 0.45).addScaledVector(f, 0.25); T.y = R.floorY + 0.05; this.pull(R, hand, T, h * 10); }
+    // руки к ране
+    for (const b of D.beh) {
+      if (b.startsWith('clutch')) {
+        const w = b.split(':')[1], kc = t < 6 ? 1 : Math.max(0, 1 - (t - 6) / 2.5); if (kc <= 0) continue;
+        const ctr = _rv[5].copy(w === 'neck' ? p[2] : p[1]).lerp(p[0], w === 'belly' ? 0.75 : w === 'neck' ? -0.05 : 0.15), F = _rv[7].crossVectors(_rv[0].subVectors(p[9], p[12]), _rv[1].subVectors(p[1], p[0])).normalize().multiplyScalar(R.fs * 0.14);
+        ctr.add(F); for (const hnd of [5, 8]) this.pull(R, hnd, ctr, h * 9 * kc);
+        if (t > 2 && t < 6) { const sh = Math.sin(t * 23 + R.rnd) * 0.004; p[5].y += sh; p[8].y -= sh; }
+      }
+      if (b === 'crawl' || b === 'crawl2') {   // ползёт: рука вперёд по полу, подтягивает тело
+        const t0 = b === 'crawl' ? 1.4 : 2.2; if (t < t0 || t > 7) continue; const ph = Math.floor((t - t0) / 0.9), fr = ((t - t0) / 0.9) % 1, hand = ph % 2 ? 5 : 8, kc = 1 - ss01(5.5, 7, t);
+        const dir = _rv[5].subVectors(p[2], p[0]).setY(0).normalize();
+        if (fr < 0.5) { const T = _rv[7].copy(p[2]).addScaledVector(dir, 0.35); T.y = R.floorY + 0.25 * Math.sin(fr * Math.PI * 2); this.pull(R, hand, T, h * 12 * kc); }
+        else { for (const i of [0, 1, 2]) p[i].addScaledVector(dir, 0.0045 * kc); this.pull(R, hand, _rv[7].copy(p[hand]).setY(R.floorY + 0.05), h * 20); }
+      }
+      if (b === 'curl' && t > 1.4) { const kc = Math.min(1, (t - 1.4) / 1.5) * (1 - ss01(7, 9, t)) * 0.8; const F = _rv[7].crossVectors(_rv[0].subVectors(p[9], p[12]), _rv[1].subVectors(p[1], p[0])).normalize().multiplyScalar(R.fs);
+        for (const kn of [10, 13]) this.pull(R, kn, _rv[5].copy(p[1]).addScaledVector(F, 0.3).lerp(p[0], 0.3), h * 6 * kc); for (const hn of [5, 8]) this.pull(R, hn, _rv[5].copy(p[2]).addScaledVector(F, 0.15), h * 6 * kc); }
+      if ((b === 'reach' || b === 'reach2') && t > 1.6 && t < 6.5) { const hand = R.side > 0 ? 8 : 5, kc = Math.sin(clamp((t - 1.6) / 4.9, 0, 1) * Math.PI); const T = _rv[5].copy(p[hand === 8 ? 6 : 3]); T.y += 0.55 * kc; T.addScaledVector(f, 0.2 + Math.sin(t * 2.3) * 0.05); this.pull(R, hand, T, h * (b === 'reach2' ? 4 : 7) * kc); }
+      if (b === 'breath') { for (const tt of [2.8, 4.6, 6.6]) if (t > tt && t < tt + 0.5) { p[1].y += 0.0016 * (1 - (tt - 2.8) / 5); p[2].y += 0.001; } }
+      if (b === 'writhe' && t > 1.5 && t < 6.5) { const a = (1 - ss01(4, 6.5, t)) * 0.006; p[10].addScaledVector(R.r, Math.sin(t * 7 + R.rnd) * a); p[13].addScaledVector(R.r, Math.sin(t * 6 + R.rnd + 2) * a); p[0].addScaledVector(R.r, Math.sin(t * 3.3) * a * 0.6); p[2].y += Math.max(0, Math.sin(t * 5.1)) * a * 0.5; }
+      if (b === 'convulse' && t > 1.3 && t < 6) { const a = (1 - ss01(4.5, 6, t)) * 0.011; for (const i of [2, 4, 5, 7, 8, 10, 11, 13, 14]) p[i].addScaledVector(_rv[0].set(Math.sin(t * 41 + i * 3.1), Math.max(0, Math.sin(t * 37 + i)) * 1.2, Math.cos(t * 43 + i * 1.7)), a); }
+    }
+    if (D.beh.includes('twitch') || D.beh.includes('fingers')) {   // подёргивания, затихают
+      const rate = D.beh.includes('twitch') ? 2.5 : 0.8;
+      if (t > 1.6 && t < 4.5 && Math.random() < h * rate) { const i = pick([4, 5, 7, 8, 10, 11, 13, 14]); p[i].add(_rv[0].set(rand(-1, 1), rand(0, 1.3), rand(-1, 1)).multiplyScalar(0.012 * (1 - (t - 1.6) / 3))); }
+    }
+    R.fingers = (D.beh.includes('fingers') || D.beh.includes('twitch')) && t > 1.8 && t < 5 ? Math.max(0, Math.sin(t * 19)) * (1 - (t - 1.8) / 3.2) : 0;
+  },
+  // ---------- кости модели — вслед за точками ----------
+  apply(R) {
+    const B = R.B, p = R.p, H = B.Hips, par = H.parent, q = _rq[1], pq = _rq[2];
+    par.updateWorldMatrix(true, false);
+    ragBasis(_rv[0].subVectors(p[9], p[12]), _rv[1].subVectors(p[1], p[0]), q).multiply(R.hipsOff);
+    ragWQ(par, pq); H.quaternion.copy(pq.invert().multiply(q)); H.position.copy(par.worldToLocal(_rv[2].copy(p[0]))); H.updateWorldMatrix(false, false);
+    B.Spine.updateWorldMatrix(false, false); B.Spine1.updateWorldMatrix(false, false);
+    const C = B.Chest; ragBasis(_rv[0].subVectors(p[3], p[6]), _rv[1].subVectors(p[2], p[1]), q).multiply(R.chestOff); ragWQ(C.parent, pq); C.quaternion.copy(pq.invert().multiply(q)); C.updateWorldMatrix(false, false);
+    for (const [b, ti, v] of R.aim) {
+      if (b.parent && b.parent !== C && b.parent !== H) b.parent.updateWorldMatrix(false, false);
+      ragWQ(b.parent, pq); const cq = _rq[3].copy(pq).multiply(b.quaternion), cur = _rv[0].copy(v).applyQuaternion(cq);
+      const bp = _rv[1].copy(b.position).applyMatrix4(b.parent.matrixWorld), want = _rv[2].subVectors(p[ti], bp).normalize();
+      _rq[4].setFromUnitVectors(cur, want); cq.premultiply(_rq[4]); b.quaternion.copy(pq.invert().multiply(cq)); b.updateWorldMatrix(false, false);
+    }
+    if (R.fingers !== undefined) { poseFingers(B, 'R', 0.35 + R.fingers * 0.9, 0.3); poseFingers(B, 'L', 0.4 + R.fingers * 0.7, 0.3); }
+    R.obj.updateMatrixWorld(true);
+  },
+  // снимок позы (для тела, которое остаётся на месте смерти)
+  snap(R) { const o = {}; for (const n of ['Hips', 'Spine', 'Spine1', 'Chest', 'Neck', 'Head', ...RAG_BONES.slice(3)]) { const b = R.B[n]; if (b) o[n] = b.quaternion.toArray().map(v => +v.toFixed(4)); } o._hp = R.B.Hips.position.toArray().map(v => +v.toFixed(4)); return o; },
+  pose(rig, snap) { const B = {}; rig.obj.traverse(b => { if (b.isBone) B[b.name] = b; }); for (const [n, q] of Object.entries(snap)) if (B[n] && n !== '_hp') B[n].quaternion.fromArray(q); if (B.Hips && snap._hp) B.Hips.position.fromArray(snap._hp); rig.obj.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); rig.obj.updateMatrixWorld(true); },
+};
+
+/* ---------- мёртвые гнильцы: тело падает по-своему и лежит ---------- */
+const Dead = {
+  list: [], queue: [], inUpd: false,
+  add(e) {
+    const P = Player, from = P.pos.clone(), strong = (P.heldId === 'sledge' || (P.heldId && ITEMS[P.heldId] && ITEMS[P.heldId].kind === 'gun'));
+    const D = Rag.pick(e.rig, { part: e._part || '', strong });
+    const vel = e.vel ? e.vel.clone() : new THREE.Vector3();
+    const R = Rag.start(e.rig, D, { from, vel }); if (!R) return false;
+    const i = Enemies.list.indexOf(e); if (i >= 0) Enemies.list.splice(i, 1);
+    R.onSleep = () => { if (!R.pooled) { R.pooled = true; Blood.pool(R.p[1].x, R.p[1].z, rand(0.5, 0.9)); } };
+    this.list.push({ e, R, t: 0 }); Audio2.ok && setTimeout(() => Audio2.thud(0.7, Audio2.at(e.pos.x, e.pos.z)), 450);
+    if (D.beh.includes('writhe') || D.beh.includes('convulse') || D.id === 'throat') DeathFX.groan(e.pos.x, e.pos.z, e.kind === 'humanoid' || e.kind === 'crawler');
+    return true;
+  },
+  update(dt) {
+    for (const e of this.queue.splice(0)) if (!this.add(e)) e._noRag = true;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const d = this.list[i]; d.t += dt;
+      const alive = World.chunks.has(Math.floor(d.R.hips0.x / CHUNK_M) + ',' + Math.floor(d.R.hips0.z / CHUNK_M)) && d.e.chunk && d.e.chunk.parent;
+      if (!alive || d.t > 240) { if (d.e.chunk) d.e.chunk.remove(d.e.rig.obj); this.list.splice(i, 1); continue; }
+      if (!d.R.sleep && Math.hypot(d.R.p[0].x - Player.pos.x, d.R.p[0].z - Player.pos.z) < 40) { Rag.step(d.R, dt); Rag.apply(d.R); Hitbox.update && d.e.rig.hit && Hitbox.update(d.e.rig); }
+    }
+  },
+  reset() { for (const d of this.list) if (d.e.chunk) d.e.chunk.remove(d.e.rig.obj); this.list = []; this.queue = []; },
+};
+{
+  const kill0 = Enemies.kill.bind(Enemies), hurt0 = Enemies.hurt.bind(Enemies), upd0 = Enemies.update.bind(Enemies);
+  Enemies.hurt = function (e, dmg, part) { e._part = part || ''; return hurt0(e, dmg, part); };
+  Enemies.kill = function (e) { kill0(e); if (e.dead && !e.night && e.rig) { if (this.inUpd) Dead.queue.push(e); else if (!Dead.add(e)) e._noRag = true; } };
+  Enemies.update = function (dt, P) { for (const e of Dead.queue.splice(0)) if (!Dead.add(e)) e._noRag = true; this.inUpd = true; try { return upd0(dt, P); } finally { this.inUpd = false; } };
+}
+
+/* ---------- звуки смерти: стон, хрип ---------- */
+const DeathFX = {
+  groan(x, z, rot) {
+    const A = Audio2; if (!A.ok) return; const c = A.ctx, t = c.currentTime + 0.2, out = A.at(x, z), o = c.createOscillator(), g = c.createGain(), f0 = rot ? 110 : 150;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.3, t + 0.4); o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + 1.8);
+    for (const [ff, q] of [[600, 4], [1100, 6]]) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; o.connect(bp); bp.connect(g); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.35, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9); g.connect(out); o.start(t); o.stop(t + 2);
+    A.burst('brown', 300, 1.5, 0.25, 1.2, out, 'bandpass');
+  },
+  screech(x, z, f0 = 900, dur = 1.1, vol = 0.45) {   // крик насекомого / щупальца
+    const A = Audio2; if (!A.ok) return; const c = A.ctx, t = c.currentTime, out = A.at(x, z);
+    for (let k = 0; k < 3; k++) { const o = c.createOscillator(), g = c.createGain(), bp = c.createBiquadFilter(); o.type = k ? 'square' : 'sawtooth'; const f = f0 * (1 + k * 0.37);
+      o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.6, t + dur * 0.2); o.frequency.exponentialRampToValueAtTime(f * 0.4, t + dur);
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 18 + k * 7; lg.gain.value = f * 0.08; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur);
+      bp.type = 'bandpass'; bp.frequency.value = f * 1.5; bp.Q.value = 3; o.connect(bp); bp.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol / 3, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(out); o.start(t); o.stop(t + dur + 0.05); }
+    A.burst('white', f0 * 2, 2, vol * 0.4, dur * 0.6, out, 'bandpass');
+  },
+  squish(x, z) { const A = Audio2; if (!A.ok) return; const out = A.at(x, z); A.burst('brown', 220, 2, 0.6, 0.25, out, 'bandpass'); A.burst('pink', 900, 3, 0.25, 0.12, out, 'bandpass'); },
+  crash(x, z, vol = 1) { const A = Audio2; if (!A.ok) return; const out = A.at(x, z); A.thud(0.9 * vol, out); A.burst('brown', 180, 1, 0.9 * vol, 0.9, out); A.burst('white', 2400, 1.2, 0.35 * vol, 0.5, out, 'bandpass'); for (let i = 0; i < 6; i++) setTimeout(() => A.burst('white', rand(1500, 4000), 4, 0.12 * vol, 0.08, out, 'bandpass'), 120 + i * rand(40, 110)); },
+};
+
+/* ---------- сцена смерти героя: защищается, потом тело падает само (одна из 24 смертей) ---------- */
+{
+  const start0 = DeathCam.start.bind(DeathCam);
+  DeathCam.start = function (cause) {
+    const ok = start0(cause); if (!ok) return ok;
+    this.rag = null; this.D = null; this.dur = 7.4; this.saved = false;
+    const P = Player; Body.show(P, true);
+    return ok;
+  };
+  DeathCam.update = function (dt) {
+    const P = Player, K = this.K, o = P.rig.obj, cam = Game.camera; this.t += dt; const t = this.t;
+    if (Input.take('Escape') || Input.take('Attack') || Input.take('Space') || this.skip) return this.finish();
+    const fallAt = K ? (K.moth ? 1.0 : 1.25) : 0.08;
+    // ---- удары: кровь, звук, вспышка; лежащее тело вздрагивает ----
+    while (this.hits < this.hitAt.length && t >= this.hitAt[this.hits]) {
+      const i = this.hits++, neck = P.bones.Neck || P.bones.Chest, at = neck ? neck.getWorldPosition(new THREE.Vector3()) : this.home.clone().setY(1.4);
+      if (i >= 3 && P.bones.Chest) P.bones.Chest.getWorldPosition(at);
+      const dir = this.back.clone().add(new THREE.Vector3(rand(-0.6, 0.6), 0.3, rand(-0.6, 0.6))).normalize();
+      Blood.burst(at, dir, i < 3 ? 40 : 26, i < 3 ? 3.2 : 2.2); this.tear(at.x, at.z); this.shake = 1; Gfx.hurtG = 0.7; $('#hurt').style.opacity = 0.8; setTimeout(() => $('#hurt').style.opacity = 0, 260);
+      if (i === 0) this.scream(this.home.x, this.home.z);
+      if (this.rag) { Rag.kick(this.rag, 1, dir.clone().setY(-0.6).multiplyScalar(1.6)); Rag.kick(this.rag, pick([4, 5, 7, 8]), new THREE.Vector3(rand(-1, 1), 1, rand(-1, 1)).multiplyScalar(1.2)); }
+      if (K && i % 2 === 0) Audio2.growl(K.pos.x, K.pos.z);
+    }
+    this.shake = Math.max(0, (this.shake || 0) - dt * 3);
+    // ---- до падения: закрывается руками, шатается ----
+    if (!this.rag) {
+      P.rig.mixer.update(dt);
+      o.position.copy(this.home).addScaledVector(this.back, Math.sin(t * 9) * 0.03); o.position.y = 0;
+      o.rotation.set(Math.sin(t * 23) * 0.04 * this.shake, this.face, Math.sin(t * 7) * 0.05, 'YXZ'); o.updateMatrixWorld(true);
+      const b = P.bones, root = o, V = (x, y, z) => new THREE.Vector3(x, y, z).normalize(), def = ss01(0, 0.25, t);
+      if (K && def > 0.01 && b.UpperArm_R && b.UpperArm_L) for (const [n, rest, d] of [['UpperArm_R', V(-1, 0, 0), V(-0.35, 0.3, 0.88)], ['ForeArm_R', V(-1, 0, 0), V(0.5, 0.78, 0.38)], ['UpperArm_L', V(1, 0, 0), V(0.35, 0.3, 0.88)], ['ForeArm_L', V(1, 0, 0), V(-0.5, 0.78, 0.38)]]) {
+        const bone = b[n]; bone.parent.updateMatrixWorld(true); setBoneModel(root, bone, boneModelQ(root, bone).slerp(aimBone(rest, d, V(0, 0, 1), V(0, 1, 0)), def));
+      }
+      if (b.Head) b.Head.quaternion.multiply(_dq.setFromAxisAngle(_PX, (K && K.kind === 'monster' ? -0.45 : -0.15) + Math.sin(t * 17) * 0.08 * this.shake));
+      o.updateMatrixWorld(true);
+      if (t >= fallAt) {
+        this.D = Rag.pick(P.rig, { noFwd: !!(K && !K.moth), part: P.lastPart || '', strong: K && K.kind === 'monster' });
+        const vel = K ? this.back.clone().multiplyScalar(0.6) : new THREE.Vector3();
+        this.rag = Rag.start(P.rig, this.D, { from: K ? K.pos : null, vel });
+        if (this.rag) { this.dur = Math.max(this.dur, fallAt + this.rag.dur); Audio2.ok && setTimeout(() => Audio2.thud(0.8, Audio2.dry), 500); if (this.D.beh.includes('breath') || this.D.beh.includes('writhe')) setTimeout(() => DeathFX.groan(this.home.x, this.home.z, P.rotter), 1600); }
+        else this.rag = null;
+      }
+    } else { Rag.step(this.rag, dt); Rag.apply(this.rag); }
+    // ---- убийца: склоняется над телом ----
+    const body = this.rag ? this.rag.p[1].clone().setY(0) : this.home.clone().addScaledVector(this.back, 0.85);
+    if (K) {
+      const ko = K.rig.obj;
+      if (K.moth) {
+        const away = ss01(1.6, 3.0, t), hp = this.home.clone().addScaledVector(this.back, -0.45 - away * 4); hp.y = 1.55 + Math.sin(t * 6) * 0.15 + away * 0.8;
+        ko.position.copy(hp); ko.lookAt(this.home.x, 1.5, this.home.z); K.rig.mixer.update(dt * 1.6);
+      } else {
+        const over = ss01(1.6, 2.6, t), lean = ss01(1.8, 2.8, t), dk = body.clone().sub(K.pos).setY(0); const dl = dk.length() || 1; dk.multiplyScalar(1 / dl);
+        const p = K.pos.clone().lerp(body.clone().addScaledVector(dk, K.kind === 'monster' ? -0.75 : -0.5), over); ko.position.set(p.x, 0, p.z);
+        ko.rotation.set(lean * (K.kind === 'monster' ? 0.5 : 0.26), Math.atan2(dk.x, dk.z), 0, 'YXZ');
+        K.rig.mixer.update(dt * (t > 2.4 ? 1.4 : 1));
+        if (K.e && K.e.bones && !K.e.z) { K.e.swing = 0.55 * (1 - ((t * 1.8) % 1)); ko.updateMatrixWorld(true); Enemies.pose(K.e); poseFingers(K.e.bones, 'R', 0.9, 0.3, 2); poseFingers(K.e.bones, 'L', 0.9, 0.3, 2); }
+      }
+      ko.updateMatrixWorld(true); Hitbox.update(K.rig);
+    }
+    Hitbox.update(P.rig); Blood.update(dt);
+    if (this.rag && this.rag.t > 2.2 && !this.pooled) { this.pooled = true; Blood.pool(this.rag.p[1].x, this.rag.p[1].z, 1.0); }
+    // ---- камера: сбоку, подъезжает к телу ----
+    const push = ss01(0, this.dur, t), d = this.dist * (1 - 0.25 * push), orbit = (t - 2) * 0.05;
+    const side = this.side.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), orbit);
+    const hipsP = this.rag ? this.rag.p[0] : null, down = this.rag ? ss01(0, 1.6, this.rag.t) : 0;
+    const target = hipsP ? this.mid.clone().lerp(hipsP.clone().lerp(this.rag.p[1], 0.5), down) : this.mid.clone(); target.y = lerp(1.25, 0.35, down);
+    const base = hipsP ? this.mid.clone().lerp(hipsP, down * 0.7).setY(0) : this.mid;
+    const cp = base.clone().addScaledVector(side, d); cp.y = lerp(1.45, 1.1, push);
+    if (P.hitsWall(cp.x, cp.z, 0.15)) cp.lerp(base, 0.45);
+    const n1 = (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.4) * 0.01, sh = this.shake * 0.05;
+    cp.x += n1 + rand(-sh, sh) * 0.3; cp.y += n1 * 0.6 + rand(-sh, sh) * 0.3;
+    cam.position.copy(cp); cam.up.set(0, 1, 0); cam.lookAt(target); cam.rotateZ(Math.sin(t * 0.7) * 0.02 + rand(-sh, sh) * 0.2);
+    $('#blackout').style.opacity = t > this.dur - 0.6 ? 1 : 0;
+    if (t >= this.dur) this.finish();
+  };
+  const fin0 = DeathCam.finish.bind(DeathCam);
+  DeathCam.finish = function () { if (this.on && this.rag) { try { for (let i = 0; i < 240 && !this.rag.sleep; i++) Rag.step(this.rag, 1 / 30); Rag.apply(this.rag); Graves.add(this.rag); } catch (e) { console.warn(e); } } this.pooled = false; return fin0(); };
+}
+
+/* ---------- тело героя остаётся там, где он умер (мир всегда один и тот же) ---------- */
+const Graves = {
+  list: [], shown: [],
+  load() { try { this.list = JSON.parse(localStorage.getItem('rot.graves') || '[]'); } catch (e) { this.list = []; } },
+  save() { try { localStorage.setItem('rot.graves', JSON.stringify(this.list.slice(-10))); } catch (e) {} },
+  add(R) {
+    const P = Player, o = R.obj; this.load();
+    this.list.push({ m: P._bodyModel || 'man', tint: P._bodyTint || 0xffffff, em: P._bodyEm || 0, s: o.scale.x, x: +o.position.x.toFixed(3), y: +o.position.y.toFixed(3), z: +o.position.z.toFixed(3), q: o.quaternion.toArray().map(v => +v.toFixed(4)), pose: Rag.snap(R), day: Game.day || 1, hero: SETTINGS.hero, held: P.heldId || null });
+    this.save();
+  },
+  reset() { for (const g of this.shown) if (g.rig) Game.scene.remove(g.rig.obj); this.shown = []; this.load(); },
+  update(P) {
+    for (const g of this.list) {
+      const d = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); let s = this.shown.find(x => x.g === g);
+      if (d < 35 && !s && Models.ready[g.m]) {
+        const rig = Models.animated(g.m, { color: g.tint, emissive: g.em || undefined }); rig.obj.position.set(g.x, g.y, g.z); rig.obj.quaternion.fromArray(g.q); rig.obj.scale.setScalar(g.s || 1);
+        Game.scene.add(rig.obj); Rag.pose(rig, g.pose); s = { g, rig, told: false }; this.shown.push(s);
+        if (g.held && Props.itemMesh) { try { const m = Props.itemMesh(g.held); const hp = new THREE.Vector3(); (rig.obj.getObjectByName('Hand_R') || rig.obj).getWorldPosition(hp); m.position.set(hp.x + 0.2, 0.03, hp.z); m.rotation.y = Math.random() * 6; Game.scene.add(m); s.item = m; } catch (e) {} }
+      }
+      if (s && d > 45) { Game.scene.remove(s.rig.obj); if (s.item) Game.scene.remove(s.item); this.shown.splice(this.shown.indexOf(s), 1); }
+      if (s && d < 3 && !s.told) { s.told = true; UI.msg('Здесь лежишь ты. Тот, кем ты был ' + (g.day > 1 ? 'на ' + g.day + '-й день' : 'в прошлый раз') + '. Комнаты ничего не убирают.', 'danger'); Audio2.ok && Audio2.sting && Audio2.sting(); }
+    }
+  },
+};
+
+/* ================= v17. РАЗРУШЕНИЯ, СМЕРТИ СУЩЕСТВ, КАМЕРА С ЗУМОМ, БЕГ =================
+   • Стены ломаются кувалдой (3 удара), ломом (5), молотком (9): трещины растут, сыплется штукатурка, потом стена рушится.
+     Пролом остаётся навсегда (мир один). Громко — гнильцы и он слышат.
+   • Лампы на потолке бьются: стекло, искры — и в этой клетке темно навсегда.
+   • Полки падают: от удара, а неприкреплённые — сами, если пробежать рядом. Еда с полки рассыпается по полу.
+   • Моль, огромная моль, жуки, щупальца умирают по-разному (у каждого своя гибель, у мелочи — 6 вариантов,
+     у огромной моли — 6, у щупальца из потолка — 6, из колодца — 3): падают спиралью, бьются на полу, кричат,
+     рассыпаются, щупальце можно отрубить — отрубленный кусок извивается на полу, обрубок уползает в потолок.
+   • Камера телефона показывает настоящий вид и приближает до 10× (колесо мыши, +/−, щипок двумя пальцами),
+     нажми на видоискатель — камера во весь экран.
+   • Бег — быстрая ходьба с наклоном, без кувырков. От первого лица тело не рисуется — только руки. */
+Object.assign(ITEMS, { crowbar: { name: 'Лом', kind: 'weapon', dmg: 2, cd: 0.75, reach: 1.7, color: 0xa02a1a } });
+ITEM_TABLE.push(['crowbar', 0.7]);
+RECIPES.anvil.push({ out: 'crowbar', need: { iron: 2 }, tool: 'hammer', forge: 6, say: 'Вытянул прут, загнул конец и расплющил в лапку. Лом: ломает стены и вскрывает всё.' });
+{
+  const mesh0 = Craft.mesh.bind(Craft), held0 = Craft.held.bind(Craft);
+  const bar = () => {   // лом: шестигранный стальной прут, один конец загнут с раздвоенной лапкой, покрашен в красный
+    const w = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0x8a1c12, metalness: 0.55, roughness: 0.45 }), steel = new THREE.MeshStandardMaterial({ color: 0x6a6e72, metalness: 0.85, roughness: 0.35 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 6), red); shaft.rotation.x = Math.PI / 2; w.add(shaft);
+    const crv = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, -0.39), new THREE.Vector3(0, 0.01, -0.45), new THREE.Vector3(0, 0.05, -0.49), new THREE.Vector3(0, 0.1, -0.48)]);
+    w.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 10, 0.012, 6), red));
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.012), steel); c.position.set(s * 0.006, 0.12, -0.475); c.rotation.x = 0.3; w.add(c); }
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.04), steel); tip.position.z = 0.41; w.add(tip);
+    w.traverse(m => { if (m.isMesh) m.castShadow = true; }); return w;
+  };
+  Craft.mesh = id => { if (id === 'crowbar') { const g = new THREE.Group(), b = bar(); b.position.y = 0.013; b.rotation.y = 0.4; g.add(b); return g; } return mesh0(id); };
+  Craft.held = id => { if (id === 'crowbar') { const b = bar(); b.position.z = -0.18; b.rotation.y = Math.PI; return b; } return held0(id); };
+}
+
+/* ---------- обломки и пыль ---------- */
+const Debris = {
+  list: [], dust: [], geo: null, mats: new Map(), _dt: null,
+  mat(c) { if (!this.mats.has(c)) this.mats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 })); return this.mats.get(c); },
+  chips(at, n, k, cols = [0xcbbf98, 0xb3a67c, 0x8f8566, 0xe0d6b4], size = 0.06, sp = 2.4) {
+    this.geo = this.geo || new THREE.DodecahedronGeometry(1, 0);
+    for (let i = 0; i < k; i++) {
+      if (this.list.length > 140) { const o = this.list.shift(); Game.scene.remove(o.m); }
+      const m = new THREE.Mesh(this.geo, this.mat(pick(cols))), s = size * rand(0.35, 1.3); m.scale.set(s, s * rand(0.3, 0.9), s * rand(0.6, 1.4)); m.castShadow = true;
+      m.position.copy(at); m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6)); Game.scene.add(m);
+      const v = new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.1), rand(-1, 1)).multiplyScalar(sp * rand(0.3, 1)); if (n) v.addScaledVector(n, sp * rand(0.4, 1.1));
+      this.list.push({ m, v, w: new THREE.Vector3(rand(-12, 12), rand(-12, 12), rand(-12, 12)), r: s * 0.6, life: rand(50, 90), rest: false });
+    }
+  },
+  cloud(at, n = 18, size = 0.5, col = 0xb8ae94, up = 0.3) {
+    if (!this._dt) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); this._dt = new THREE.CanvasTexture(c); }
+    for (let i = 0; i < n; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._dt, color: col, transparent: true, opacity: 0.5, depthWrite: false }));
+      s.position.copy(at).add(new THREE.Vector3(rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2))); s.scale.setScalar(size * rand(0.5, 1)); Game.scene.add(s);
+      this.dust.push({ s, v: new THREE.Vector3(rand(-0.6, 0.6), rand(-0.1, up), rand(-0.6, 0.6)), t: 0, T: rand(1.8, 3.5), g: rand(1.5, 2.6) });
+    }
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const d = this.list[i]; d.life -= dt; if (d.life <= 0) { Game.scene.remove(d.m); this.list.splice(i, 1); continue; }
+      if (d.rest) continue;
+      d.v.y -= 9.8 * dt; const p = d.m.position, nx = p.x + d.v.x * dt, nz = p.z + d.v.z * dt;
+      if (Player.hitsWall(nx, p.z, d.r)) d.v.x *= -0.35; else p.x = nx;
+      if (Player.hitsWall(p.x, nz, d.r)) d.v.z *= -0.35; else p.z = nz;
+      p.y += d.v.y * dt; d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+      if (p.y < d.r) { p.y = d.r; d.v.y *= -0.3; d.v.x *= 0.6; d.v.z *= 0.6; d.w.multiplyScalar(0.5); if (Math.abs(d.v.y) < 0.3 && d.v.lengthSq() < 0.05) d.rest = true; }
+    }
+    for (let i = this.dust.length - 1; i >= 0; i--) {
+      const d = this.dust[i]; d.t += dt; d.v.multiplyScalar(1 - dt * 1.2); d.s.position.addScaledVector(d.v, dt); d.s.scale.multiplyScalar(1 + dt * 0.35);
+      d.s.material.opacity = 0.5 * Math.min(1, d.t * 4) * (1 - d.t / d.T); if (d.t >= d.T) { Game.scene.remove(d.s); d.s.material.dispose(); this.dust.splice(i, 1); }
+    }
+  },
+  reset() { for (const d of this.list) Game.scene.remove(d.m); for (const d of this.dust) Game.scene.remove(d.s); this.list = []; this.dust = []; },
+};
+
+/* ---------- трещины на стене ---------- */
+const Cracks = {
+  tex: null, list: new Map(),
+  texture() {
+    if (this.tex) return this.tex; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const br = (x, y, a, len, w, d) => { if (d > 6 || len < 4) return; let px = x, py = y; g.lineWidth = w; g.beginPath(); g.moveTo(px, py);
+      for (let s = 0; s < len; s += 6) { a += rand(-0.45, 0.45); px += Math.cos(a) * 6; py += Math.sin(a) * 6; g.lineTo(px, py); if (Math.random() < 0.12) { g.stroke(); br(px, py, a + rand(-1.2, 1.2), len * 0.5, w * 0.7, d + 1); g.lineWidth = w; g.beginPath(); g.moveTo(px, py); } } g.stroke(); };
+    g.strokeStyle = 'rgba(15,10,6,0.95)'; g.lineCap = 'round'; for (let i = 0; i < 9; i++) br(128, 128, i / 9 * TAU + rand(-0.3, 0.3), rand(60, 125), 3.2, 0);
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 40); gr.addColorStop(0, 'rgba(20,14,8,0.8)'); gr.addColorStop(1, 'rgba(20,14,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    return this.tex = new THREE.CanvasTexture(c);
+  },
+  add(key, at, n, k) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.texture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, color: 0x8a8070 }));
+    m.position.copy(at).addScaledVector(n, 0.006); m.lookAt(at.clone().add(n)); m.rotateZ(rand(0, TAU)); m.scale.setScalar(0.35 + k * 0.22); Game.scene.add(m);
+    (this.list.get(key) || this.list.set(key, []).get(key)).push(m);
+  },
+  clear(key) { for (const m of this.list.get(key) || []) Game.scene.remove(m); this.list.delete(key); },
+  reset() { for (const k of [...this.list.keys()]) this.clear(k); },
+};
+
+/* ---------- ломаем стены и лампы ---------- */
+const Breaker = {
+  hp: new Map(), wb: new Set(), lb: new Set(), told: {}, lastPicked: -1,
+  power(id) { return { sledge: 3, crowbar: 2, hammer: 1 }[id] || 0; },
+  sync() { if (World.picked.size === this.lastPicked) return; this.lastPicked = World.picked.size; this.wb.clear(); this.lb.clear(); for (const k of World.picked) { if (k.startsWith('wb:')) this.wb.add(k.slice(3)); else if (k.startsWith('lb:')) this.lb.add(k.slice(3)); } },
+  // какое ребро стены в этой точке
+  edgeAt(x, z) {
+    const cx0 = Math.floor(x / CELL), cz0 = Math.floor(z / CELL), T = 0.14;
+    for (let cx = cx0 - 1; cx <= cx0; cx++) for (let cz = cz0 - 1; cz <= cz0; cz++) for (const d of [0, 1]) {
+      const w = World.wall(cx, cz, d); if (!w) continue; const X = (cx + 1) * CELL, Z = (cz + 1) * CELL;
+      const bx = d === 0 ? (w === 1 ? [[X - T, X + T, cz * CELL, Z]] : [[X - T, X + T, cz * CELL, cz * CELL + 1.3], [X - T, X + T, Z - 1.3, Z]]) : (w === 1 ? [[cx * CELL, X, Z - T, Z + T]] : [[cx * CELL, cx * CELL + 1.3, Z - T, Z + T], [X - 1.3, X, Z - T, Z + T]]);
+      for (const b of bx) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return { cx, cz, d, w, X, Z };
+    }
+    return null;
+  },
+  breakable(e) { const ox = e.cx + (e.d === 0), oz = e.cz + (e.d === 1); return !World.hall(e.cx, e.cz) && !World.hall(ox, oz) && !World.glitch(e.cx, e.cz, e.d) && !Bases.cellIn(e.cx, e.cz) && !Bases.cellIn(ox, oz) && !cellInBunkerZone(e.cx, e.cz) && !cellInBunkerZone(ox, oz); },
+  rebuild(keys) {
+    for (const key of keys) {
+      const g = World.chunks.get(key); if (!g) continue;
+      Game.scene.remove(g); g.traverse(o => { if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose(); });
+      Enemies.offChunk(g); World.chunks.delete(key); if (World.job && World.job.key === key) World.job = null;
+      if (g.userData.puddle) { const i = Gfx.reflect.indexOf(g.userData.puddle); if (i >= 0) Gfx.reflect.splice(i, 1); }
+    }
+    World.update(Player.pos.x, Player.pos.z, Game.scene); Fur.reset();
+  },
+  keysAround(cx, cz, r) { const s = new Set(); for (const dx of [-r, 0, r]) for (const dz of [-r, 0, r]) s.add(Math.floor((cx + dx) / CHUNK) + ',' + Math.floor((cz + dz) / CHUNK)); return [...s]; },
+  noise(at, loud) { Monster.distract && Monster.distract(at, loud ? 14 : 5); for (const e of Enemies.list) if (!e.dead && e.pos.distanceTo(at) < (loud ? 24 : 12)) { e.aggro = true; e.heard = at.clone(); } },
+  wall(P, p0, dir, reach, id) {
+    for (let s = 0.15; s <= reach; s += 0.04) {
+      const x = p0.x + dir.x * s, y = p0.y + dir.y * s, z = p0.z + dir.z * s; if (y < 0.03 || y > WALL_H - 0.03) return false;
+      if (!P.hitsWall(x, z, 0)) continue;
+      const e = this.edgeAt(x, z), at = new THREE.Vector3(x, y, z);
+      const n = e ? (e.d === 0 ? new THREE.Vector3(Math.sign(p0.x - e.X) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(p0.z - e.Z) || 1)) : dir.clone().negate().setY(0).normalize();
+      at.addScaledVector(n, 0.13);
+      const pw = this.power(id);
+      if (!e || !this.breakable(e) || pw <= 0) {
+        Audio2.ok && Audio2.burst('brown', 240, 1, 0.5, 0.15, Audio2.at(x, z)); Debris.cloud(at, 3, 0.25); Debris.chips(at, n, 2, undefined, 0.025, 1.2);
+        if (!e || !this.breakable(e)) this.say('strong', 'Эту стену не пробить: бетон, металл или что-то хуже.');
+        else this.say('fist', id ? 'Этим стену не сломать. Нужна кувалда, лом или хотя бы молоток.' : 'Кулаком стену не пробить. Нужна кувалда, лом или молоток (их куют на наковальне).');
+        if (!id) { P.kickP = 0.05; }
+        return true;
+      }
+      const key = e.cx + ',' + e.cz + ',' + e.d, hp0 = e.w === 2 ? 7 : 9, hp = (this.hp.has(key) ? this.hp.get(key) : hp0) - pw; this.hp.set(key, hp);
+      P.kickP = 0.1; P.hurtShake = Math.max(P.hurtShake || 0, 0.25);
+      Audio2.ok && (Audio2.thud(0.7, Audio2.at(x, z)), Audio2.burst('brown', 420, 1.4, 0.8, 0.3, Audio2.at(x, z)), Audio2.burst('white', 1800, 2, 0.25, 0.2, Audio2.at(x, z), 'bandpass'));
+      Debris.chips(at, n, 4 + pw * 3); Debris.cloud(at, 5 + pw * 2, 0.45); Cracks.add(key, at, n, hp0 - hp);
+      if (Math.random() < 0.4) this.noise(at, false);
+      if (hp > 0) { this.say('crack' + key, hp > hp0 / 2 ? 'Штукатурка трескается. Ещё.' : 'Стена шатается. По ней бегут трещины.'); return true; }
+      // стена рушится
+      World.picked.add('wb:' + key); this.sync(); Cracks.clear(key); this.hp.delete(key);
+      const c = e.d === 0 ? new THREE.Vector3(e.X, 1.5, e.cz * CELL + 2) : new THREE.Vector3(e.cx * CELL + 2, 1.5, e.Z);
+      for (let k = 0; k < 7; k++) { const q = c.clone(); if (e.d === 0) q.z += rand(-1.8, 1.8); else q.x += rand(-1.8, 1.8); q.y = rand(0.3, 2.7); Debris.chips(q, n.clone().multiplyScalar(rand(-1, 1)), 7, undefined, 0.11, 2.2); Debris.cloud(q, 4, 0.9, 0xa89e86, 0.5); }
+      DeathFX.crash(c.x, c.z, 1.2); this.noise(c, true); P.hurtShake = 0.8;
+      this.rebuild(this.keysAround(e.cx, e.cz, 1));
+      UI.msg(this.told.wall ? 'Стена рухнула.' : 'Стена рухнула. Пыль, куски штукатурки — и проход. Грохот слышно далеко.', 'danger'); this.told.wall = 1;
+      return true;
+    }
+    return false;
+  },
+  lamp(P, p0, dir, reach, id) {
+    if (!id && P.view === 'first') return false;
+    for (let s = 0.3; s <= reach; s += 0.05) {
+      const x = p0.x + dir.x * s, y = p0.y + dir.y * s, z = p0.z + dir.z * s; if (P.hitsWall(x, z, 0)) return false; if (y < WALL_H - 0.12) continue;
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); if (!World.lamp(cx, cz) || World.low(cx, cz)) return false;
+      if (Math.abs(x - cx * CELL - 2) > 0.75 || Math.abs(z - cz * CELL - 2) > 0.75) return false;
+      const at = new THREE.Vector3(cx * CELL + 2, WALL_H - 0.05, cz * CELL + 2);
+      World.picked.add('lb:' + cx + ',' + cz); this.sync();
+      Sparks.burst(at, 0xfff2c0, 26, 3); Sparks.burst(at, 0x9ad0ff, 10, 2); Debris.chips(at, new THREE.Vector3(0, -1, 0), 18, [0xe8eef0, 0xcfd8dc, 0xffffff], 0.03, 1.6);
+      if (Audio2.ok) { const out = Audio2.at(at.x, at.z); for (let i = 0; i < 8; i++) setTimeout(() => Audio2.burst('white', rand(3000, 7000), 6, 0.25, 0.06, out, 'bandpass'), i * rand(15, 60)); Audio2.burst('white', 5000, 1, 0.5, 0.4, out, 'highpass'); }
+      this.rebuild(this.keysAround(cx, cz, 3)); this.noise(at, false);
+      UI.msg(this.told.lamp ? 'Лампа лопнула.' : 'Лампа лопнула — дождь стекла. Здесь теперь темно. Навсегда.', 'danger'); this.told.lamp = 1;
+      return true;
+    }
+    return false;
+  },
+  say(k, text) { const now = performance.now(); if ((this.told[k] || 0) > now) return; this.told[k] = now + 6000; UI.msg(text); },
+  reset() { this.hp.clear(); Cracks.reset(); this.lastPicked = -1; this.sync(); },
+};
+{
+  const wall0 = World.wall.bind(World), broken0 = World.broken.bind(World);
+  World.wall = function (cx, cz, dir) { if (Breaker.wb.size && Breaker.wb.has(cx + ',' + cz + ',' + dir)) return 0; return wall0(cx, cz, dir); };
+  World.broken = function (cx, cz) { if (Breaker.lb.size && Breaker.lb.has(cx + ',' + cz)) return true; return broken0(cx, cz); };
+}
+
+/* ---------- полки падают ---------- */
+const Shelves = {
+  falling: [], wob: [],
+  dirs: { px: [1, 0], nx: [-1, 0], pz: [0, 1], nz: [0, -1] },
+  all(P) { const out = []; for (const g of World.chunks.values()) for (const it of g.userData.items || []) if (it.id === 'shelf' && it.obj && !it.fallen && !it.gone && Math.hypot(it.obj.position.x - P.pos.x, it.obj.position.z - P.pos.z) < 6) out.push([it, g]); return out; },
+  rayBox(p0, dir, L, b) { let t0 = 0, t1 = L; for (const [o, d, lo, hi] of [[p0.x, dir.x, b[0], b[1]], [p0.y, dir.y, 0, b[4]], [p0.z, dir.z, b[2], b[3]]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return -1; continue; } let a = (lo - o) / d, c = (hi - o) / d; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return -1; } return t0; },
+  box(it) { const p = it.p0 || it.obj.position, rack = it.obj.scale.x < 0.95; return [p.x - (rack ? 0.6 : 0.5), p.x + (rack ? 0.6 : 0.5), p.z - 0.3, p.z + 0.3, 1.9]; },
+  hit(P, p0, dir, reach, id) {
+    let best = null; for (const [it, g] of this.all(P)) { const s = this.rayBox(p0, dir, reach, this.box(it)); if (s >= 0 && (!best || s < best.s)) best = { it, g, s }; }
+    if (!best) return false;
+    const it = best.it, pw = { sledge: 3, crowbar: 2.2, spear: 1.4 }[id] || (id ? 1 : 0.7);
+    it.push = (it.push || 0) + pw; Audio2.ok && Audio2.burst('brown', 300, 2, 0.45, 0.2, Audio2.at(it.obj.position.x, it.obj.position.z));
+    if (it.push >= 2.1) this.topple(it, best.g, dir, P); else { this.wobble(it, 0.9); UI.msg('Полка закачалась. Ещё толчок — и рухнет.'); }
+    return true;
+  },
+  wobble(it, T) { this.wob.push({ it, t: 0, T, q0: it.obj.quaternion.clone() }); if (Audio2.ok) { const out = Audio2.at(it.obj.position.x, it.obj.position.z); for (let i = 0; i < 5; i++) setTimeout(() => Audio2.burst('white', rand(1200, 3000), 5, 0.08, 0.06, out, 'bandpass'), i * 120); } },
+  pickDir(it, dir, P) {
+    const p = it.obj.position, free = d => !P.hitsWall(p.x + d[0] * 1.05, p.z + d[1] * 1.05, 0.1) && !P.hitsWall(p.x + d[0] * 1.75, p.z + d[1] * 1.75, 0.1);
+    const order = dir && Math.abs(dir.x) > 0.75 ? [dir.x > 0 ? 'px' : 'nx', 'pz', 'nz'] : ['pz', 'nz', 'px', 'nx'];
+    for (const k of order) if (free(this.dirs[k])) return k; return 'pz';
+  },
+  frame(it, k, th) {   // поворот вокруг нижнего ребра на угол th
+    const d = this.dirs[k], D = new THREE.Vector3(d[0], 0, d[1]), axis = new THREE.Vector3(d[1], 0, -d[0]), q = new THREE.Quaternion().setFromAxisAngle(axis, th);
+    const pivot = it.p0.clone().addScaledVector(D, 0.28); pivot.y = 0;
+    it.obj.position.copy(it.p0).sub(pivot).applyQuaternion(q).add(pivot); it.obj.quaternion.copy(it.q0).premultiply(q);
+  },
+  topple(it, g, dir, P, instant = false, kk = null) {
+    if (it.fallen) return; it.fallen = true; it.p0 = it.obj.position.clone(); it.q0 = it.obj.quaternion.clone();
+    const k = kk || this.pickDir(it, dir, P), d = this.dirs[k]; it.fk = k; World.picked.add('sf:' + it.key + ':' + k);
+    // столкновения: стоячая коробка → лежачая
+    const cx = Math.floor(it.p0.x / CELL), cz = Math.floor(it.p0.z / CELL), arr = Props.boxes.get(cx + ',' + cz) || [], b0 = this.box(it);
+    const j = arr.findIndex(b => Math.abs((b[0] + b[1]) / 2 - it.p0.x) < 0.2 && Math.abs((b[2] + b[3]) / 2 - (it.p0.z - 0.0)) < 0.35); if (j >= 0) arr.splice(j, 1);
+    const ex = d[0] ? [it.p0.x + Math.min(0, d[0] * 1.95), it.p0.x + Math.max(0, d[0] * 1.95)] : [b0[0], b0[1]], ez = d[1] ? [it.p0.z + Math.min(0, d[1] * 1.95), it.p0.z + Math.max(0, d[1] * 1.95)] : [b0[2], b0[3]];
+    const nb = [ex[0], ex[1], ez[0], ez[1]]; Props.addBox(cx, cz, nb); it.lyingBox = nb;
+    it.uses0 = it.uses; it.uses = 0;
+    if (instant) { this.frame(it, k, Math.PI / 2 - 0.03); this.spill(it, g, true); return; }
+    this.falling.push({ it, g, k, th: 0.05, w: 0.6, bounces: 0, hitP: false });
+  },
+  spill(it, g, instant) {
+    const n = it.uses0 || 3, d = this.dirs[it.fk];
+    for (let i = 0; i < n; i++) {
+      const key = it.key + ':sp' + i; if (World.picked.has(key)) continue;
+      const id = hash(i, it.p0.x, it.p0.z) < 0.5 ? 'can' : 'water', mesh = Props.itemMesh(id);
+      const tx = it.p0.x + d[0] * (0.4 + i * 0.42) + (d[1] ? (hash(i, 3, it.p0.x) - 0.5) * 1.4 : 0), tz = it.p0.z + d[1] * (0.4 + i * 0.42) + (d[0] ? (hash(i, 4, it.p0.z) - 0.5) * 1.4 : 0);
+      mesh.position.set(tx, 0.05, tz); mesh.rotation.set(Math.PI / 2 * (i % 2), hash(i, 9) * 6, 0); g.add(mesh);
+      g.userData.items.push({ key, id, x: tx, z: tz, obj: mesh });
+      if (!instant) { mesh.position.y = 1.2; Debris.list.push({ m: mesh, v: new THREE.Vector3(d[0] * rand(0.5, 1.5) + rand(-0.5, 0.5), rand(0.5, 2), d[1] * rand(0.5, 1.5) + rand(-0.5, 0.5)), w: new THREE.Vector3(rand(-8, 8), rand(-8, 8), rand(-8, 8)), r: 0.05, life: 1e9, rest: false, item: g.userData.items[g.userData.items.length - 1] }); }
+    }
+  },
+  update(dt, P) {
+    for (let i = this.wob.length - 1; i >= 0; i--) { const w = this.wob[i]; w.t += dt; if (w.it.fallen) { this.wob.splice(i, 1); continue; } const a = Math.sin(w.t * 26) * 0.035 * (1 - w.t / w.T); w.it.obj.quaternion.copy(w.q0).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a)); if (w.t >= w.T) { w.it.obj.quaternion.copy(w.q0); this.wob.splice(i, 1); if (w.fall) this.topple(w.it, w.g, null, P); } }
+    for (let i = this.falling.length - 1; i >= 0; i--) {
+      const f = this.falling[i], H = 1.85, max = Math.PI / 2 - 0.03;
+      f.w += (3 * 9.8 / (2 * H)) * Math.sin(f.th) * dt; f.th += f.w * dt;
+      if (f.th >= max) {
+        f.th = max; f.bounces++;
+        if (f.bounces === 1) {
+          const d = this.dirs[f.k], c = f.it.p0.clone().add(new THREE.Vector3(d[0] * 1.1, 0.3, d[1] * 1.1));
+          DeathFX.crash(c.x, c.z, f.it.obj.scale.x < 0.95 ? 1.3 : 1); Breaker.noise(c, true);
+          for (let s = 0.3; s < 1.9; s += 0.4) Debris.cloud(f.it.p0.clone().add(new THREE.Vector3(d[0] * s, 0.1, d[1] * s)), 3, 0.7, 0x9a9078, 0.2);
+          Debris.chips(c, new THREE.Vector3(0, 1, 0), 10, f.it.obj.scale.x < 0.95 ? [0x6a6e72, 0x4a4e52] : [0x6a4a2c, 0x8a6a44, 0x4a3420], 0.05, 1.6);
+          this.spill(f.it, f.g, false);
+          const lb = f.it.lyingBox; if (lb && P.pos.x > lb[0] - 0.3 && P.pos.x < lb[1] + 0.3 && P.pos.z > lb[2] - 0.3 && P.pos.z < lb[3] + 0.3 && !P.dead) { P.damage(1, 'полка'); UI.msg('Полка рухнула прямо на тебя (−1)', 'danger'); const nx = P.pos.x - d[0] * 0.6, nz = P.pos.z - d[1] * 0.6; if (!P.hitsWall(nx, nz, 0.3)) P.pos.set(nx, P.pos.y, nz); }
+          else if (!this.told) { this.told = true; UI.msg('Полка рухнула с грохотом. Банки покатились по полу.', 'danger'); }
+        }
+        f.w = f.bounces < 3 ? -Math.abs(f.w) * 0.22 : 0; if (f.bounces >= 3 || Math.abs(f.w) < 0.15) { this.frame(f.it, f.k, max); this.falling.splice(i, 1); continue; }
+      }
+      this.frame(f.it, f.k, f.th);
+    }
+    // неприкреплённые полки падают сами, если рядом бежать или если погас свет
+    if (Math.random() < dt * 4) for (const [it, g] of this.all(P)) {
+      if (it.armed || hash(Math.round(it.obj.position.x * 10), Math.round(it.obj.position.z * 10), 777) > 0.16) continue;
+      const d = Math.hypot(it.obj.position.x - P.pos.x, it.obj.position.z - P.pos.z);
+      if (d < 2.6 && ((P.running && P.speed > 3) || (Liminal.dark && Math.random() < 0.3))) { it.armed = true; this.wob.push({ it, g, t: 0, T: 0.8, q0: it.obj.quaternion.clone(), fall: true }); UI.msg('Полка скрипнула и качнулась…', 'danger'); }
+    }
+  },
+  onSpawnItem(it, group) { if (it.fallen) return; for (const k of ['px', 'nx', 'pz', 'nz']) if (World.picked.has('sf:' + it.key + ':' + k)) { this.topple(it, group, null, Player, true, k); break; } },
+  reset() { this.falling = []; this.wob = []; this.told = false; },
+};
+{ const sp0 = Props.spawnCell.bind(Props); Props.spawnCell = function (group, cx, cz, st, rot) { const r = sp0(group, cx, cz, st, rot); try { const its = group.userData.items; if (its && its.length && its[its.length - 1].id === 'shelf' && its[its.length - 1].key === cx + ',' + cz + ':shelf') Shelves.onSpawnItem(its[its.length - 1], group); } catch (e) { console.warn(e); } return r; }; }
+
+/* ---------- смерти существ ---------- */
+const Critters = {
+  list: [],
+  segDist(p0, dir, L, q) { const v = _rv[0].subVectors(q, p0), s = clamp(v.dot(dir), 0, L); return { d: v.addScaledVector(dir, -s).length(), s }; },
+  hit(P, p0, dir, reach, w, id, gun) {
+    let best = null;
+    for (const m of Moths.list) { if (!m) continue; const r = this.segDist(p0, dir, reach, m.rig.obj.position); if (r.d < (gun ? 0.15 : 0.32) && (!best || r.s < best.s)) best = { s: r.s, kind: 'moth', m }; }
+    for (const b of Bugs.list) { const r = this.segDist(p0, dir, reach + 0.4, b.o.position); if (r.d < 0.3 && (!best || r.s < best.s)) best = { s: r.s, kind: 'bug', b }; }
+    if (!best) return false;
+    if (best.kind === 'moth') { Moths.list.splice(Moths.list.indexOf(best.m), 1); this.mothDie(best.m.rig, false, dir); }
+    else { Bugs.list.splice(Bugs.list.indexOf(best.b), 1); this.bugDie(best.b.o); }
+    return true;
+  },
+  mothDie(rig, big, dir, m) {
+    const o = rig.obj, nearLamp = (() => { const cx = Math.floor(o.position.x / CELL), cz = Math.floor(o.position.z / CELL); return World.lamp(cx, cz) && Math.hypot(o.position.x - cx * CELL - 2, o.position.z - cz * CELL - 2) < 1.2; })();
+    const V = big ? pick(['crash', 'crumble', 'wall', 'thrash', 'tear', 'burst']) : pick(nearLamp ? ['spiral', 'stone', 'dust', 'circle', 'wing', 'burn'] : ['spiral', 'stone', 'dust', 'circle', 'wing']);
+    const c = { rig, o, big, V, t: 0, vel: (dir ? dir.clone().setY(0).multiplyScalar(big ? 2 : 1) : new THREE.Vector3()), ground: false, ph: rand(0, 6), spin: rand(-1, 1) > 0 ? 1 : -1, life: big ? 120 : 40, s0: o.scale.x, scale: big ? 8 : 1 };
+    if (big) { DeathFX.screech(o.position.x, o.position.z, rand(650, 900), V === 'thrash' ? 2.6 : 1.4, 0.6); Blood.burst(o.position.clone(), (dir || new THREE.Vector3(0, 1, 0)).clone(), 18, 1.6, 0x4a4a14); }
+    else DeathFX.screech(o.position.x, o.position.z, rand(2600, 3600), 0.4, 0.12);
+    if (V === 'wall' && big) { let best = null; for (let a = 0; a < 8; a++) { const d = new THREE.Vector3(Math.cos(a / 8 * TAU), 0, Math.sin(a / 8 * TAU)); for (let s = 0.4; s < 3; s += 0.2) if (Player.hitsWall(o.position.x + d.x * s, o.position.z + d.z * s, 0.3)) { if (!best || s < best.s) best = { d, s }; break; } } c.vel = best ? best.d.multiplyScalar(5) : c.vel; }
+    if (V === 'dust' || V === 'crumble') { Debris.cloud(o.position.clone(), big ? 22 : 6, big ? 0.9 : 0.25, 0x8a8070, 0.1); Sparks.burst(o.position.clone(), 0x7a7266, big ? 30 : 10, 0.8); if (big) Debris.chips(o.position.clone(), null, 14, [0x6a5e4a, 0x8a7a66, 0x4a4234], 0.09, 1.2); }
+    if (V === 'burn') { Sparks.burst(o.position.clone(), 0xffa040, 18, 1.4); Audio2.ok && Audio2.burst('white', 5000, 3, 0.2, 0.5, Audio2.at(o.position.x, o.position.z), 'bandpass'); }
+    if (V === 'tear' && big) { const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.35), new THREE.MeshStandardMaterial({ color: 0x7a6a56, side: THREE.DoubleSide, roughness: 1, transparent: true, opacity: 0.9 })); wing.position.copy(o.position); Game.scene.add(wing); c.wing = wing; c.wv = new THREE.Vector3(rand(-0.5, 0.5), 0, rand(-0.5, 0.5)); }
+    this.list.push(c);
+  },
+  bugDie(o) {
+    const V = pick(['flip', 'squash', 'limp']); DeathFX.squish(o.position.x, o.position.z);
+    if (V === 'squash') { o.scale.y *= 0.3; Blood.splat && Blood.splat(o.position.x, o.position.z, 0.1, 0x3a4410); Debris.chips(o.position.clone().setY(0.05), new THREE.Vector3(0, 1, 0), 4, [0x2a2a14, 0x4a5018], 0.015, 0.8); }
+    this.list.push({ o, V, t: 0, bug: true, life: 30, ph: rand(0, 6), r0: o.rotation.y });
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i], o = c.o; c.t += dt; const t = c.t;
+      if (t > c.life) { Game.scene.remove(o); if (c.wing) Game.scene.remove(c.wing); this.list.splice(i, 1); continue; }
+      if (c.bug) {
+        if (c.V === 'flip') { if (t < 0.4) { o.position.y = 0.05 + Math.sin(t / 0.4 * Math.PI) * 0.15; o.rotation.z = t / 0.4 * Math.PI; } else o.rotation.x = Math.sin(t * 30) * 0.08 * Math.max(0, 1 - (t - 0.4) / 4); }
+        if (c.V === 'limp' && t < 4) { const sp = 0.12 * (1 - t / 4); o.rotation.y += Math.sin(t * 3 + c.ph) * dt * 2; const nx = o.position.x + Math.sin(o.rotation.y) * sp * dt, nz = o.position.z + Math.cos(o.rotation.y) * sp * dt; if (!Player.hitsWall(nx, nz, 0.05)) o.position.set(nx, o.position.y, nz); o.rotation.z = Math.sin(t * 9) * 0.2 * (1 - t / 4); }
+        continue;
+      }
+      const floor = (c.big ? 0.12 : 0.02), mix = c.rig && c.rig.mixer, s = c.scale;
+      const fall = (g = 9.8) => { c.vel.y -= g * dt; o.position.addScaledVector(c.vel, dt); const nx = o.position.x, nz = o.position.z; if (Player.hitsWall(nx, nz, c.big ? 0.4 : 0.05)) { c.vel.x *= -0.3; c.vel.z *= -0.3; o.position.x -= c.vel.x * dt * 2; o.position.z -= c.vel.z * dt * 2; } if (o.position.y <= floor) { o.position.y = floor; if (!c.ground) { c.ground = true; c.tg = t; if (c.big) { Audio2.ok && Audio2.thud(0.6, Audio2.at(nx, nz)); Debris.cloud(o.position.clone(), 6, 0.8, 0x8a8070, 0.1); Blood.pool(nx, nz, 0.6); } } c.vel.set(0, 0, 0); } };
+      const flutter = (k) => { if (mix) mix.update(dt * k); };
+      switch (c.V) {
+        case 'spiral': case 'crash':
+          if (!c.ground) { c.ph += dt * (c.big ? 5 : 9); o.position.x += Math.cos(c.ph) * dt * (c.big ? 1.2 : 0.6); o.position.z += Math.sin(c.ph) * dt * (c.big ? 1.2 : 0.6); c.vel.y = -(c.big ? 1.4 : 0.9); fall(0); o.rotation.z += dt * 6 * c.spin; flutter(2.5); }
+          else { const k = Math.max(0, 1 - (t - c.tg) / 3.5); flutter(Math.max(0, Math.sin(t * 7)) * 3 * k); o.rotation.z = Math.PI * 0.9 + Math.sin(t * 13) * 0.25 * k; if (c.big && k > 0 && Math.random() < dt * 2) DeathFX.screech(o.position.x, o.position.z, 500, 0.5, 0.25 * k); }
+          break;
+        case 'stone': if (!c.ground) { fall(); o.rotation.x += dt * 5; } else { o.rotation.set(0, o.rotation.y, Math.PI); flutter(t - c.tg < 2.5 && Math.sin(t * 11) > 0.6 ? 3 : 0); } break;
+        case 'dust': case 'crumble': o.scale.setScalar(Math.max(0.0001, (c.s0) * (1 - t / (c.big ? 1.2 : 0.35)))); o.position.y -= dt * 0.8; if (t > (c.big ? 1.2 : 0.35)) c.life = 0; break;
+        case 'circle': if (!c.ground) { fall(); flutter(2); } else { const k = Math.max(0, 1 - (t - c.tg) / 5); o.rotation.y += dt * 9 * k * c.spin; o.position.x += Math.cos(o.rotation.y) * dt * 0.08 * k; o.position.z += Math.sin(o.rotation.y) * dt * 0.08 * k; flutter(2 * k); if (k > 0.1 && Math.random() < dt * 3) Audio2.buzz && Audio2.buzz(o.position.x, o.position.z); o.rotation.z = Math.PI; } break;
+        case 'wing': if (!c.ground) { o.rotation.z = Math.sin(t * 14) * 0.9; fall(4); flutter(1.5); } else { const k = Math.max(0, 1 - (t - c.tg) / 4); o.position.addScaledVector(new THREE.Vector3(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y)), dt * 0.05 * k); o.rotation.z = 0.6 + Math.sin(t * 8) * 0.2 * k; flutter(k); } break;
+        case 'burn': if (t < 0.5) { o.position.y += dt * 0.6; o.rotation.z += dt * 20; flutter(4); if (Math.random() < dt * 20) Sparks.burst(o.position.clone(), 0xff9030, 2, 0.6); } else if (!c.ground) { fall(); o.rotation.x += dt * 3; } else { o.rotation.set(0, o.rotation.y, Math.PI); if (t - c.tg < 3 && Math.random() < dt * 4) Debris.cloud(o.position.clone(), 1, 0.12, 0x555555, 0.6); } break;
+        case 'wall': if (!c.ground) { if (t < 0.6) { o.position.addScaledVector(c.vel, dt); if (Player.hitsWall(o.position.x, o.position.z, 0.45)) { o.position.addScaledVector(c.vel, -dt); c.vel.set(0, -0.6, 0); Audio2.ok && Audio2.thud(0.5, Audio2.at(o.position.x, o.position.z)); } flutter(3); } else { c.vel.x = c.vel.z = 0; c.vel.y = -0.6; fall(0); o.rotation.x = -0.4; flutter(Math.max(0, Math.sin(t * 9)) * 2); } } else { o.rotation.z = Math.PI * 0.5; flutter(t - c.tg < 2 ? Math.max(0, Math.sin(t * 6)) * 2 : 0); } break;
+        case 'thrash': if (!c.ground) { fall(); flutter(3); } else { const k = Math.max(0, 1 - (t - c.tg) / 3.5); o.rotation.z = Math.PI + Math.sin(t * 17) * 0.6 * k; o.rotation.y += Math.sin(t * 5) * dt * 4 * k; o.position.y = floor + Math.abs(Math.sin(t * 11)) * 0.15 * k; flutter(4 * k); } break;
+        case 'tear': if (!c.ground) { fall(6); o.rotation.z += dt * 9; o.rotation.x += dt * 4; flutter(5); } else { o.rotation.z = Math.PI * 0.7; flutter(t - c.tg < 1.5 ? 2 : 0); }
+          if (c.wing) { if (c.wing.position.y > 0.03) { c.wing.position.y -= dt * 0.7; c.wing.position.addScaledVector(c.wv, dt); c.wing.rotation.x += dt * 4; c.wing.rotation.z = Math.sin(t * 5) * 0.8; } else { c.wing.position.y = 0.02; c.wing.rotation.set(-Math.PI / 2, 0, c.wing.rotation.z); } } break;
+        case 'burst': if (t < 0.6) { o.scale.setScalar(c.s0 * (1 + t * 0.5)); flutter(6); o.rotation.z = Math.sin(t * 40) * 0.15; } else { if (!c.popped) { c.popped = true; o.scale.setScalar(c.s0 * 0.85); Blood.burst(o.position.clone(), new THREE.Vector3(0, 1, 0), 60, 3.4, 0x4a4a14); Debris.chips(o.position.clone(), null, 12, [0x4a4a14, 0x6a5e4a], 0.06, 2.2); DeathFX.squish(o.position.x, o.position.z); } if (!c.ground) { fall(); o.rotation.x += dt * 3; } else o.rotation.z = Math.PI; } break;
+      }
+    }
+  },
+  reset() { for (const c of this.list) { Game.scene.remove(c.o); if (c.wing) Game.scene.remove(c.wing); } this.list = []; },
+};
+// огромная моль: вместо «рассыпалась» — одна из 6 смертей
+BigMoths.hit = function (P, range, cone) {
+  const cd = P.camera.getWorldDirection(new THREE.Vector3()), p0 = P.camera.getWorldPosition(new THREE.Vector3()), p1 = p0.clone().addScaledVector(cd, range);
+  for (const m of this.list) { if (m.dead > 0) continue; const to = m.pos.clone().sub(P.camera.position), d = to.length(); const hb = m.rig.hit && m.rig.hit.length ? Hitbox.ray(m.rig, p0, p1) : null;
+    if (hb || (!(m.rig.hit && m.rig.hit.length) && d < range && to.normalize().dot(cd) > cone)) {
+      this.list.splice(this.list.indexOf(m), 1); m.rig.obj.position.copy(m.pos); Critters.mothDie(m.rig, true, cd, m);
+      UI.msg(pick(['Моль завизжала и рухнула.', 'Крыло порвалось — моль закрутилась и упала.', 'Моль бьётся на полу, рассыпая пыль.', 'Удар! Моль отлетела в стену и сползла вниз.']));
+      return true; } }
+  return false;
+};
+
+/* ---------- щупальца: можно убить — 6 смертей у потолочных, 3 у колодезных ---------- */
+const TentKill = {
+  list: [],
+  mat(u) { const base = Tentacles.material(), m = base.clone(); m.onBeforeCompile = sh => { base.onBeforeCompile(sh); sh.uniforms.uTime = u; }; m.customProgramCacheKey = () => 'tentacle'; return m; },
+  setMat(obj, u) { const m = this.mat(u); obj.traverse(o => { if (o.isMesh) o.material = m; }); },
+  tip(t) { const d = new THREE.Vector3(0, t.up, 0).applyQuaternion(t.p.quaternion); return { a: new THREE.Vector3(t.x, t.base, t.z), d }; },
+  near(P, p0, dir, reach, rad = 1) {
+    let best = null;
+    for (const g of World.chunks.values()) for (const t of g.userData.tentacles || []) {
+      if (Math.hypot(t.x - P.pos.x, t.z - P.pos.z) > t.len + 4) continue; const { a, d } = this.tip(t), R = (t.up > 0 ? 0.55 : 0.22) * rad;
+      for (let s = 0; s <= t.len; s += 0.15) { const q = a.clone().addScaledVector(d, s), r = Critters.segDist(p0, dir, reach, q); if (r.d < R && (!best || r.s < best.s)) best = { t, g, s: r.s, at: q, k: s / t.len }; }
+    }
+    return best;
+  },
+  hit(P, p0, dir, reach, w, id, gun) {
+    const b = this.near(P, p0, dir, reach, gun ? 1 : 1.3); if (!b) return false; const t = b.t;
+    t.hp = (t.hp ?? (t.up > 0 ? 10 : 4)) - (gun ? 3 : (w && w.dmg) || 1);
+    Blood.burst(b.at, dir.clone().negate().add(new THREE.Vector3(0, 0.3, 0)).normalize(), 26, 2.2, 0x1e0a18); DeathFX.screech(b.at.x, b.at.z, t.up > 0 ? 260 : 520, 0.8, 0.45); Audio2.hit();
+    t.lashT = 0; t.cd = Math.max(t.cd, 1.6); t.p.quaternion.copy(t.p.userData.rest).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dir.z, 0, -dir.x).normalize(), 0.35 * t.up));
+    if (t.hp > 0) { UI.msg(t.up > 0 ? 'Щупальце дёрнулось и ушло глубже. Оно живое.' : 'Щупальце взвизгнуло и отдёрнулось. Чёрная жижа.'); return true; }
+    this.die(t, b.g, b.k, dir);
+    return true;
+  },
+  die(t, g, k, dir) {
+    const arr = g.userData.tentacles, i = arr.indexOf(t); if (i >= 0) arr.splice(i, 1);
+    World.picked.add('tk:' + t.x.toFixed(1) + ',' + t.z.toFixed(1));
+    const V = t.up > 0 ? pick(['sink', 'collapse', 'thrashsink']) : pick(['sever', 'retract', 'limp', 'thrash', 'burst', 'shrivel']);
+    const u = { value: World.uniforms.uTime.value }, c = { t, g, V, T: 0, u, rate: 3, dir: dir.clone().setY(0).normalize(), k: clamp(k, 0.25, 0.7), q0: t.p.quaternion.clone(), y0: t.p.position.y, inner: t.p.children[0] };
+    this.setMat(t.p, u); this.list.push(c);
+    DeathFX.screech(t.x, t.z, t.up > 0 ? 180 : 420, 2.2, 0.7);
+    if (V === 'sever') {   // кусок отрублен: падает на пол и извивается; обрубок уползает вверх
+      const cut = t.len * c.k, rest = t.len - cut, inner = c.inner, mesh = inner.children[0];
+      mesh.scale.x *= cut / t.len; mesh.position.x *= cut / t.len;
+      const piece = Tentacles.make(rest, mesh.scale.y, -1), pu = { value: u.value }; this.setMat(piece, pu); piece.position.set(t.x, t.base - cut, t.z); g.add(piece);
+      c.piece = { o: piece, u: pu, vy: 0, rest, ang: 0, axis: new THREE.Vector3(c.dir.z || 1, 0, -c.dir.x).normalize(), landed: false };
+      const at = new THREE.Vector3(t.x, t.base - cut, t.z); Blood.burst(at, new THREE.Vector3(0, -1, 0), 40, 2.4, 0x1e0a18); Blood.pool(t.x, t.z, 0.7);
+      UI.msg('Щупальце отрублено! Кусок шлёпнулся на пол и бьётся. Обрубок с визгом уползает в потолок.', 'danger');
+    } else UI.msg({ retract: 'Щупальце завизжало и втянулось в дыру. Оттуда капает.', limp: 'Щупальце обмякло и повисло. Раскачивается.', thrash: 'Щупальце бьётся в агонии!', burst: 'Щупальце раздулось — и лопнуло.', shrivel: 'Щупальце сохнет на глазах и скручивается.', sink: 'Щупальце с воем ушло вниз, в колодец.', collapse: 'Огромное щупальце рухнуло поперёк зала.', thrashsink: 'Щупальце бьётся о стены колодца и тонет в темноте.' }[V], 'danger');
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i], t = c.t, p = t.p; c.T += dt; const T = c.T;
+      if (!c.g.parent) { this.list.splice(i, 1); continue; }
+      c.rate = Math.max(0, c.rate - dt * 0.45); c.u.value += dt * c.rate;
+      const ax = new THREE.Vector3(c.dir.z || 1, 0, -c.dir.x).normalize(), rot = a => p.quaternion.copy(c.q0).premultiply(new THREE.Quaternion().setFromAxisAngle(ax, a));
+      switch (c.V) {
+        case 'sever': {
+          if (T < 3) p.position.y = c.y0 + T * 0.35, rot(Math.sin(T * 9) * 0.3 * (1 - T / 3)); else if (T < 4) { p.position.y += dt * 1.2; } else c.done = true;
+          if (T < 2 && Math.random() < dt * 6) Blood.burst(new THREE.Vector3(t.x, p.position.y - t.len * c.k, t.z), new THREE.Vector3(0, -1, 0), 6, 1, 0x1e0a18);
+          const pc = c.piece; if (pc) { pc.u.value += dt * Math.max(0, 4 - T * 0.5); if (!pc.landed) { pc.vy -= 9.8 * dt; pc.o.position.y += pc.vy * dt; pc.ang = Math.min(Math.PI / 2, pc.ang + dt * 3.2); pc.o.quaternion.setFromAxisAngle(pc.axis, pc.ang); const low = pc.o.position.y - Math.cos(pc.ang) * pc.rest; if (low <= 0.12) { pc.o.position.y += 0.12 - low; if (pc.ang >= Math.PI / 2 - 0.01) { pc.landed = true; pc.o.position.y = 0.1; Audio2.ok && Audio2.thud(0.5, Audio2.at(t.x, t.z)); DeathFX.squish(t.x, t.z); } } } else { pc.o.rotation.y += Math.sin(T * 3) * dt * Math.max(0, 1 - T / 9) * 0.8; if (Math.random() < dt * Math.max(0, 1 - T / 6) * 1.5) DeathFX.screech(pc.o.position.x, pc.o.position.z, 380, 0.4, 0.15); } }
+          break; }
+        case 'retract': rot(Math.sin(T * 14) * 0.15); p.position.y = c.y0 + T * T * 1.4; if (T > 2.2) c.done = true; if (Math.random() < dt * 8) Blood.burst(new THREE.Vector3(t.x, WALL_H - 0.1, t.z), new THREE.Vector3(0, -1, 0), 4, 0.6, 0x1e0a18); break;
+        case 'limp': rot(Math.sin(T * 2.6) * 0.5 * Math.exp(-T * 0.25)); if (T > 14 && !c.drop) { c.drop = true; c.vy = 0; } if (c.drop) { c.vy -= 9.8 * dt; p.position.y += c.vy * dt; if (p.position.y < -t.len) c.done = true; } break;
+        case 'thrash': if (T < 2.6) { c.rate = 6; p.quaternion.copy(c.q0).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(T * 13) * 0.7, Math.sin(T * 5) * 1.5, Math.cos(T * 11) * 0.7))); if (Math.random() < dt * 5) Blood.burst(new THREE.Vector3(t.x, t.base - t.len * 0.7, t.z), new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)), 8, 1.8, 0x1e0a18); } else { p.position.y = c.y0 + (T - 2.6) * (T - 2.6) * 1.6; if (T > 4.5) c.done = true; } break;
+        case 'burst': if (T < 0.9) { const s = 1 + T * 0.8; c.inner.scale.set(1, s, s); rot(Math.sin(T * 30) * 0.05); } else if (!c.popped) { c.popped = true; const at = new THREE.Vector3(t.x, t.base - t.len * 0.6, t.z); Blood.burst(at, new THREE.Vector3(0, -0.3, 0), 90, 3.6, 0x1e0a18); Blood.pool(t.x, t.z, 1.1); Debris.chips(at, null, 16, [0x6a5a5e, 0x3a1a26, 0x8a7a7e], 0.07, 3); DeathFX.squish(t.x, t.z); DeathFX.crash(t.x, t.z, 0.4); p.visible = false; c.done = true; } break;
+        case 'shrivel': { const k = Math.min(1, T / 4); c.inner.scale.set(1, 1 - k * 0.6, 1 - k * 0.6); rot(k * 0.9 + Math.sin(T * 6) * 0.05 * (1 - k)); if (T > 5 && !c.drop) { c.drop = true; c.vy = 0; } if (c.drop) { c.vy -= 9.8 * dt; p.position.y += c.vy * dt; if (p.position.y < 0.2 + 0) { p.position.y = 0.2; c.rate = 0; c.dead = true; } } break; }
+        case 'sink': p.position.y = c.y0 - T * T * 2; rot(Math.sin(T * 8) * 0.2); if (T > 3) c.done = true; break;
+        case 'collapse': { const a = Math.min(Math.PI / 2 - 0.15, T * T * 0.8); rot(a); if (a >= Math.PI / 2 - 0.16 && !c.boom) { c.boom = true; DeathFX.crash(t.x + c.dir.x * 6, t.z + c.dir.z * 6, 1.5); Player.hurtShake = 1; Debris.cloud(new THREE.Vector3(t.x + c.dir.x * 6, 0.5, t.z + c.dir.z * 6), 14, 1.6, 0x8a8070, 0.3); } break; }
+        case 'thrashsink': if (T < 3) { c.rate = 6; p.quaternion.copy(c.q0).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(T * 7) * 0.4, 0, Math.cos(T * 6) * 0.4))); } else { p.position.y = c.y0 - (T - 3) * (T - 3) * 2.5; if (T > 6) c.done = true; } break;
+      }
+      if (c.done && !c.piece) { c.g.remove(p); this.list.splice(i, 1); }
+      else if (c.done && c.piece && T > 40) { c.g.remove(p); c.g.remove(c.piece.o); this.list.splice(i, 1); }
+      else if (c.done) p.visible = false;
+    }
+  },
+  reset() { this.list = []; },
+};
+{
+  const ceil0 = Tentacles.ceiling.bind(Tentacles), shaft0 = Tentacles.shaft.bind(Tentacles);
+  const prune = group => { const l = group.userData.tentacles; if (!l) return; for (let i = l.length - 1; i >= 0; i--) if (World.picked.has('tk:' + l[i].x.toFixed(1) + ',' + l[i].z.toFixed(1))) { group.remove(l[i].p); l.splice(i, 1); } };
+  Tentacles.ceiling = function (group, x, z, seed) { ceil0(group, x, z, seed); prune(group); };
+  Tentacles.shaft = function (group, cx, cz, seed, li) { shaft0(group, cx, cz, seed, li); prune(group); };
+}
+
+/* ---------- удар мимо живых: моль, жуки, щупальца, полки, лампы, стены ---------- */
+const Hits = {
+  miss(P, w, p0, dir, id) {
+    const reach = (w.reach || 1.3) + (P.view === 'third' ? 0.4 : 0.2);
+    if (Critters.hit(P, p0, dir, reach + 0.15, w, id)) return;
+    if (TentKill.hit(P, p0, dir, reach + 0.35, w, id)) return;
+    if (Shelves.hit(P, p0, dir, reach + 0.2, id)) return;
+    if (Breaker.lamp(P, p0, dir, reach + 0.7, id)) return;
+    Breaker.wall(P, p0, dir, reach + 0.1, id);
+  },
+  shot(P, p0, dir, d) {
+    if (Critters.hit(P, p0, dir, d, null, null, true)) return true;
+    if (TentKill.hit(P, p0, dir, d, null, null, true)) return true;
+    if (Breaker.lamp(P, p0, dir, d + 0.2, 'gun')) return true;
+    return false;
+  },
+};
+
+/* ---------- бег: быстрая ходьба с наклоном (вместо кувырков); от первого лица — только руки ---------- */
+const RUNFIX = new Set(['man', 'woman', 'worker', 'soldier', 'scientist']);
+{
+  const an0 = Models.animated.bind(Models);
+  Models.animated = function (n, tint) {
+    const rig = an0(n, tint); if (!RUNFIX.has(n) || !rig.actions.walk) return rig;
+    const play0 = rig.play.bind(rig);
+    rig.play = function (name, fade, once) { const run = name === 'run'; if (run) name = 'walk'; if (name === 'walk') rig.actions.walk.timeScale = run ? 1.85 : 1; rig.running = run; return play0(name, fade, once); };
+    return rig;
+  };
+  const mb0 = Player.makeBody.bind(Player);
+  Player.makeBody = function (scene) { mb0(scene); const H = HERO_BODY[this.rotter ? (SETTINGS.hero === 'girl' ? 'rotgirl' : 'rotman') : SETTINGS.hero] || HERO_BODY.man; this._bodyModel = Models.ready[H.model] ? H.model : 'man'; this._bodyTint = H.tint; this._bodyEm = H.emissive || 0; Body.meshes = null; };
+}
+const Body = {
+  meshes: null, vis: true,
+  show(P, v) { if (!P.rig) return; if (!this.meshes || this.meshes.rig !== P.rig) { this.meshes = []; this.meshes.rig = P.rig; P.rig.obj.traverse(m => { if (m.isMesh || m.isSkinnedMesh) this.meshes.push(m); }); } if (this.vis === v && this.meshes.v === v) return; this.vis = v; this.meshes.v = v; for (const m of this.meshes) m.visible = v; },
+  update(P) {
+    if (!P.rig || Game.state === 'deathcam') return;
+    const fp = P.view === 'first' && VM.ready && !P.dead && !P.collapsed && !(typeof Fall !== 'undefined' && Fall.active);
+    this.show(P, !fp);
+    if (!fp && P.running && P.speed > 3 && !P.collapsed) P.rig.obj.rotation.x = 0.14;   // наклон на бегу
+  },
+};
+
+/* ---------- камера телефона: живой вид и зум до 10× ---------- */
+const CamZoom = {
+  z: 1, zs: 1, full: false, rt: null, cam: null, quad: null, frame: 0, flash: 0, pinch: null, el: null,
+  init() {
+    addEventListener('wheel', e => { if (!this.active()) return; this.z = clamp(this.z * (e.deltaY > 0 ? 1 / 1.15 : 1.15), 1, 10); e.preventDefault(); }, { passive: false });
+    const cv = Game.renderer && Game.renderer.domElement, pts = new Map();
+    if (cv) { cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); }); cv.addEventListener('pointerup', e => { pts.delete(e.pointerId); this.pinch = null; }); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); this.pinch = null; });
+      cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2 && this.active()) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (this.pinch) this.z = clamp(this.z * d / this.pinch, 1, 10); this.pinch = d; } }); }
+    const el = this.el = document.createElement('div'); el.id = 'camFull'; el.hidden = true;
+    el.innerHTML = '<div class="cf-c cf-tl"></div><div class="cf-c cf-tr"></div><div class="cf-c cf-bl"></div><div class="cf-c cf-br"></div><div class="cf-rec">● REC</div><div class="cf-z">1.0×</div><div class="cf-f"></div><div class="cf-h">колесо / + − — зум · ЛКМ — снимок · ПКМ или P — выйти</div><div class="cf-fl"></div>';
+    const st = document.createElement('style'); st.textContent = `#camFull{position:fixed;inset:0;pointer-events:none;z-index:6;font:600 15px "Trebuchet MS",sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+      #camFull .cf-c{position:absolute;width:34px;height:34px;border:2px solid rgba(255,255,255,.8)}#camFull .cf-tl{left:6%;top:9%;border-right:0;border-bottom:0}#camFull .cf-tr{right:6%;top:9%;border-left:0;border-bottom:0}#camFull .cf-bl{left:6%;bottom:12%;border-right:0;border-top:0}#camFull .cf-br{right:6%;bottom:12%;border-left:0;border-top:0}
+      #camFull .cf-rec{position:absolute;left:7.5%;top:10.5%;color:#ff4a3a}#camFull .cf-z{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);background:rgba(0,0,0,.45);padding:4px 12px;border-radius:14px}
+      #camFull .cf-f{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border:1.5px solid rgba(255,220,120,.85)}#camFull .cf-h{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);font-size:13px;opacity:.75;white-space:nowrap}
+      #camFull .cf-fl{position:absolute;inset:0;background:#fff;opacity:0}`;
+    document.head.appendChild(st); document.body.appendChild(el);
+  },
+  active() { return Game.state === 'play' && Phone.open && Phone.app === 'camera' && Player.view === 'first'; },
+  build() {
+    if (this.quad || !Phone.screen) return;
+    const W = 288, H = Math.round(288 * 420 / (PW - 40)); this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }); this.cam = new THREE.PerspectiveCamera(62, W / H, 0.05, 120);
+    const gp = Phone.screen.geometry.parameters, w = gp.width * (PW - 40) / PW, h = gp.height * 420 / PH;
+    this.u = { map: { value: this.rt.texture }, uZ: { value: 1 }, uT: { value: 0 }, uFl: { value: 0 } };
+    const m = new THREE.ShaderMaterial({ uniforms: this.u, toneMapped: true,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D map; uniform float uZ, uT, uFl; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT) * 43758.5453); }
+        void main(){ vec3 c = texture2D(map, vUv).rgb; float n = (h(floor(vUv * vec2(160.0, 180.0))) - 0.5) * (0.05 + uZ * 0.018); c += n * (0.4 + length(c)); c *= 1.0 - 0.35 * pow(length(vUv - 0.5) * 1.3, 2.0); c = mix(c, vec3(1.0), uFl);
+        gl_FragColor = vec4(max(c, 0.0), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+    const q = this.quad = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(0, (0.5 - (140 + 210) / PH) * gp.height, 0.00025); q.visible = false; q.renderOrder = 3; Phone.screen.add(q);
+  },
+  shot() { this.flash = 1; Audio2.ok && (Audio2.burst('white', 6000, 3, 0.25, 0.05, Audio2.dry, 'bandpass'), setTimeout(() => Audio2.burst('white', 4000, 3, 0.2, 0.05, Audio2.dry, 'bandpass'), 90));
+    if (Monster.near && Monster.rig) { const v = Monster.pos.clone().setY(1.5).project(Game.camera); if (Math.abs(v.x) < 1 / this.zs && Math.abs(v.y) < 1 / this.zs && v.z < 1) UI.msg('На снимке — он. Смотрит прямо в камеру.', 'danger'); } },
+  update(dt, P) {
+    this.zs += (this.z - this.zs) * (1 - Math.exp(-dt * 10)); this.flash = Math.max(0, this.flash - dt * 4);
+    if (Phone.open && Phone.app === 'camera') { if (Input.take('Equal') || Input.take('NumpadAdd')) this.z = clamp(this.z * 1.4, 1, 10); if (Input.take('Minus') || Input.take('NumpadSubtract')) this.z = clamp(this.z / 1.4, 1, 10); }
+    if (this.full && (!this.active() || P.dead)) this.exitFull();
+    this.build(); if (this.quad) { this.quad.visible = this.active() && !this.full; this.u.uZ.value = this.zs; this.u.uT.value = performance.now() % 1000; this.u.uFl.value = this.flash; }
+    if (this.full) { const fov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(36)) / this.zs) * 180 / Math.PI, cam = Game.camera; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); } this.el.querySelector('.cf-z').textContent = this.zs.toFixed(1) + '×'; this.el.querySelector('.cf-fl').style.opacity = this.flash; if (Phone.obj) Phone.obj.visible = false; }
+  },
+  render() {
+    if (!this.quad || !this.quad.visible || Phone.t < 0.6) return; if ((this.frame++ & 1) && Q().poly !== 'ul') return;
+    const r = Game.renderer, cam = this.cam, gc = Game.camera; gc.updateMatrixWorld(); gc.getWorldPosition(cam.position); gc.getWorldQuaternion(cam.quaternion);
+    cam.fov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / this.zs) * 180 / Math.PI; cam.updateProjectionMatrix();
+    const pv = Phone.obj.visible, vv = VM.root ? VM.root.visible : false; Phone.obj.visible = false; if (VM.root) VM.root.visible = false;
+    const prev = r.getRenderTarget(); r.setRenderTarget(this.rt); r.render(Game.scene, cam); r.setRenderTarget(prev);
+    Phone.obj.visible = pv; if (VM.root) VM.root.visible = vv;
+  },
+  enterFull() { this.full = true; Phone.focus = false; this.el.hidden = false; $('#hud') && ($('#hud').style.visibility = 'hidden'); UI.msg('Камера во весь экран. Колесо или +/− — зум, ЛКМ — снимок, ПКМ — выйти.'); },
+  exitFull() { this.full = false; if (this.el) this.el.hidden = true; $('#hud') && ($('#hud').style.visibility = ''); Game.camera.fov = 72; Game.camera.updateProjectionMatrix(); Player.fov = 72; },
+  reset() { this.z = this.zs = 1; if (this.full) this.exitFull(); },
+};
+{
+  const tap0 = Phone.tap.bind(Phone), draw0 = Phone.draw.bind(Phone), upd0 = Phone.update.bind(Phone), prim0 = Player.primary.bind(Player), pupd0 = Player.update.bind(Player), rend0 = Gfx.render.bind(Gfx);
+  Phone.tap = function (x, y) {
+    if (this.app === 'camera' && y > 110 && y < PH - 60) {
+      if (y >= 140 && y <= 560) { CamZoom.enterFull(); return; }
+      if (y > 575) { if (x < 130) CamZoom.z = clamp(CamZoom.z / 1.5, 1, 10); else if (x > PW - 130) CamZoom.z = clamp(CamZoom.z * 1.5, 1, 10); else CamZoom.shot(); }
+      return;
+    }
+    return tap0(x, y);
+  };
+  Phone.draw = function () {
+    draw0();
+    if (this.app !== 'camera' || !this.ctx) return;
+    const g = this.ctx; g.fillStyle = '#0b0d12'; g.fillRect(0, 566, PW, 96);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.roundRect(22, 584, 96, 56, 16); g.fill(); g.beginPath(); g.roundRect(PW - 118, 584, 96, 56, 16); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 34px sans-serif'; g.textAlign = 'center'; g.fillText('−', 70, 624); g.fillText('+', PW - 70, 625);
+    g.beginPath(); g.arc(PW / 2, 612, 30, 0, TAU); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(PW / 2, 612, 24, 0, TAU); g.lineWidth = 3; g.strokeStyle = '#0b0d12'; g.stroke();
+    g.fillStyle = '#ffd86a'; g.font = '700 20px "Trebuchet MS",sans-serif'; g.fillText(CamZoom.zs.toFixed(1) + '×', PW / 2, 128); g.font = '500 13px sans-serif'; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('нажми на кадр — во весь экран', PW / 2, 576); g.textAlign = 'left';
+    this.tex.needsUpdate = true;
+  };
+  Phone.update = function (dt, P) { if (CamZoom.full && (Input.take('Aim') || Input.take('KeyZ'))) { CamZoom.exitFull(); this.focus = true; } upd0(dt, P); if (CamZoom.full && this.obj) this.obj.visible = false; };
+  Player.primary = function () { if (CamZoom.full) { CamZoom.shot(); return; } return prim0(); };
+  Player.update = function (dt) { if (CamZoom.full) { Input.mdx /= CamZoom.zs; Input.mdy /= CamZoom.zs; } return pupd0(dt); };
+  Gfx.render = function () { try { CamZoom.render(); } catch (e) { console.warn(e); } return rend0(); };
+}
+
+/* ---------- общий вызов из главного цикла ---------- */
+const V17 = {
+  inited: false,
+  update(dt, P) {
+    if (!this.inited) { this.inited = true; CamZoom.init(); Graves.load(); }
+    Breaker.sync(); Dead.update(dt); Debris.update(dt); Shelves.update(dt, P); Critters.update(dt); TentKill.update(dt); Body.update(P); CamZoom.update(dt, P); Graves.update(P);
+  },
+  reset() { Dead.reset(); Debris.reset(); Shelves.reset(); Critters.reset(); TentKill.reset(); Breaker.reset(); CamZoom.reset(); Graves.reset(); },
+};
+
 /* ================= ИГРА: экраны, интерфейс, главный цикл ================= */
 const ACH = {
   bunker: 'Убежище — дошёл до бункера', place: 'Хозяин — поставил вещь, куда захотел', mines: 'Сапёр — нашёл все мины', door: 'Вентиль — открыл дверь бункера', wave: 'Он помахал тебе', km: 'Тысяча шагов',
@@ -10111,7 +11080,7 @@ const Game = {
   },
   newGame() {
     clearGame(); this.loaded = false; this.introDone = false; this.started = true;
-    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Nightmare.reset(); Craft.fires.clear(); Craft.endForge(); Craft.job = null; Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
+    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Nightmare.reset(); V17.reset(); Craft.fires.clear(); Craft.endForge(); Craft.job = null; Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
     this.time = 0; this.kills = 0; this.day = 1; World.anomalyBoost = 0; World.picked.clear(); this.endedHeart = false;
     Talk.flags = new Set(); Liminal.said = new Set(); PC.unlocked = false; PC.read = new Set(); Phone.msgs = []; Phone.notes = Phone.notes.filter(n => n.id === 'start'); Phone.badge = 0; Phone.open = false;
     if (Fall.active) Fall.active = false;
@@ -10303,7 +11272,7 @@ const Game = {
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
       Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
-      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Nightmare.update(dt, P); Vent.update(dt, P); Fur.update(P); Craft.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
+      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Nightmare.update(dt, P); Vent.update(dt, P); V17.update(dt, P); Fur.update(P); Craft.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -10336,7 +11305,7 @@ const Game = {
     Input.endFrame();
   }
 };
-window.__game = { Craft, RECIPES, ITEMS, Detail, Fur, Vent, SPECIAL_DEFS, Nightmare, Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
+window.__game = { Rag, Dead, DEATHS, Breaker, Shelves, Critters, TentKill, CamZoom, Body, Graves, Hits, Debris, DeathCam, Moths, BigMoths, Bugs, Tentacles, Props, Craft, RECIPES, ITEMS, Detail, Fur, Vent, SPECIAL_DEFS, Nightmare, Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
 Game.init();
 
 </script>
