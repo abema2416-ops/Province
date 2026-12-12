@@ -3823,9 +3823,14 @@ const Player = {
       if (this.crouch) { if (!this.lowNow) this.crouch = false; }   // из приседа — сначала встать (в лазе — нельзя)
       else if (this.stamina > 0.08) { this.vy = 3.7; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.07); this.exert = Math.min(1, this.exert + 0.07); Audio2.ok && Audio2.burst('pink', 520, 1, 0.13, 0.14, Audio2.dry); VM.jumpK = 1; }
     }
+    // земля под ногами: обычно 0; в бассейнах — край, дно или вода (v18)
+    const gY = World.groundY ? World.groundY(this.pos.x, this.pos.z) : 0;
+    if (this.onGround && !this.heldBy && this.pos.y > gY + 0.05) { this.onGround = false; this.vy = 0; }   // шагнул с края — вниз
+    if (this.onGround && this.pos.y < gY) this.pos.y = gY;   // ступенька вверх
     if (!this.onGround) {   // полёт: тяжесть тянет вниз, приземление — удар в ноги и камеру
       this.vy -= 11.5 * dt; this.pos.y += this.vy * dt;
-      if (this.pos.y <= 0) { const imp = -this.vy; this.pos.y = 0; this.vy = 0; this.onGround = true; this.landK = clamp(imp / 5, 0.2, 1); VM.landK = this.landK; Audio2.step(); Audio2.ok && Audio2.thud(0.2 + 0.25 * this.landK, Audio2.dry); }
+      const gy2 = World.groundY ? World.groundY(this.pos.x, this.pos.z) : 0;
+      if (this.pos.y <= gy2) { const imp = -this.vy; this.pos.y = gy2; this.vy = 0; this.onGround = true; this.landK = clamp(imp / 5, 0.2, 1); VM.landK = this.landK; if (!(World.onLand && World.onLand(this, imp))) { Audio2.step(); Audio2.ok && Audio2.thud(0.2 + 0.25 * this.landK, Audio2.dry); } }
     }
     this.crouchK += ((this.crouch && !this.collapsed ? 1 : 0) - this.crouchK) * (1 - Math.exp(-dt * 8));
     if (!this.collapsed && !this.suitBusy) {
@@ -4680,10 +4685,10 @@ const Enemies = {
 /* ================= ГРАФИКА: свечение ламп, мягкие тени по углам, зерно плёнки, пыль в свете ================= */
 // последний штрих (уже после тонмаппинга, в цветах экрана): кассета VHS 80-х или «чистая» плёнка
 const FinalShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.05 }, uVig: { value: 0.5 }, uCA: { value: 0.0035 }, uDanger: { value: 0 },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uCool: { value: 0 }, uGrain: { value: 0.05 }, uVig: { value: 0.5 }, uCA: { value: 0.0035 }, uDanger: { value: 0 },
     uVHS: { value: 1 }, uGlitch: { value: 0 }, uRes: { value: new THREE.Vector2(1280, 720) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVig, uCA, uDanger, uVHS, uGlitch; uniform vec2 uRes; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVig, uCA, uDanger, uVHS, uGlitch, uCool; uniform vec2 uRes; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 toYIQ(vec3 c){ return vec3(dot(c, vec3(0.299, 0.587, 0.114)), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312))); }
     vec3 toRGB(vec3 y){ return vec3(y.x + 0.956 * y.y + 0.621 * y.z, y.x - 0.272 * y.y - 0.647 * y.z, y.x - 1.106 * y.y + 1.703 * y.z); }
@@ -4708,7 +4713,7 @@ const FinalShader = {
         Y /= wsum; IQ /= csum;
         float sharp = toYIQ(texture2D(tDiffuse, uv).rgb).x; Y = mix(Y, sharp, 0.35);              // мыльно, но фактура видна
         c = toRGB(vec3(Y, IQ * 1.15));
-        c = mix(c, c * vec3(1.05, 1.0, 0.9), 0.6);                                                 // тёплая старая плёнка
+        c = mix(c, c * vec3(1.05, 1.0, 0.9), 0.6 * (1.0 - uCool)); c = mix(c, c * vec3(0.95, 1.0, 1.05), 0.6 * uCool);                                                 // тёплая старая плёнка
         c = c * 0.92 + 0.035;                                                                      // приподнятые чёрные
         c *= 0.94 + 0.06 * sin(vUv.y * 480.0 * 3.14159);                                           // строки развёртки
         c += (h(uv * vec2(640.0, 480.0) + fract(t * 9.1) * 50.0) - 0.5) * 0.07;                    // снег
@@ -4719,7 +4724,7 @@ const FinalShader = {
       } else {
         float ca = uCA * (1.0 + uDanger * 2.5); vec2 off = d * ca * (0.4 + r2 * 3.0);
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
-        c = mix(c, c * vec3(1.06, 1.0, 0.82), 0.6);
+        c = mix(c, c * vec3(1.06, 1.0, 0.82), 0.6 * (1.0 - uCool)); c = mix(c, c * vec3(0.95, 1.0, 1.05), 0.6 * uCool);
         c += (h(vUv * 1000.0 + fract(t * 7.13) * 100.0) - 0.5) * uGrain;
       }
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -10921,8 +10926,913 @@ const V17 = {
   reset() { Dead.reset(); Debris.reset(); Shelves.reset(); Critters.reset(); TentKill.reset(); Breaker.reset(); CamZoom.reset(); Graves.reset(); },
 };
 
+
+/* ================= v18: ЛОКАЦИИ БЕЗ НАЗВАНИЙ · БАССЕЙНЫ · ПОДЖОГ ГНИЛИ · ЭМБИЕНТЫ ================= */
+
+/* ---------- 1. Локации: у мест нет имён — их даёт сам игрок ---------- */
+const Loc = {
+  names: {}, seen: new Set(), last: -1, askT: 0,
+  load() { try { this.names = JSON.parse(localStorage.getItem('rot.locnames') || '{}') || {}; } catch (e) { this.names = {}; } try { this.seen = new Set(JSON.parse(localStorage.getItem('rot.locseen') || '[]')); } catch (e) { this.seen = new Set(); } },
+  save() { try { localStorage.setItem('rot.locnames', JSON.stringify(this.names)); localStorage.setItem('rot.locseen', JSON.stringify([...this.seen])); } catch (e) {} },
+  label(i) { const n = this.names[i]; return n ? n : 'Безымянное место'; },
+  // название пишет игрок: своё окошко поверх игры
+  ask(i = Game.levelHere || 0) {
+    if (Game.state !== 'play') return;
+    let box = document.getElementById('locname');
+    if (!box) { box = document.createElement('div'); box.className = 'panel'; box.id = 'locname'; box.hidden = true; document.body.appendChild(box); }
+    box.innerHTML = '';
+    const h = document.createElement('h3'); h.textContent = 'Как назвать это место?'; box.appendChild(h);
+    const p = document.createElement('p'); p.style.cssText = 'margin:0 0 10px;color:var(--dim)'; p.textContent = 'У мест здесь нет имён. Назови его сам — так оно и будет записано.'; box.appendChild(p);
+    const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 32; inp.value = this.names[i] || ''; inp.placeholder = 'например: Белые бассейны';
+    inp.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;font-size:18px;border-radius:8px;border:1px solid var(--line);background:#111;color:#eee'; box.appendChild(inp);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:12px'; box.appendChild(row);
+    const btn = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.style.flex = '1'; b.onclick = fn; row.appendChild(b); };
+    const done = () => { const v = inp.value.trim().slice(0, 32); if (v) this.names[i] = v; else delete this.names[i]; this.save(); Game.closePanel(); UI.toast(v ? 'Это место теперь называется: ' + v : 'Название стёрто', 2600); };
+    btn('Записать', done); btn('Отмена', () => Game.closePanel());
+    inp.onkeydown = e => { if (e.key === 'Enter') done(); if (e.key === 'Escape') Game.closePanel(); e.stopPropagation(); };
+    Game.openPanel('locname'); setTimeout(() => inp.focus(), 50);
+  },
+  update(dt, P) {
+    const li = Game.levelHere || 0; if (P.inBunker || P.inBase) return;
+    if (li !== this.last) {
+      this.last = li;
+      if (!this.seen.has(li)) { this.seen.add(li); this.save(); if (!this.names[li]) setTimeout(() => UI.toast('Незнакомое место. Дай ему имя — клавиша N' + (IS_TOUCH ? ' или телефон' : ''), 4200), 1800); }
+    }
+  },
+};
+Loc.load();
+
+/* ---------- 2. Бассейны: бесконечные белые залы с водой ---------- */
+const POOL_X = 19200, POOL_W = -0.12;   // далеко на востоке, за краем всех уровней; уровень воды чуть ниже края
+LEVELS.push({ name: 'Бассейны', wallP: 0, lampP: 0, amb: 0.32, gapP: 0, pillars: 0, rotters: 0, eyes: 0, maze: 0, toilets: 0, pcs: 0, wt: 0, ct: 0, pool: true });
+LEVELS.forEach((L, i) => { L.realName = L.name; Object.defineProperty(L, 'name', { get: () => Loc.label(i), configurable: true }); });
+
+const Pool = {
+  here: false, _rooms: new Map(), _win: new Map(), climbG: null,
+  inX(x) { return x >= POOL_X; },
+  inCell(cx) { return cx * CELL >= POOL_X; },
+  // зал = кусок 32×32 м; у каждого свой вид
+  room(kx, kz) {
+    const k = kx * 100003 + kz; let r = this._rooms.get(k); if (r) return r;
+    const h = hash(kx, kz, SEED, 9001);
+    const type = h < 0.30 ? 'big' : h < 0.50 ? 'shallow' : h < 0.68 ? 'lanes' : h < 0.85 ? 'tubs' : 'hall';
+    r = { type, ceil: { big: 7.6, shallow: 4.4, lanes: 5.6, tubs: 3.8, hall: 3.8 }[type] };
+    if (this._rooms.size > 6000) this._rooms.clear(); this._rooms.set(k, r); return r;
+  },
+  roomOf(cx, cz) { return this.room(Math.floor(cx / CHUNK), Math.floor(cz / CHUNK)); },
+  local(cx, cz) { return [cx - Math.floor(cx / CHUNK) * CHUNK, cz - Math.floor(cz / CHUNK) * CHUNK]; },
+  // высота пола клетки: 0 — сухой край, ниже — дно
+  floor(cx, cz) {
+    const r = this.roomOf(cx, cz), [lx, lz] = this.local(cx, cz), inn = (a, b, v) => v >= a && v <= b;
+    if (r.type === 'big') return inn(1, 6, lx) && inn(1, 6, lz) ? -1.9 : 0;
+    if (r.type === 'shallow') return -0.5;
+    if (r.type === 'lanes') return inn(1, 6, lx) && inn(2, 5, lz) ? -1.45 : 0;
+    if (r.type === 'tubs') return (inn(1, 2, lx) || inn(5, 6, lx)) && (inn(1, 2, lz) || inn(5, 6, lz)) ? -1.1 : 0;
+    return 0;
+  },
+  kindOf(cx, cz) { const f = this.floor(cx, cz); if (f >= 0) return 0; return this.roomOf(cx, cz).type === 'lanes' ? 2 : 1; },
+  wet(cx, cz) { return this.floor(cx, cz) < 0; },
+  waterAt(x, z) { return this.wet(Math.floor(x / CELL), Math.floor(z / CELL)); },
+  // на чём стоят ноги: дно, а где глубоко — плывёшь (голова над водой)
+  stand(x, z) { const f = this.floor(Math.floor(x / CELL), Math.floor(z / CELL)); return f < 0 ? Math.max(f, POOL_W - 1.35) : 0; },
+  // колонны: [x, z, полуширина] в метрах от угла зала
+  pillars(type) {
+    if (type === 'big') return [[8, 8, 0.5], [24, 8, 0.5], [8, 24, 0.5], [24, 24, 0.5], [16, 16, 0.55]];
+    if (type === 'shallow') { const o = []; for (const a of [8, 16, 24]) for (const b of [8, 16, 24]) o.push([a, b, 0.4]); return o; }
+    if (type === 'hall') return [[8, 8, 0.35], [24, 8, 0.35], [8, 24, 0.35], [24, 24, 0.35]];
+    return [];
+  },
+  // стены только по краям залов; в них широкие проёмы, иногда край открыт целиком
+  bound(cx, cz, dir) { const [lx, lz] = this.local(cx, cz); return dir === 0 ? lx === 7 : lz === 7; },
+  edgeInfo(cx, cz, dir) {   // одна граница между двумя залами
+    const kx = Math.floor(cx / CHUNK), kz = Math.floor(cz / CHUNK), [lx, lz] = this.local(cx, cz), along = dir === 0 ? lz : lx;
+    const open = hash(kx, kz, dir, SEED, 9101) < 0.2;
+    const o1 = 1 + Math.floor(hash(kx, kz, dir, SEED, 9102) * 5), two = hash(kx, kz, dir, SEED, 9103) < 0.45, o2 = o1 >= 4 ? o1 - 3 : o1 + 4;
+    return { open, gap: open || along === o1 || along === o1 + 1 || (two && (along === o2 || along === o2 + 1)) };
+  },
+  wall(cx, cz, dir) {
+    if (!this.bound(cx, cz, dir)) return 0;
+    if (World.picked.has('wb:' + cx + ',' + cz + ',' + dir)) return 0;
+    return this.edgeInfo(cx, cz, dir).gap ? 0 : 1;
+  },
+  glitch(cx, cz, dir) { return this.wall(cx, cz, dir) === 1 && hash(cx, cz, dir, SEED, 9200) < 0.0035; },   // чёрная стена — выход отсюда; встречается очень редко
+  lamp(cx, cz) { return (cx & 1) === 1 && (cz & 1) === 1; },
+  // окна: светятся, но за ними ничего не видно
+  _wo: new Map(),
+  windowsOf(kx, kz) {
+    const ck = kx * 100003 + kz, hit = this._wo.get(ck); if (hit) return hit;
+    const out = []; if (this._wo.size > 800) this._wo.clear(); this._wo.set(ck, out);
+    for (let i = 0; i < CHUNK; i++) for (const dir of [0, 1]) {
+      const cx = dir === 0 ? kx * CHUNK + 7 : kx * CHUNK + i, cz = dir === 0 ? kz * CHUNK + i : kz * CHUNK + 7;
+      if (this.wall(cx, cz, dir) !== 1 || this.glitch(cx, cz, dir)) continue;
+      const X = (cx + 1) * CELL, Z = (cz + 1) * CELL;
+      for (const s of [-1, 1]) {
+        if (hash(cx, cz, dir, s > 0 ? 1 : 0, SEED, 9300) > 0.3) continue;
+        const r = s < 0 ? this.roomOf(cx, cz) : this.roomOf(cx + (dir === 0), cz + (dir === 1)), tall = r.ceil > 5;
+        const y0 = tall ? 1.3 : 0.95, y1 = tall ? r.ceil - 1.5 : Math.min(r.ceil - 0.65, 3.0), T = 0.16;
+        if (dir === 0) out.push({ x: X + s * (T + 0.012), z: cz * CELL + 2, nx: s, nz: 0, y0, y1, w: tall ? 2.2 : 1.7 });
+        else out.push({ x: cx * CELL + 2, z: Z + s * (T + 0.012), nx: 0, nz: s, y0, y1, w: tall ? 2.2 : 1.7 });
+      }
+    }
+    return out;
+  },
+  windowsNear(kx, kz) {
+    const k = kx * 100003 + kz; let w = this._win.get(k); if (w) return w;
+    w = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) w.push(...this.windowsOf(kx + a, kz + b));
+    if (this._win.size > 400) this._win.clear(); this._win.set(k, w); return w;
+  },
+  // свет в точке: лампы под потолком, окна и белый отражённый свет
+  light(x, y, z, n = null, wins = null) {
+    let v = 0.17; const cx0 = Math.floor(x / CELL), cz0 = Math.floor(z / CELL);
+    for (let cx = cx0 - 3; cx <= cx0 + 3; cx++) for (let cz = cz0 - 3; cz <= cz0 + 3; cz++) {
+      if (!this.lamp(cx, cz)) continue;
+      const r = this.roomOf(cx, cz), lx = cx * CELL + 2, ly = r.ceil - 0.05, lz = cz * CELL + 2, dx = lx - x, dy = ly - y, dz = lz - z, d2 = dx * dx + dy * dy + dz * dz;
+      const ndl = n ? Math.max(0.18, (n[0] * dx + n[1] * dy + n[2] * dz) / Math.sqrt(d2 + 1e-6)) : 1;
+      v += 0.9 * ndl / (1 + d2 / (r.ceil > 5 ? 20 : 9));
+    }
+    for (const w of wins || this.windowsNear(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M))) {
+      const wy = (w.y0 + w.y1) / 2, dx = x - w.x, dy = y - wy, dz = z - w.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 260) continue;
+      const d = Math.sqrt(d2) + 1e-6, cosT = (dx * w.nx + dz * w.nz) / d; if (cosT <= 0) continue;
+      const ndl = n ? Math.max(0.1, -(n[0] * dx + n[1] * dy + n[2] * dz) / d) : 1;
+      v += 0.5 * (w.y1 - w.y0) * w.w / 6 * cosT * ndl / (1 + d2 / 12);
+    }
+    return Math.min(v, 1.3);
+  },
+  boxes(x, z) {
+    const out = [], cx0 = Math.floor(x / CELL), cz0 = Math.floor(z / CELL), T = 0.16;
+    for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) for (let cz = cz0 - 1; cz <= cz0 + 1; cz++) {
+      const X = (cx + 1) * CELL, Z = (cz + 1) * CELL;
+      if (this.wall(cx, cz, 0) === 1) { const b = [X - T, X + T, cz * CELL, Z]; if (this.glitch(cx, cz, 0)) b.g = 1; out.push(b); }
+      if (this.wall(cx, cz, 1) === 1) { const b = [cx * CELL, X, Z - T, Z + T]; if (this.glitch(cx, cz, 1)) b.g = 1; out.push(b); }
+    }
+    const kx0 = Math.floor(x / CHUNK_M), kz0 = Math.floor(z / CHUNK_M);
+    for (let kx = kx0 - 1; kx <= kx0 + 1; kx++) for (let kz = kz0 - 1; kz <= kz0 + 1; kz++) {
+      const X0 = kx * CHUNK_M, Z0 = kz * CHUNK_M, C = 0.17;
+      if (Math.abs(x - X0) < 3 && Math.abs(z - Z0) < 3) out.push([X0 - C, X0 + C, Z0 - C, Z0 + C]);
+      for (const [px, pz, hw] of this.pillars(this.room(kx, kz).type)) { const PX = X0 + px, PZ = Z0 + pz; if (Math.abs(x - PX) < 4 && Math.abs(z - PZ) < 4) out.push([PX - hw, PX + hw, PZ - hw, PZ + hw]); }
+    }
+    for (const p of Props.near(x, z)) out.push(p);
+    Craft.boxes(x, z, out);
+    return out;
+  },
+  // точка, где можно появиться: сухой край в случайном зале далеко внутри
+  spawnSpot() {
+    for (let k = 0; k < 60; k++) {
+      const kx = Math.floor(POOL_X / CHUNK_M) + 40 + Math.floor(Math.random() * 260), kz = Math.floor(rand(-160, 160));
+      const cells = []; for (let lx = 0; lx < CHUNK; lx++) for (let lz = 0; lz < CHUNK; lz++) { const cx = kx * CHUNK + lx, cz = kz * CHUNK + lz; if (this.floor(cx, cz) === 0) cells.push([cx, cz]); }
+      if (!cells.length) continue;
+      const [cx, cz] = pick(cells), x = cx * CELL + 2, z = cz * CELL + 2;
+      if (this.boxes(x, z).some(b => x > b[0] - 0.6 && x < b[1] + 0.6 && z > b[2] - 0.6 && z < b[3] + 0.6)) continue;
+      return [x, z];
+    }
+    return [POOL_X + 64 * 40 + 2, 2];
+  },
+  enter(P) {
+    const [x, z] = this.spawnSpot();
+    P.pos.set(x, 0, z); P.vy = 0; P.onGround = true; if (Monster.near) Monster.despawn(); Cues.sting && Cues.sting('glitch');
+    for (let i = 0; i < 4; i++) World.update(P.pos.x, P.pos.z, Game.scene);
+    Gfx.hurtG = 1.2; Audio2.sting(); Liminal.blackT = 0; UI.toast(LEVELS[8].name, 3500);
+    UI.msg('Стена поддалась — и вдруг тишина. Белая плитка, запах хлорки, тёплый свет. Где-то плещет вода. Здесь никого нет.', 'danger');
+    Talk.flag('glitch'); Talk.flag('pools'); Game.achieve('noclip'); return true;
+  },
+
+  /* ----- материалы ----- */
+  U: { uWaterY: { value: POOL_W }, uPX: { value: POOL_X }, uRip: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -99)) } },
+  env() {   // отражения: белая комната с лампами и окнами (для глянцевой плитки и хрома)
+    if (this._env !== undefined) return this._env; const r = Game.renderer; if (!r || !Q().std) return this._env = null;
+    const sc = new THREE.Scene(), box = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.68, 0.68), side: THREE.BackSide })); sc.add(box);
+    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.8, 8.2) }), wm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.4, 5.8) });
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), lm); l.rotation.x = Math.PI / 2; l.position.set(i * 6, 3.95, j * 6); sc.add(l); }
+    for (const [x, z, ry] of [[9.95, 0, -Math.PI / 2], [-9.95, 3, Math.PI / 2], [0, 9.95, Math.PI]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), wm); w.position.set(x, 0.5, z); w.rotation.y = ry; sc.add(w); }
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.66, 0.7) })); water.rotation.x = -Math.PI / 2; water.position.y = -3.9; sc.add(water);
+    const pm = new THREE.PMREMGenerator(r); this._env = pm.fromScene(sc, 0.03).texture; pm.dispose(); return this._env;
+  },
+  causTex() {   // бесшовная сетка бликов (как на дне бассейна), считается один раз
+    if (this._ct) return this._ct;
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), im = g.createImageData(S, S), TAU2 = Math.PI * 2;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const px = (x / S) * TAU2 - 250, py = (y / S) * TAU2 - 250; let ix = px, iy = py, cc = 1; const inten = 0.005;
+      for (let n = 0; n < 5; n++) { const t = 23 * (1 - 3.5 / (n + 1)); const nx = px + Math.cos(t - ix) + Math.sin(t + iy), ny = py + Math.sin(t - iy) + Math.cos(t + ix); ix = nx; iy = ny; cc += 1 / Math.hypot(px / (Math.sin(ix + t) / inten), py / (Math.cos(iy + t) / inten)); }
+      cc /= 5; cc = 1.17 - Math.pow(cc, 1.4); const v = Math.min(255, Math.pow(Math.abs(cc), 6) * 255 * 1.4), i = (y * S + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); const t = Tex.make(c, false); return this._ct = t;
+  },
+  tileTex() {
+    if (this._tt) return this._tt;
+    const S = 512, N = 8, c = S / N;
+    const col = Tex.canvas(S, S, g => {
+      g.fillStyle = '#aeb8ba'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const v = 234 + Math.floor(Math.random() * 10), x = i * c + 2, y = j * c + 2, s = c - 4;
+        g.fillStyle = `rgb(${v - 2},${v + 2},${v + 4})`; g.fillRect(x, y, s, s);
+        const gr = g.createLinearGradient(x, y, x + s, y + s); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,20,30,.05)'); g.fillStyle = gr; g.fillRect(x, y, s, s);
+        for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '160,175,180'},${(Math.random() * 0.05).toFixed(3)})`; g.fillRect(x + Math.random() * s, y + Math.random() * s, 2 + Math.random() * 10, 1 + Math.random() * 3); }
+      }
+    });
+    const hc = Tex.canvas(S, S, g => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < 5; k++) { const v = 70 + k * 46; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i * c + 1 + k, j * c + 1 + k, c - 2 - 2 * k, c - 2 - 2 * k); }
+    });
+    const map = Tex.make(col), nrm = Tex.normalFrom(hc, 3.2);
+    return this._tt = { map, nrm };
+  },
+  // плитка: ловит свет ламп (запечён в вершины), под водой — голубеет и по ней бегут блики (каустика), края — синие, дорожки — тёмно-синие полосы
+  tileMat() {
+    if (this._tm) return this._tm;
+    const t = this.tileTex(), env = this.env();
+    const m = Q().std ? new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.nrm, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.16, metalness: 0, envMap: env, envMapIntensity: env ? 0.42 : 0 })
+      : new THREE.MeshLambertMaterial({ map: t.map });
+    World.patch(m, false, '');
+    const ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.uniforms.uWaterY = this.U.uWaterY; sh.uniforms.uPX = this.U.uPX; sh.uniforms.uPoolT = World.uniforms.uTime; sh.uniforms.tCaus = { value: this.causTex() };
+      sh.vertexShader = 'attribute float aKind;\nvarying float vKind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = aKind;');
+      sh.fragmentShader = 'varying float vKind;\nuniform float uWaterY, uPX, uPoolT;\nuniform sampler2D tCaus;\n' +
+        // каустика: два слоя одной картинки плывут в разные стороны; где совпадают — яркие сети бликов (дёшево даже для слабой видеокарты)
+        'float pCaus(vec2 uv){ float a = texture2D(tCaus, uv + vec2(uPoolT * 0.021, uPoolT * 0.013)).r, b = texture2D(tCaus, uv * 1.31 + vec2(-uPoolT * 0.017, uPoolT * 0.024) + 0.37).r; return pow(min(a, b), 1.6) * 1.9; }\n' +
+        sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 lp = vec2(vW.x - uPX, vW.z); float uwD = uWaterY - vW.y;
+          if (vKind > 2.5) diffuseColor.rgb *= vec3(0.22, 0.48, 0.62);                // синяя кромка у воды
+          else if (vKind > 1.5) { float zz = abs(fract(lp.y / 2.666) - 0.5) * 2.666; float ln = 1.0 - smoothstep(0.12, 0.15, zz); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.32), ln * 0.92); }
+          else if (vKind > 0.5) diffuseColor.rgb *= vec3(0.9, 0.98, 1.0);
+          float uw = smoothstep(0.0, 0.02, uwD);
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.7, 0.92, 0.96), vec3(0.3, 0.64, 0.76), clamp(uwD / 2.1, 0.0, 1.0)), uw);
+          diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.025, abs(uwD - 0.01))) * 0.18;   // тонкая линия воды на стенке`)
+          .replace('#include <lights_fragment_begin>', `if (uwD > 0.0) { float ca = pCaus(lp / 3.1 + vec2(uwD * 0.13)); totalEmissiveRadiance += vec3(0.62, 0.86, 0.9) * ca * 0.75 * smoothstep(0.0, 0.3, uwD) * uLamp * vLamp; }
+          #include <lights_fragment_begin>`);
+    };
+    const ck = m.customProgramCacheKey; m.customProgramCacheKey = () => ck() + 'pool';
+    return this._tm = m;
+  },
+  plasticMat() { if (this._pl) return this._pl; const m = Q().std ? new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.45, metalness: 0, envMap: this.env(), envMapIntensity: 0.25 }) : new THREE.MeshLambertMaterial({ color: 0xf2f2ee }); World.patch(m, false, ''); return this._pl = m; },
+  chromeMat() { if (this._cr) return this._cr; const env = this.env(); return this._cr = env ? new THREE.MeshStandardMaterial({ color: 0xdfe4e6, roughness: 0.1, metalness: 1, envMap: env, envMapIntensity: 1.2 }) : new THREE.MeshLambertMaterial({ color: 0xc8ced0, emissive: 0x303436 }); },
+  lampMat() { return this._lm || (this._lm = (() => { const m = new THREE.MeshBasicMaterial({ map: Tex.lampPanel(), color: new THREE.Color(2.5, 2.46, 2.3) }); m.onBeforeCompile = sh => { sh.uniforms.uLamp = World.uniforms.uLamp; sh.fragmentShader = 'uniform float uLamp;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.06, 1.0, uLamp);'); }; return m; })()); },
+  winMat() {
+    if (this._wm) return this._wm;
+    const m = this._wm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.15, 2.25, 2.35) });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uLamp = World.uniforms.uLamp;
+      sh.vertexShader = 'varying vec2 vU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvU = uv;');
+      sh.fragmentShader = 'varying vec2 vU;\nuniform float uLamp;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 q = abs(vU - 0.5) * 2.0; float e = max(q.x, q.y);
+        float frame = smoothstep(0.9, 0.93, e);          // рама
+        float mull = 1.0 - smoothstep(0.0, 0.025, abs(vU.x - 0.5)) * 0.25;   // переплёт
+        diffuseColor.rgb *= (1.0 - 0.18 * pow(e, 3.0)) * mull * mix(1.0, 0.42, frame) * mix(0.35, 1.0, uLamp);`);
+    };
+    return m;
+  },
+  voidMat() {   // чёрная стена: ни света, ни тени — пустота с рваным краем
+    if (this._vm) return this._vm;
+    return this._vm = new THREE.ShaderMaterial({ uniforms: { uT: World.uniforms.uTime }, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
+      fragmentShader: 'uniform float uT; varying vec3 vP; void main(){ float n = fract(sin(dot(floor(vec2(vP.x + vP.z, vP.y) * 9.0) + floor(uT * 14.0) * 1.7, vec2(12.9898, 78.233))) * 43758.5453); float s = sin(vP.y * 31.0 - uT * 5.0) * 0.5 + 0.5; vec3 c = vec3(0.004, 0.003, 0.006) + vec3(0.03, 0.0, 0.05) * step(0.985, n) + vec3(0.006) * s; gl_FragColor = vec4(c, 1.0); }' });
+  },
+  waterMat() {
+    if (this._wa) return this._wa;
+    const m = this._wa = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uLamp: { value: 1 }, uPX: { value: POOL_X } }]),
+      transparent: true, depthWrite: false, fog: true,
+      vertexShader: `attribute float aLamp; attribute float aCeil; varying float vLamp; varying float vCeil; varying vec3 vW;
+        #include <fog_pars_vertex>
+        void main(){ vLamp = aLamp; vCeil = aCeil; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+        }`,
+      fragmentShader: `uniform float uTime, uLamp, uPX; uniform vec4 uRip[4]; varying float vLamp; varying float vCeil; varying vec3 vW;
+        #include <fog_pars_fragment>
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        vec2 grad2(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+          float a = h2(i), b = h2(i + vec2(1.0, 0.0)), c = h2(i + vec2(0.0, 1.0)), d = h2(i + vec2(1.0, 1.0));
+          return du * vec2(b - a + (a - b - c + d) * u.y, c - a + (a - b - c + d) * u.x); }
+        void main(){
+          vec2 p = vec2(vW.x - uPX, vW.z); float t = uTime;
+          vec2 g = vec2(0.0);   // наклон поверхности: длинные пологие волны и мелкая рябь
+          g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 1.6 + t * 1.05) * 0.016;
+          g += vec2(-0.5, 0.86) * cos(dot(p, vec2(-0.5, 0.86)) * 2.7 + t * 1.5) * 0.016;
+          g += vec2(0.2, -0.98) * cos(dot(p, vec2(0.2, -0.98)) * 4.4 + t * 2.0) * 0.012;
+          g += grad2(p * 2.6 + t * vec2(0.32, 0.18)) * 0.03 + grad2(p * 6.5 - t * vec2(0.27, 0.41)) * 0.022 + grad2(p * 15.0 + t * vec2(0.6, -0.4)) * 0.01;
+          for (int i = 0; i < 4; i++) { vec4 r = uRip[i]; float age = t - r.w; if (age < 0.0 || age > 5.0) continue;   // круги от шагов и брызг
+            vec2 d = p - r.xy; float rr = length(d) + 1e-3, ph = rr - age * 0.85, a = r.z * exp(-age * 0.9) * exp(-ph * ph * 2.5) / (1.0 + rr * 0.5);
+            g += d / rr * sin(ph * 16.0) * a * 0.35; }
+          vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), V = normalize(cameraPosition - vW);
+          float NV = max(dot(n, V), 0.0), F = 0.02 + 0.98 * pow(1.0 - NV, 5.0);
+          vec3 R = reflect(-V, n);
+          // отражение потолка: точка, куда смотрит отражённый луч; лампы стоят сеткой через 8 м
+          float ry = max(R.y, 0.035), tc = (vCeil - vW.y) / ry; vec2 hc = p + R.xz * tc;
+          vec2 lq = hc - 6.0, lc = floor(lq / 8.0 + 0.5) * 8.0, dl = abs(lq - lc);
+          float lamp = 1.0 - smoothstep(0.42, 0.52 + min(tc, 30.0) * 0.006, max(dl.x, dl.y));
+          vec2 tg = abs(fract(hc * 8.0) - 0.5);
+          vec3 ceilC = vec3(0.82, 0.88, 0.88) * vLamp * (1.0 - 0.07 * step(0.46, max(tg.x, tg.y)));
+          vec3 refl = ceilC + vec3(1.0, 0.97, 0.9) * lamp * 7.5;
+          refl = mix(refl, vec3(0.8, 0.88, 0.9) * vLamp, smoothstep(16.0, 46.0, tc));   // далеко — стены и белая дымка
+          vec3 body = vec3(0.42, 0.76, 0.84) * vLamp;   // светлая прозрачная вода с голубизной
+          vec3 col = mix(body, refl, F) * mix(0.08, 1.0, uLamp);
+          float a = mix(0.24, 0.95, F);
+          float sp = pow(max(dot(R, normalize(vec3(0.15, 1.0, 0.1))), 0.0), 600.0); col += sp * 0.5 * uLamp;
+          gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+    });
+    m.uniforms.uTime = World.uniforms.uTime; m.uniforms.uLamp = World.uniforms.uLamp; m.uniforms.uRip = this.U.uRip;
+    return m;
+  },
+  sporeDecal() {   // плесень в углу
+    if (this._sd) return this._sd;
+    const c = Tex.canvas(256, 256, g => { for (let i = 0; i < 260; i++) { const a = rand(0, TAU), r = Math.pow(Math.random(), 1.6) * 118, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, s = rand(1, 7) * (1 - r / 140); g.fillStyle = `rgba(${10 + Math.random() * 14},${14 + Math.random() * 16},${8 + Math.random() * 8},${(0.35 + Math.random() * 0.55) * (1 - r / 130)})`; g.beginPath(); g.arc(x, y, Math.max(0.6, s), 0, TAU); g.fill(); } });
+    const m = new THREE.MeshBasicMaterial({ map: Tex.make(c), transparent: true, depthWrite: false, color: 0xffffff }); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3; return this._sd = m;
+  },
+
+  /* ----- постройка зала ----- */
+  *buildGen(kx, kz) {
+    const x0 = kx * CHUNK_M, z0 = kz * CHUNK_M, R = this.room(kx, kz), wins = this.windowsNear(kx, kz);
+    const group = new THREE.Group(); group.userData = { kx, kz, items: [], level: 8, pool: true, eyes: [] };
+    const lit = (x, y, z, n) => this.light(x, y, z, n, wins);
+    const B = { pos: [], nrm: [], uv: [], lamp: [], kind: [], idx: [] }, W = { pos: [], lamp: [], ceil: [], idx: [] }, V = { pos: [], idx: [] };
+    const uvH = (x, y, z) => [x - POOL_X, z], uvV = n => (x, y, z) => Math.abs(n[0]) > 0.5 ? [z, y] : [x - POOL_X, y];
+    const flo = (cx, cz) => this.floor(cx, cz);
+    // сетка-прямоугольник: угол o, ось a длиной la, ось b длиной lb; свет — в каждой вершине
+    const rect = (o, a, la, b, lb, n, su, sv, kind, uvf = uvV(n), ao = null) => {
+      const nu = Math.max(1, Math.round(la / su)), nv = Math.max(1, Math.round(lb / sv)), base = B.pos.length / 3;
+      const cr = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], same = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0;
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+        const u = la * i / nu, v = lb * j / nv, x = o[0] + a[0] * u + b[0] * v, y = o[1] + a[1] * u + b[1] * v, z = o[2] + a[2] * u + b[2] * v;
+        B.pos.push(x, y, z); B.nrm.push(n[0], n[1], n[2]); const t = uvf(x, y, z); B.uv.push(t[0], t[1]);
+        B.lamp.push(lit(x + n[0] * 0.2, y + n[1] * 0.2, z + n[2] * 0.2, n) * (ao ? ao(x, y, z) : 1)); B.kind.push(kind);
+      }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const p = base + i * (nv + 1) + j, q = p + 1, r = p + nv + 1, s = r + 1; if (same) B.idx.push(p, r, q, q, r, s); else B.idx.push(p, q, r, q, s, r); }
+    };
+    const vquad = (ax, az, bx, bz, y0, y1, n, kind = 0, ao = null) => {   // вертикальная стенка от A до B
+      if (y1 - y0 < 0.005) return; const L = Math.hypot(bx - ax, bz - az); rect([ax, y0, az], [(bx - ax) / L, 0, (bz - az) / L], L, [0, 1, 0], y1 - y0, n, 1, 1, kind, uvV(n), ao);
+    };
+    const box = (xa, xb, za, zb, y0, y1, kind = 0) => {   // коробка без верха и низа (колонна, стойка)
+      vquad(xa, zb, xb, zb, y0, y1, [0, 0, 1], kind); vquad(xb, za, xa, za, y0, y1, [0, 0, -1], kind); vquad(xb, zb, xb, za, y0, y1, [1, 0, 0], kind); vquad(xa, za, xa, zb, y0, y1, [-1, 0, 0], kind);
+    };
+    const vbox = (xa, xb, za, zb, y0, y1) => {   // чёрная стена
+      const q = (ax, az, bx, bz) => { const b0 = V.pos.length / 3; V.pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az); V.idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); };
+      q(xa, zb, xb, zb); q(xb, za, xa, za); q(xb, zb, xb, za); q(xa, za, xa, zb);
+    };
+    // мягкая тень у стен на полу: все стены и колонны вокруг зала собираем один раз
+    const WB = []; { const seen = new Set(); for (let sx = -1; sx <= CHUNK; sx += 2) for (let sz = -1; sz <= CHUNK; sz += 2) for (const b of this.boxes(x0 + sx * CELL + 2, z0 + sz * CELL + 2)) { const k = b.join(','); if (!seen.has(k)) { seen.add(k); WB.push(b); } } }
+    const nearWall = (x, z) => { let d = 9; for (const b of WB) { const ex = Math.max(b[0] - x, 0, x - b[1]), ez = Math.max(b[2] - z, 0, z - b[3]); if (ex < d && ez < d) d = Math.min(d, Math.hypot(ex, ez)); } return d; };
+    const aoF = (x, y, z) => 0.42 + 0.58 * smooth01(nearWall(x, z) / 1.1);
+    yield;
+    // пол: сухой край и дно; поднятые края облицованы плиткой, по кромке — синяя полоса
+    for (let cx = kx * CHUNK; cx < kx * CHUNK + CHUNK; cx++) for (let cz = kz * CHUNK; cz < kz * CHUNK + CHUNK; cz++) {
+      const X = cx * CELL, Z = cz * CELL, f = flo(cx, cz);
+      rect([X, f, Z], [1, 0, 0], CELL, [0, 0, 1], CELL, [0, 1, 0], 1, 1, this.kindOf(cx, cz), uvH, aoF);
+      for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {   // ступенька к соседней клетке
+        const nx = cx + dx, nz = cz + dz, g = flo(nx, nz); if (g <= f) continue;
+        const dir = dx !== 0 ? 0 : 1, ecx = dx < 0 ? nx : cx, ecz = dz < 0 ? nz : cz; if (this.wall(ecx, ecz, dir) === 1) continue;
+        const ex = dx > 0 ? X + CELL : dx < 0 ? X : null, ez = dz > 0 ? Z + CELL : dz < 0 ? Z : null, n = [-dx, 0, -dz];
+        if (ex !== null) vquad(ex, dx > 0 ? Z : Z + CELL, ex, dx > 0 ? Z + CELL : Z, f, g, n, 1); else vquad(dz > 0 ? X + CELL : X, ez, dz > 0 ? X : X + CELL, ez, f, g, n, 1);
+        // кромка: полоса 0,3 м на верхнем полу
+        const w = 0.3, y = g + 0.004;
+        if (ex !== null) rect([ex + (dx > 0 ? 0 : -w), y, Z], [1, 0, 0], w, [0, 0, 1], CELL, [0, 1, 0], 0.3, 1, 3, uvH);
+        else rect([X, y, ez + (dz > 0 ? 0 : -w)], [1, 0, 0], CELL, [0, 0, 1], w, [0, 1, 0], 1, 0.3, 3, uvH);
+      }
+      if (f < 0) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {   // вода над дном
+        const b0 = W.pos.length / 3, xa = X + i * 2, za = Z + j * 2;
+        for (const [px, pz] of [[xa, za], [xa + 2, za], [xa + 2, za + 2], [xa, za + 2]]) { W.pos.push(px, POOL_W, pz); W.lamp.push(lit(px, 0.1, pz, [0, 1, 0])); W.ceil.push(R.ceil); }
+        W.idx.push(b0, b0 + 2, b0 + 1, b0, b0 + 3, b0 + 2);
+      }
+      if (cz === kz * CHUNK + CHUNK - 1) yield;   // по столбцу за шаг — без рывков
+    }
+    yield;
+    // потолок
+    for (let cx = kx * CHUNK; cx < kx * CHUNK + CHUNK; cx++) for (let cz = kz * CHUNK; cz < kz * CHUNK + CHUNK; cz++) rect([cx * CELL, R.ceil, cz * CELL], [1, 0, 0], CELL, [0, 0, 1], CELL, [0, -1, 0], 2, 2, 0, uvH);
+    yield;
+    // стены по краю зала: восточная и северная (+z) граница этого куска
+    const T = 0.16, winList = [];
+    for (let i = 0; i < CHUNK; i++) for (const dir of [0, 1]) {
+      const cx = dir === 0 ? kx * CHUNK + 7 : kx * CHUNK + i, cz = dir === 0 ? kz * CHUNK + i : kz * CHUNK + 7, ox = cx + (dir === 0), oz = cz + (dir === 1);
+      const RB = this.roomOf(ox, oz), fA = flo(cx, cz), fB = flo(ox, oz), cA = R.ceil, cB = RB.ceil, top = Math.max(cA, cB), bot = Math.min(fA, fB);
+      const v = this.wall(cx, cz, dir), info = this.edgeInfo(cx, cz, dir);
+      const a0 = dir === 0 ? cz * CELL : cx * CELL, a1 = a0 + CELL, c = dir === 0 ? (cx + 1) * CELL : (cz + 1) * CELL;
+      const P2 = (a, k) => dir === 0 ? [k, a] : [a, k];   // (вдоль, поперёк) → (x, z)
+      const nA = dir === 0 ? [-1, 0, 0] : [0, 0, -1], nB = dir === 0 ? [1, 0, 0] : [0, 0, 1];
+      const face = (k, n, y0, y1, ya = a0, yb = a1) => { const [p0x, p0z] = P2(n === nA ? yb : ya, k), [p1x, p1z] = P2(n === nA ? ya : yb, k); vquad(p0x, p0z, p1x, p1z, y0, y1, n, 0, (x, y) => 0.7 + 0.3 * smooth01((y - Math.min(fA, fB)) / 0.6)); };
+      if (v === 1 && this.glitch(cx, cz, dir)) { const [xa, za] = P2(a0, c - T), [xb, zb] = P2(a1, c + T); vbox(Math.min(xa, xb), Math.max(xa, xb), Math.min(za, zb), Math.max(za, zb), bot, top); continue; }
+      if (v === 1) {
+        face(c - T, nA, fA, cA); face(c + T, nB, fB, cB);
+        for (const s of [-1, 1]) {   // торцы у проёмов
+          const nb = s < 0 ? this.wall(dir === 0 ? cx : cx - 1, dir === 0 ? cz - 1 : cz, dir) : this.wall(dir === 0 ? cx : cx + 1, dir === 0 ? cz + 1 : cz, dir);
+          if (nb === 1) continue; const a = s < 0 ? a0 : a1, [p0x, p0z] = P2(a, s < 0 ? c + T : c - T), [p1x, p1z] = P2(a, s < 0 ? c - T : c + T), n = dir === 0 ? [0, 0, s] : [s, 0, 0];
+          vquad(p0x, p0z, p1x, p1z, bot, top, n);
+        }
+      } else if (!info.open) {   // перемычка над проёмом
+        const oy = Math.max(2.6, Math.min(cA, cB) - 0.7);
+        face(c - T, nA, oy, cA); face(c + T, nB, oy, cB);
+        const [p0x, p0z] = P2(a0, c - T); rect([p0x, oy, p0z], dir === 0 ? [0, 0, 1] : [1, 0, 0], CELL, dir === 0 ? [1, 0, 0] : [0, 0, 1], 2 * T, [0, -1, 0], 1, 1, 0, uvH);
+      } else if (Math.abs(cA - cB) > 0.01) {   // открытый край: уступ потолка
+        if (cA > cB) face(c, nA, cB, cA); else face(c, nB, cA, cB);
+      }
+      if (dir === 1) yield;
+      if (v === 1) for (const w of this.windowsOf(kx, kz)) if ((dir === 0 ? Math.abs(w.x - c) < 0.5 && w.z > a0 && w.z < a1 : Math.abs(w.z - c) < 0.5 && w.x > a0 && w.x < a1) && (dir === 0 ? w.nz === 0 : w.nx === 0)) winList.push(w);
+    }
+    { // угловая стойка зала
+      const X = x0 + CHUNK_M, Z = z0 + CHUNK_M, C = 0.17, rs = [R, this.room(kx + 1, kz), this.room(kx, kz + 1), this.room(kx + 1, kz + 1)];
+      box(X - C, X + C, Z - C, Z + C, Math.min(flo(kx * CHUNK + 7, kz * CHUNK + 7), flo(kx * CHUNK + 8, kz * CHUNK + 8), 0), Math.max(...rs.map(r => r.ceil)));
+    }
+    for (const [px, pz, hw] of this.pillars(R.type)) { const X = x0 + px, Z = z0 + pz, f = this.stand(X, Z) < 0 ? flo(Math.floor(X / CELL), Math.floor(Z / CELL)) : 0; box(X - hw, X + hw, Z - hw, Z + hw, Math.min(f, flo(Math.floor((X - 1) / CELL), Math.floor((Z - 1) / CELL))), R.ceil); }
+    yield;
+    const mk = (attrs, idx, mat) => { const g = new THREE.BufferGeometry(); for (const [k, a, n] of attrs) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); return new THREE.Mesh(g, mat); };
+    const tiles = mk([['position', B.pos, 3], ['normal', B.nrm, 3], ['uv', B.uv, 2], ['aLamp', B.lamp, 1], ['aKind', B.kind, 1]], B.idx, this.tileMat()); tiles.receiveShadow = true; tiles.castShadow = true; group.add(tiles);
+    group.userData.floorGeo = null;
+    yield;
+    if (W.idx.length) { const w = mk([['position', W.pos, 3], ['aLamp', W.lamp, 1], ['aCeil', W.ceil, 1]], W.idx, this.waterMat()); w.renderOrder = 2; w.frustumCulled = false; group.add(w); }
+    if (V.idx.length) group.add(mk([['position', V.pos, 3]], V.idx, this.voidMat()));
+    yield;
+    // лампы под потолком и световые конусы
+    const lampG = [], cones = [];
+    for (let cx = kx * CHUNK; cx < kx * CHUNK + CHUNK; cx++) for (let cz = kz * CHUNK; cz < kz * CHUNK + CHUNK; cz++) {
+      if (!this.lamp(cx, cz)) continue; const X = cx * CELL + 2, Z = cz * CELL + 2, s = R.ceil > 5 ? 1.3 : 1.0;
+      const g = new THREE.PlaneGeometry(s, s); g.rotateX(Math.PI / 2); g.translate(X, R.ceil - 0.012, Z); lampG.push(g);
+      if (Q().cones) { const h = R.ceil - 0.05, cg = new THREE.CylinderGeometry(s * 0.45, s * 0.45 + h * 0.42, h, 20, 1, true); cg.translate(X, h / 2, Z); cones.push(cg); }
+    }
+    if (lampG.length) group.add(new THREE.Mesh(mergeGeometries(lampG), this.lampMat()));
+    yield;
+    // окна и лучи света из них
+    const winG = [], shafts = [];
+    for (const w of winList) {
+      const h = w.y1 - w.y0, g = new THREE.PlaneGeometry(w.w, h);
+      g.rotateY(w.nx > 0 ? Math.PI / 2 : w.nx < 0 ? -Math.PI / 2 : w.nz < 0 ? Math.PI : 0); g.translate(w.x, (w.y0 + w.y1) / 2, w.z); winG.push(g);
+      if (Q().cones) {   // луч: от окна в зал, чуть вниз, расширяясь
+        const D = 4.2, sp = 0.6, tx = -w.nz, tz = w.nx, pos = [], uv = [], idx = [];
+        const near = [[-w.w / 2, w.y0], [w.w / 2, w.y0], [w.w / 2, w.y1], [-w.w / 2, w.y1]], far = near.map(([u, y]) => [u * (1 + sp * 0.5), y - 1.2 + (y - (w.y0 + w.y1) / 2) * sp * 0.3]);
+        for (let k = 0; k < 4; k++) {
+          const a = near[k], b = near[(k + 1) % 4], c = far[(k + 1) % 4], d = far[k], b0 = pos.length / 3;
+          pos.push(w.x + tx * a[0], a[1], w.z + tz * a[0], w.x + tx * b[0], b[1], w.z + tz * b[0], w.x + tx * c[0] + w.nx * D, c[1], w.z + tz * c[0] + w.nz * D, w.x + tx * d[0] + w.nx * D, d[1], w.z + tz * d[0] + w.nz * D);
+          uv.push(0, 1, 1, 1, 1, 0, 0, 0); idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+        }
+        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); sg.setIndex(idx); sg.computeVertexNormals(); shafts.push(sg);
+      }
+    }
+    if (winG.length) group.add(new THREE.Mesh(mergeGeometries(winG), this.winMat()));
+    yield;
+    if (cones.length || shafts.length) { const parts = [...cones, ...shafts].map(g => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); return q; }); const cm = new THREE.Mesh(mergeGeometries(parts), Props.coneMat()); cm.renderOrder = 3; group.add(cm); }
+    yield;
+    // вещи и обстановка: лестницы в воду, лежаки, плесень в углах, редкая еда, минералка чуть чаще
+    for (let cx = kx * CHUNK; cx < kx * CHUNK + CHUNK; cx++) for (let cz = kz * CHUNK; cz < kz * CHUNK + CHUNK; cz++) Props.boxes.delete(cx + ',' + cz);
+    yield* this.decor(group, kx, kz, R, lit);
+    group.traverse(o => { if (o.isMesh && o.userData.shared) { o.castShadow = true; o.receiveShadow = true; } });
+    return group;
+  },
+  *decor(group, kx, kz, R, lit) {
+    const x0 = kx * CHUNK_M, z0 = kz * CHUNK_M;
+    // хромированная лестница: поручни заходят за край и уходят в воду
+    const ladder = (x, z, nx, nz, depth) => {   // (x,z) — край; (nx,nz) — в сторону воды
+      const tx = -nz, tz = nx, g = new THREE.Group(), m = this.chromeMat();
+      for (const s of [-0.28, 0.28]) {
+        const P = (a, y) => new THREE.Vector3(x + tx * s + nx * a, y, z + tz * s + nz * a);
+        const path = new THREE.CatmullRomCurve3([P(-0.42, 0), P(-0.36, 0.72), P(-0.12, 0.98), P(0.1, 0.8), P(0.16, 0.35), P(0.17, -0.3), P(0.17, -depth + 0.2)]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, 0.024, 8), m));
+      }
+      for (let y = -0.25; y > -depth + 0.3; y -= 0.38) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 8), m); r.rotation.z = Math.PI / 2; r.rotation.y = Math.atan2(nx, nz); r.position.set(x + nx * 0.17, y, z + nz * 0.17); g.add(r); }
+      group.add(g);
+    };
+    const t = R.type;
+    if (t === 'big') { ladder(x0 + 14, z0 + 4, 0, 1, 1.9); ladder(x0 + 28, z0 + 18, -1, 0, 1.9); }
+    if (t === 'lanes') { ladder(x0 + 4, z0 + 12, 1, 0, 1.45); ladder(x0 + 28, z0 + 20, -1, 0, 1.45); }
+    if (t === 'tubs') for (const [a, b] of [[4, 4], [20, 4], [4, 20], [20, 20]]) if (hash(kx, kz, a, b, 9501) < 0.6) ladder(x0 + a + 4, z0 + b, 0, 1, 1.1);
+    yield;
+    // белые пластиковые лежаки вдоль края
+    const lg = [];
+    const lounger = (x, z, ang) => {
+      const parts = [], add = (w, h, d, px, py, pz, rx = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rx) b.rotateX(rx); b.translate(px, py, pz); parts.push(b); };
+      add(0.62, 0.05, 1.25, 0, 0.36, 0.25); add(0.62, 0.05, 0.72, 0, 0.58, -0.62, -0.62);
+      for (const sx of [-0.27, 0.27]) for (const sz of [-0.7, 0.75]) add(0.04, 0.36, 0.04, sx, 0.18, sz);
+      const g = mergeGeometries(parts.map(p => p.toNonIndexed())); g.rotateY(ang); g.translate(x, 0, z);
+      const n = g.attributes.position.count, la = new Float32Array(n); for (let i = 0; i < n; i++) la[i] = lit(g.attributes.position.getX(i), g.attributes.position.getY(i) + 0.3, g.attributes.position.getZ(i), [0, 1, 0]); g.setAttribute('aLamp', new THREE.BufferAttribute(la, 1));
+      g.deleteAttribute('uv'); lg.push(g);
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), hx = Math.abs(Math.sin(ang)) > 0.5 ? 1.0 : 0.34, hz = Math.abs(Math.sin(ang)) > 0.5 ? 0.34 : 1.0; Props.addBox(cx, cz, [x - hx, x + hx, z - hz, z + hz]);
+    };
+    if (t === 'big' || t === 'lanes' || t === 'hall') for (let i = 0; i < 6; i++) { if (hash(kx, kz, i, 9502) > 0.45) continue; const x = x0 + 5 + i * 4.4, z = z0 + (t === 'lanes' ? (i & 1 ? 2.2 : 29.8) : 29.6); if (this.stand(x, z) === 0) lounger(x, z, t === 'lanes' && !(i & 1) ? Math.PI : 0); }
+    if (lg.length) { const m = new THREE.Mesh(mergeGeometries(lg), this.plasticMat()); m.castShadow = m.receiveShadow = true; group.add(m); }
+    yield;
+    // плесень — только в некоторых углах
+    const sm = this.sporeDecal();
+    for (const [lx, lz] of [[0, 0], [7, 0], [0, 7], [7, 7]]) {
+      const cx = kx * CHUNK + lx, cz = kz * CHUNK + lz; if (hash(cx, cz, SEED, 9400) > 0.11 || this.floor(cx, cz) !== 0) continue;
+      const X = cx * CELL + (lx ? CELL - 0.2 : 0.2), Z = cz * CELL + (lz ? CELL - 0.2 : 0.2), s = 1.2 + hash(cx, cz, 9401) * 1.3;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(s * 1.4, s * 1.4), sm); f.rotation.x = -Math.PI / 2; f.position.set(X, 0.01, Z); group.add(f);
+      for (const [wx, wz, ry] of [[lx ? X + 0.03 : X - 0.03, Z, lx ? -Math.PI / 2 : Math.PI / 2], [X, lz ? Z + 0.03 : Z - 0.03, lz ? Math.PI : 0]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(s, s * 1.3), sm); w.position.set(wx, s * 0.45, wz); w.rotation.y = ry; group.add(w); }
+      const k = cx + ',' + cz + ':moss';
+      if (hash(cx, cz, 9402) < 0.55 && !World.picked.has(k)) { const id = hash(cx, cz, 9403) < 0.7 ? 'rotmoss' : 'rotrope', mesh = Props.itemMesh(id), ix = X + (lx ? -0.5 : 0.5), iz = Z + (lz ? -0.5 : 0.5); mesh.position.set(ix, 0.04, iz); group.add(mesh); group.userData.items.push({ key: k, id, x: ix, z: iz, obj: mesh }); }
+    }
+    // редкая еда и чуть чаще — минеральная вода
+    for (let cx = kx * CHUNK; cx < kx * CHUNK + CHUNK; cx++) for (let cz = kz * CHUNK; cz < kz * CHUNK + CHUNK; cz++) {
+      if (this.floor(cx, cz) !== 0) continue; const h = hash(cx, cz, SEED, 9410), k = cx + ',' + cz + ':i';
+      const id = h < 0.0045 ? 'can' : h < 0.016 ? 'mineral' : null; if (!id || World.picked.has(k)) continue;
+      const x = cx * CELL + 0.9 + hash(cx, cz, 9411) * 2.2, z = cz * CELL + 0.9 + hash(cx, cz, 9412) * 2.2; if (this.boxes(x, z).some(b => x > b[0] - 0.3 && x < b[1] + 0.3 && z > b[2] - 0.3 && z < b[3] + 0.3)) continue;
+      const mesh = Props.itemMesh(id); mesh.position.set(x, 0.08, z); mesh.rotation.y = hash(cx, cz, 9413) * TAU; group.add(mesh); group.userData.items.push({ key: k, id, x, z, obj: mesh });
+    }
+  },
+
+  /* ----- вода и тело игрока ----- */
+  ripI: 0, ripT: 0,
+  ripple(x, z, a = 1) { const r = this.U.uRip.value[this.ripI++ % 4]; r.set(x - POOL_X, z, a, World.uniforms.uTime.value); },
+  depthAt(P) { return this.waterAt(P.pos.x, P.pos.z) ? POOL_W - P.pos.y : 0; },   // сколько воды над ступнями
+  wade(P) { const d = this.depthAt(P); if (d <= 0.02) return 1; if (P.pos.y <= POOL_W - 1.3) return 0.55; return 1 - 0.4 * Math.min(1, d / 1.0); },
+  splash(v = 0.5, x, z) {
+    const A = Audio2; if (!A.ok) return; const out = x !== undefined ? A.at(x, z) : A.dry;
+    A.burst('white', 1400, 0.7, 0.22 * v, 0.25 + v * 0.35, out, 'bandpass'); A.burst('brown', 380, 1, 0.5 * v, 0.4 + v * 0.3, out);
+    if (v > 0.6) setTimeout(() => A.burst('white', 2600, 0.6, 0.12 * v, 0.6, out, 'bandpass'), 90);
+  },
+  after(P, dt) {
+    const inW = this.waterAt(P.pos.x, P.pos.z) && P.pos.y < POOL_W - 0.05;
+    if (inW && !this._wasW) { const v = clamp(-(P.vy || 0) / 5 + 0.25, 0.25, 1); this.splash(v); this.ripple(P.pos.x, P.pos.z, 1.4); if (!Talk.has('pool_swim')) { Talk.flag('pool_swim'); UI.msg('Вода тёплая и прозрачная, пахнет хлоркой. Вылезти на край: подплыви к нему и нажми пробел.'); } }
+    this._wasW = inW;
+    // круги на воде, пока идёшь или плывёшь
+    if (inW && P.speed > 0.2) { this.ripT -= dt; if (this.ripT <= 0) { this.ripT = 0.45; this.ripple(P.pos.x, P.pos.z, 0.8); } }
+    // плывёшь: голова над водой, тело чуть качает
+    const swim = inW && this.stand(P.pos.x, P.pos.z) > this.floor(Math.floor(P.pos.x / CELL), Math.floor(P.pos.z / CELL)) + 0.01;
+    if (swim && P.onGround && !this.climb) P.pos.y = this.stand(P.pos.x, P.pos.z) + Math.sin(World.uniforms.uTime.value * 1.5) * 0.03;
+    // вылезти на край: в воде прыжок у края — подтягиваешься
+    if (inW && !this.climb && (P.vy || 0) > 3) {
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      for (let s = 0.35; s <= 1.0; s += 0.08) {
+        const x = P.pos.x + fx * s, z = P.pos.z + fz * s, g = this.stand(x, z);
+        if (g > P.pos.y + 0.4 && g < P.pos.y + 2.4) { if (P.hitsWall(x + fx * 0.4, z + fz * 0.4, 0.25)) break; this.climb = { t: 0, x0: P.pos.x, y0: P.pos.y, z0: P.pos.z, x1: x + fx * 0.45, y1: g, z1: z + fz * 0.45 }; P.vy = 0; Audio2.ok && this.splash(0.45); break; }
+      }
+    }
+    if (this.climb) {
+      const c = this.climb; c.t += dt / 0.95; const k = Math.min(1, c.t), up = smooth01(k / 0.55), fw = smooth01((k - 0.35) / 0.65);
+      P.pos.set(lerp(c.x0, c.x1, fw), lerp(c.y0, c.y1, up) + Math.sin(k * Math.PI) * 0.12, lerp(c.z0, c.z1, fw)); P.vy = 0; P.onGround = true; P.grabT = 0.15; this.climbG = P.pos.y;
+      if (k >= 1) { this.climb = null; this.climbG = null; P.pos.y = c.y1; Audio2.ok && Audio2.step(); }
+    }
+    if (!P.onGround && (P.vy || 0) < 0 && P.pos.y < POOL_W + 0.05 && this.waterAt(P.pos.x, P.pos.z)) P.vy *= Math.exp(-6 * dt);   // вода тормозит падение
+  },
+};
+
+// мир: в бассейнах — свои правила
+{
+  const W0 = { ...World };
+  const inP = x => x >= POOL_X, cIn = cx => cx * CELL >= POOL_X;
+  World.level = function (x, z) { return inP(x) ? 8 : Math.min(W0.level.call(this, x, z), 7); };
+  World.sectorStyle = function (x, z) { return inP(x) ? { L: LEVELS[8], li: 8, wt: 0, ct: 0, tint: 0xffffff } : W0.sectorStyle.call(this, x, z); };
+  World.rot = function (x, z) { return inP(x) ? 0 : W0.rot.call(this, x, z); };
+  World.wall = function (cx, cz, dir) { return cIn(cx) ? Pool.wall(cx, cz, dir) : W0.wall.call(this, cx, cz, dir); };
+  World.glitch = function (cx, cz, dir) { return cIn(cx) ? Pool.glitch(cx, cz, dir) : W0.glitch.call(this, cx, cz, dir); };
+  for (const k of ['pit', 'bigPit', 'hall', 'hallPillar', 'corridor', 'maze', 'low', 'broken', 'hallLampAt']) { const f = W0[k]; World[k] = function (cx, cz, d) { return cIn(cx) ? false : f.call(this, cx, cz, d); }; }
+  World.hallChunk = function (kx, kz) { return kx * CHUNK_M >= POOL_X ? false : W0.hallChunk.call(this, kx, kz); };
+  World.pillar = function (cx, cz) { return cIn(cx) ? false : W0.pillar.call(this, cx, cz); };
+  World.fixture = function (cx, cz) { return cIn(cx) ? Pool.lamp(cx, cz) : W0.fixture.call(this, cx, cz); };
+  World.lamp = function (cx, cz) { return cIn(cx) ? Pool.lamp(cx, cz) : W0.lamp.call(this, cx, cz); };
+  World.pitAt = function (x, z, m) { return inP(x) ? false : W0.pitAt.call(this, x, z, m); };
+  World.lowAt = function (x, z) { return inP(x) ? false : W0.lowAt.call(this, x, z); };
+  World.lampLight = function (x, y, z, amb) { return inP(x) ? Pool.light(x, y, z) : W0.lampLight.call(this, x, y, z, amb); };
+  World.boxesNear = function (x, z, r, noPit) { return inP(x) ? Pool.boxes(x, z) : W0.boxesNear.call(this, x, z, r, noPit); };
+  World.buildGen = function (kx, kz) { return kx * CHUNK_M >= POOL_X ? Pool.buildGen(kx, kz) : W0.buildGen.call(this, kx, kz); };
+  World.groundY = function (x, z) { if (!inP(x)) return 0; if (Pool.climbG !== null) return Pool.climbG; return Pool.stand(x, z); };
+  World.onLand = function (P, imp) { if (!inP(P.pos.x) || !Pool.waterAt(P.pos.x, P.pos.z) || P.pos.y >= POOL_W - 0.05) return false; Pool.splash(clamp(imp / 5, 0.3, 1)); Pool.ripple(P.pos.x, P.pos.z, 1.5); return true; };
+}
+
+// тело игрока: в воде медленнее; на высокий край без рук не залезть
+{
+  const mv0 = Player.move, pu0 = Player.update;
+  Player.move = function (dx, dz) {
+    if (!Pool.inX(this.pos.x) || this.dead) return mv0.call(this, dx, dz);
+    const w = Pool.wade(this); dx *= w; dz *= w;
+    const ox = this.pos.x, oz = this.pos.z, y = this.pos.y;
+    mv0.call(this, dx, dz);
+    const high = (x, z) => { for (const [a, b] of [[0, 0], [0.26, 0], [-0.26, 0], [0, 0.26], [0, -0.26]]) if (Pool.stand(x + a, z + b) > y + 0.46) return true; return false; };
+    if (high(this.pos.x, this.pos.z)) { const nx = this.pos.x, nz = this.pos.z; if (!high(nx, oz)) this.pos.z = oz; else if (!high(ox, nz)) this.pos.x = ox; else { this.pos.x = ox; this.pos.z = oz; } }
+  };
+  Player.update = function (dt) {
+    const r = pu0.call(this, dt);
+    if (Pool.inX(this.pos.x) && !this.dead) { this.safe = true; Pool.after(this, dt); }
+    return r;
+  };
+  // никого здесь нет: он не придёт
+  const mu0 = Monster.update;
+  Monster.update = function (dt, P) { if (P && Pool.inX(P.pos.x)) { if (this.near) this.despawn(); return; } return mu0.call(this, dt, P); };
+  const eu0 = Enemies.update;
+  Enemies.update = function (dt, P) { if (P && Pool.inX(P.pos.x)) return; return eu0.call(this, dt, P); };
+  const mo0 = Moths.update;
+  Moths.update = function (dt, P, sc) { if (P && Pool.inX(P.pos.x)) return; return mo0.call(this, dt, P, sc); };
+}
+
+// переход сквозь чёрную стену: в любое место, включая бассейны
+Liminal.toLevel = function (P, force) {
+  const cur = Game.levelHere ?? World.level(P.pos.x, P.pos.z);
+  const t = force ?? pick([0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 0, 5].filter(l => l !== cur));
+  if (t === 8) return Pool.enter(P);
+  const okCell = (x, z) => { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); return !World.pit(cx, cz) && !World.bigPit(cx, cz) && !World.hallPillar(cx, cz) && !World.pillar(cx, cz) && !inBunker(x, z, 2) && !Bases.inside(x, z) && !P.hitsWall(x, z, 0.4); };
+  let spot = null; const b = Bases.list.find(x => x.level === t);
+  if (b && Math.random() < 0.35) for (let k = 0; k < 20 && !spot; k++) { const x = b.cx + rand(-1, 1) * 2, z = b.Z1 + 4 + k * 4; if (okCell(x, z)) spot = [Math.floor(x / CELL) * CELL + 2, Math.floor(z / CELL) * CELL + 2]; }
+  if (t === 0 && !spot) spot = [2 + Math.floor(rand(-3, 3)) * 4, 2 + Math.floor(rand(-3, 3)) * 4];
+  for (let k = 0; k < 800 && !spot; k++) {
+    const a = rand(0, TAU), r = rand(180, 2400), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (World.level(x, z) !== t || World.level(x + 24, z) !== t || World.level(x, z + 24) !== t || !okCell(x, z)) continue;
+    spot = [Math.floor(x / CELL) * CELL + 2, Math.floor(z / CELL) * CELL + 2];
+  }
+  if (!spot) return false;
+  P.pos.set(spot[0], 0, spot[1]); P.vy = 0; P.onGround = true; if (Monster.near) Monster.despawn(); Monster.dist = Math.max(Monster.dist, 260); Cues.sting('glitch');
+  for (let i = 0; i < 4; i++) World.update(P.pos.x, P.pos.z, Game.scene);
+  Gfx.hurtG = 1.6; Audio2.sting(); Liminal.blackT = 0.8; UI.toast(LEVELS[t].name, 3500);
+  UI.msg('Стена была тёплой и мягкой, как кожа, — и ты прошёл сквозь неё. Здесь всё другое.', 'danger');
+  Talk.flag('glitch'); Game.achieve('noclip'); Game.unlock('glitch'); return true;
+};
+
+/* ---------- 3. Звук бассейнов: тихий гул, плеск, капли, эхо ---------- */
+const PoolAudio = {
+  dripT: 2,
+  setup() {
+    const A = Audio2; if (!A.ok || this.g) return; const c = A.ctx;
+    this.g = c.createGain(); this.g.gain.value = 0; this.g.connect(A.dry); const wet = c.createGain(); wet.gain.value = 0.6; this.g.connect(wet); wet.connect(A.conv);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320; lp.connect(this.g);
+    [[50, 0.05], [100, 0.035], [150, 0.012], [100.6, 0.02]].forEach(([f, v]) => { const o = c.createOscillator(); o.frequency.value = f; const g = c.createGain(); g.gain.value = v; o.connect(g); g.connect(lp); o.start(); });
+    const room = A.src('pink'), rf = c.createBiquadFilter(), rg = c.createGain(); rf.type = 'bandpass'; rf.frequency.value = 650; rf.Q.value = 0.4; rg.gain.value = 0.02; room.connect(rf); rf.connect(rg); rg.connect(this.g);
+    const lap = A.src('brown'), lf = c.createBiquadFilter(), lg = c.createGain(); lf.type = 'bandpass'; lf.frequency.value = 420; lf.Q.value = 1.1; lg.gain.value = 0.05; lap.connect(lf); lf.connect(lg); lg.connect(this.g);
+    const lfo = c.createOscillator(), lfg = c.createGain(); lfo.frequency.value = 0.23; lfg.gain.value = 0.04; lfo.connect(lfg); lfg.connect(lg.gain); lfo.start();
+  },
+  drip() {
+    const A = Audio2, c = A.ctx, t = c.currentTime, x = Player.pos.x + rand(-14, 14), z = Player.pos.z + rand(-14, 14), out = A.at(x, z);
+    const o = c.createOscillator(), g = c.createGain(), f = rand(1500, 3200); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.07); A.env(g, t, 0.002, rand(0.04, 0.09), 0.18); o.connect(g); g.connect(out); g.connect(A.conv); o.start(t); o.stop(t + 0.25);
+  },
+  update(dt, P) {
+    const A = Audio2; if (!A.ok) return; this.setup(); if (!this.g) return;
+    const on = Pool.here && !P.dead ? 1 : 0, t = A.ctx.currentTime;
+    this.g.gain.setTargetAtTime(on * 0.9, t, 1.2);
+    // в бассейнах далёкие стуки, крики и тяжёлый гул лабиринта затихают
+    A.farBus.gain.setTargetAtTime(on ? 0.12 : 1, t, 1); A.bedBus.gain.setTargetAtTime(on ? 0.25 : 1, t, 1);
+    if (on) { this.dripT -= dt; if (this.dripT <= 0) { this.dripT = rand(1.2, 4.5); this.drip(); } }
+  },
+};
+// шаги по воде — плеск
+{ const st0 = Audio2.step; Audio2.step = function (...a) { if (!a.length && Pool.here && Pool.depthAt(Player) > 0.05) return Pool.splash(Player.pos.y < POOL_W - 1.3 ? 0.28 : 0.38); return st0.apply(this, a); }; }
+
+/* ---------- 4. Гниль, которую можно поджечь ---------- */
+Object.assign(ITEMS, {
+  rotmoss: { name: 'Гнилой мох', kind: 'rot', color: 0x1e2a16 },
+  rotrope: { name: 'Гнилой трос', kind: 'rot', color: 0x241c16 },
+  rotsmolder: { name: 'Тлеющая гниль', kind: 'smolder', color: 0xff5a1a },
+  mineral: { name: 'Минеральная вода', kind: 'drink', water: 45, color: 0x9fd8c0 },
+});
+ITEM_TABLE.push(['rotmoss', 3], ['rotrope', 1.4], ['mineral', 2]);
+{
+  const blob = (smolder) => {   // комок мха: неровный, тёмный; тлеющий — с красными углями
+    const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(0.07, 2), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 1 + 0.35 * Math.sin(v.x * 70 + v.y * 40) * Math.cos(v.z * 55) + rand(-0.12, 0.12); v.multiplyScalar(k); v.y *= 0.7; p.setXYZ(i, v.x, v.y, v.z); }
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x1b2414, emissive: smolder ? 0x200600 : 0x020301 })));
+    if (smolder) for (let i = 0; i < 9; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(rand(0.008, 0.016), 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, rand(0.6, 1.1), 0.15) })); const a = rand(0, TAU), b = rand(-0.8, 0.8); e.position.set(Math.cos(a) * 0.068, Math.sin(b) * 0.045, Math.sin(a) * 0.068); g.add(e); g.userData.embers = (g.userData.embers || []).concat(e); }
+    for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.008, rand(0.04, 0.08), 4), new THREE.MeshLambertMaterial({ color: 0x0e140a })); s.position.set(rand(-0.05, 0.05), 0.03, rand(-0.05, 0.05)); s.rotation.set(rand(-0.6, 0.6), 0, rand(-0.6, 0.6)); g.add(s); }
+    return g;
+  };
+  const rope = () => { const g = new THREE.Group(), pts = []; for (let i = 0; i < 40; i++) { const a = i * 0.55, r = 0.05 + 0.012 * Math.sin(i); pts.push(new THREE.Vector3(Math.cos(a) * r, 0.012 + i * 0.0008, Math.sin(a) * r)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.011, 6), new THREE.MeshLambertMaterial({ color: 0x231b14 }))); return g; };
+  const bottle = () => {
+    const g = new THREE.Group(), prof = [[0, 0], [0.032, 0], [0.034, 0.01], [0.034, 0.15], [0.028, 0.18], [0.013, 0.205], [0.013, 0.235], [0, 0.235]].map(([r, y]) => new THREE.Vector2(r, y));
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 16), new THREE.MeshStandardMaterial({ color: 0x7fc4a4, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.72 })));
+    const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.0345, 0.0345, 0.06, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x2c5a8c })); lab.position.y = 0.09; g.add(lab);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.02, 10), new THREE.MeshLambertMaterial({ color: 0x1e5aa0 })); cap.position.y = 0.243; g.add(cap); return g;
+  };
+  const mesh0 = Craft.mesh.bind(Craft), held0 = Craft.held.bind(Craft);
+  Craft.mesh = id => id === 'rotmoss' ? blob(false) : id === 'rotsmolder' ? blob(true) : id === 'rotrope' ? rope() : id === 'mineral' ? bottle() : mesh0(id);
+  Craft.held = id => { if (id === 'rotmoss' || id === 'rotsmolder') { const b = blob(id === 'rotsmolder'); b.scale.setScalar(1.3); b.position.set(0, 0.01, -0.06); return b; } if (id === 'rotrope') { const r = rope(); r.rotation.x = -1.2; r.position.z = -0.05; return r; } if (id === 'mineral') { const b = bottle(); b.rotation.x = Math.PI / 2; b.position.z = -0.12; return b; } return held0(id); };
+}
+
+const Warp = { P: { value: new THREE.Vector3(0, -999, 0) }, R: { value: 1 }, K: { value: 0 } };
+// искажение: стены, пол и потолок вокруг очага плывут, по ним ползут чёрные жилы
+{
+  const pt0 = World.patch;
+  World.patch = function (m, wobble, surf) {
+    pt0.call(this, m, wobble, surf);
+    const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.uniforms.uWarpP = Warp.P; sh.uniforms.uWarpR = Warp.R; sh.uniforms.uWarpK = Warp.K; sh.uniforms.uWarpT = World.uniforms.uTime;
+      sh.vertexShader = 'uniform vec3 uWarpP;\nuniform float uWarpR, uWarpK, uWarpT;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ vec3 wq = (modelMatrix * vec4(transformed, 1.0)).xyz; float wd = distance(wq.xz, uWarpP.xz), wk = uWarpK * (1.0 - smoothstep(uWarpR * 0.35, uWarpR, wd));
+          if (wk > 0.0) { transformed.x += sin(uWarpT * 2.1 + wq.y * 1.7 + wq.z * 0.9) * 0.24 * wk; transformed.z += cos(uWarpT * 1.8 + wq.y * 1.3 + wq.x * 0.8) * 0.24 * wk; transformed.y += sin(uWarpT * 1.2 + wq.x * 0.6 + wq.z * 0.7) * 0.14 * wk * step(0.4, wq.y); } }
+        #include <project_vertex>`);
+      sh.fragmentShader = 'uniform vec3 uWarpP;\nuniform float uWarpR, uWarpK, uWarpT;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `{ float wd = distance(vW.xz, uWarpP.xz), wk = uWarpK * (1.0 - smoothstep(uWarpR * 0.25, uWarpR, wd));
+          if (wk > 0.0) { vec2 q = (vW.xz - uWarpP.xz) * 1.25 + vec2(vW.y * 0.8, -vW.y * 0.5); float v = abs(sin(q.x * 3.1 + sin(q.y * 2.3 + uWarpT * 0.6) * 1.8) * cos(q.y * 2.7 + sin(q.x * 1.9 - uWarpT * 0.45) * 1.5));
+            float vein = smoothstep(0.1, 0.0, v) * wk, dk = clamp(vein * 0.92 + wk * 0.3, 0.0, 0.97); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.015, 0.02, 0.012), dk); totalEmissiveRadiance *= 1.0 - dk; } }
+        #include <lights_fragment_begin>`);
+    };
+    m.customProgramCacheKey = () => ck() + 'W';
+  };
+}
+
+const Ritual = {
+  smolderT: 0, proj: null, burst: null, portals: [], puffs: [],
+  heat(P) {   // что в руках или рядом достаточно горячее
+    const other = P.hands[1 - P.active];
+    if (other === 'torch' && (P.torchBat ?? 100) > 0) return 'раскалённой лампочке фонарика';
+    if (other === 'rebar') return 'горячей моли в арматуре';
+    for (const s of [...Craft.fixed, ...Placed.list]) if (s.id === 'stove' && Craft.burning(s) && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 1.9) return 'огню печки';
+    const cx = Math.floor(P.pos.x / CELL), cz = Math.floor(P.pos.z / CELL), lx = cx * CELL + 2, lz = cz * CELL + 2, ceil = Pool.inX(P.pos.x) ? Pool.roomOf(cx, cz).ceil : P.inBunker ? 9 : WALL_H;
+    if (World.lamp(cx, cz) && Math.hypot(P.pos.x - lx, P.pos.z - lz) < 1.3 && ceil <= 4.0) return 'горячей лампе под потолком';
+    return null;
+  },
+  ignite(P, id) {
+    const src = this.heat(P);
+    if (!src) { UI.msg('Гниль сама не загорится. Нужно что-то горячее: фонарик или арматура с молью во второй руке, огонь печки — или встань под горящей лампой и подними гниль к ней.'); return; }
+    P.hands[P.active] = 'rotsmolder'; P.setHeld('rotsmolder'); this.smolderT = 22; P.swingT = 0.2;
+    Audio2.ok && Audio2.burst('white', 5200, 0.6, 0.12, 1.2, Audio2.dry, 'highpass');
+    UI.msg('Ты прижал ' + ITEMS[id].name.toLowerCase() + ' к ' + src + '. Гниль затрещала и затлела. Брось её (ЛКМ) — пока она не рассыпалась у тебя в руках.', 'danger');
+    Talk.flag('rot_lit');
+  },
+  throw(P) {
+    if (this.proj) return;
+    P.hands[P.active] = null; P.setHeld(null); P.swingT = 0.25; Audio2.swing && Audio2.swing();
+    const cam = P.camera, p0 = cam.getWorldPosition(new THREE.Vector3()), dir = cam.getWorldDirection(new THREE.Vector3());
+    const o = Craft.mesh('rotsmolder'); o.scale.setScalar(1.4); o.position.copy(p0).addScaledVector(dir, 0.5); Game.scene.add(o);
+    this.proj = { o, v: dir.multiplyScalar(8.5).add(new THREE.Vector3(0, 2.2, 0)), t: 0 }; this.smolderT = 0;
+    UI.msg('Тлеющий комок летит, оставляя дымный след…');
+  },
+  // дым из тлеющего комка
+  puff(at, big = false) {
+    if (!this._pm) { const c = Tex.canvas(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }); this._pt = Tex.make(c); }
+    const m = new THREE.SpriteMaterial({ map: this._pt, color: 0x2a2a26, transparent: true, opacity: big ? 0.5 : 0.35, depthWrite: false }), s = new THREE.Sprite(m);
+    s.position.copy(at); s.scale.setScalar(big ? 0.4 : 0.12); Game.scene.add(s); this.puffs.push({ s, t: 0, life: big ? 3 : 1.6, g: big ? 1.4 : 0.5 }); this._pm = true;
+  },
+  // очаг: споры разлетаются, место искажается, появляются чёрные стены
+  start(at) {
+    this.stop(); const N = 700, pos = new Float32Array(N * 3), d = [];
+    for (let i = 0; i < N; i++) { pos[i * 3] = at.x; pos[i * 3 + 1] = at.y + 0.1; pos[i * 3 + 2] = at.z; const a = rand(0, TAU), sp = Math.pow(Math.random(), 0.7) * 2.6; d.push({ vx: Math.cos(a) * sp, vy: rand(0.2, 1.6), vz: Math.sin(a) * sp, delay: Math.random() * 7, ph: rand(0, TAU) }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (!this._st) this._st = Tex.make(Tex.canvas(32, 32, gg => { const gr = gg.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 32, 32); }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.09, map: this._st, color: 0x23301c, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true })); pts.frustumCulled = false; Game.scene.add(pts);
+    this.burst = { at: at.clone(), t: 0, pts, d, said: 0 }; this.portals = [];
+    Warp.P.value.copy(at); Warp.R.value = 2; Warp.K.value = 0;
+    if (Audio2.ok) { const A = Audio2; A.burst('brown', 200, 1, 0.9, 2.5, A.dry); A.burst('white', 3000, 0.5, 0.25, 3, A.dry, 'highpass'); setTimeout(() => A.growl(at.x + 3, at.z), 1200); }
+    UI.msg('Гниль вспыхнула чёрным облаком. Споры летят во все стороны — не дыши!', 'danger'); Talk.flag('rot_burst');
+    if (!Pool.inX(at.x)) Liminal.flickT = 2.2;
+  },
+  stop() {
+    const b = this.burst; if (b) { Game.scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); }
+    for (const p of this.portals) Game.scene.remove(p.o); this.portals = []; this.burst = null; Warp.K.value = 0; Warp.P.value.set(0, -999, 0);
+  },
+  portalAt(at) {   // ищем место для чёрной стены вокруг очага
+    const b = this.burst; if (!b) return;
+    for (let k = 0; k < 40; k++) {
+      const a = rand(0, TAU), r = rand(3, 8.5), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
+      if (Player.hitsWall(x, z, 0.9) || !los(at.x, at.z, x, z) || this.portals.some(p => Math.hypot(p.x - x, p.z - z) < 2.6)) continue;
+      const gy = World.groundY ? World.groundY(x, z) : 0; if (Math.abs(gy - (World.groundY ? World.groundY(at.x, at.z) : 0)) > 0.3 || (Pool.inX(x) && Pool.waterAt(x, z))) continue;
+      const m = new THREE.ShaderMaterial({ uniforms: { uT: World.uniforms.uTime, uA: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: true,
+        vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform float uT, uA; varying vec2 vU; void main(){ vec2 q = abs(vU - 0.5) * 2.0; float e = max(q.x, q.y); float n = fract(sin(dot(floor(vU * vec2(26.0, 38.0)) + floor(uT * 11.0) * 1.3, vec2(12.9898, 78.233))) * 43758.5453); float grow = smoothstep(0.0, 1.0, uA * 1.4 - (1.0 - vU.y) * 0.4); float tear = smoothstep(0.82, 1.0, e + (n - 0.5) * 0.22); float a = grow * (1.0 - tear); vec3 c = vec3(0.0) + vec3(0.035, 0.0, 0.06) * smoothstep(0.75, 1.0, e) * n; if (a < 0.02) discard; gl_FragColor = vec4(c, a); }' });
+      const o = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.8), m); o.position.set(x, gy + 1.4, z); o.rotation.y = Math.atan2(at.x - x, at.z - z); Game.scene.add(o);
+      this.portals.push({ o, m, x, z, nx: Math.sin(o.rotation.y), nz: Math.cos(o.rotation.y), t: 0 });
+      if (Audio2.ok) { Audio2.thud(0.8, Audio2.at(x, z)); Audio2.burst('brown', 120, 1, 0.6, 2, Audio2.at(x, z)); }
+      return true;
+    }
+    return false;
+  },
+  update(dt, P) {
+    // дым из рук; догорит — рассыплется прямо у тебя
+    if (P.hands.includes('rotsmolder') && !this.proj) {
+      if (this.smolderT <= 0) this.smolderT = 22;
+      this.smolderT -= dt; P.addInfection(dt * 0.25);
+      this._pf = (this._pf || 0) - dt; if (this._pf <= 0) { this._pf = 0.12; const h = P.held ? P.held.getWorldPosition(new THREE.Vector3()) : P.pos.clone().setY((P.pos.y || 0) + 1.2); this.puff(h); }
+      if (this.smolderT < 6 && !this._warned) { this._warned = true; UI.msg('Гниль почти прогорела — брось её!', 'danger'); }
+      if (this.smolderT <= 0) { this._warned = false; P.take('rotsmolder'); this.start(P.pos.clone().setY(World.groundY ? World.groundY(P.pos.x, P.pos.z) : 0)); P.addInfection(18); UI.msg('Гниль рассыпалась прямо в руках. Споры попали в лицо.', 'danger'); }
+    } else this._warned = false;
+    // полёт брошенной гнили
+    const pr = this.proj;
+    if (pr) {
+      pr.t += dt; pr.v.y -= 9.8 * dt; const o = pr.o, nx = o.position.x + pr.v.x * dt, ny = o.position.y + pr.v.y * dt, nz = o.position.z + pr.v.z * dt;
+      if (P.hitsWall(nx, nz, 0.05)) { pr.v.x *= -0.3; pr.v.z *= -0.3; } else { o.position.x = nx; o.position.z = nz; }
+      o.position.y = ny; o.rotation.x += dt * 7; o.rotation.z += dt * 5;
+      this._pp = (this._pp || 0) - dt; if (this._pp <= 0) { this._pp = 0.05; this.puff(o.position.clone()); }
+      const gy = World.groundY ? World.groundY(o.position.x, o.position.z) : 0, ceil = Pool.inX(o.position.x) ? Pool.roomOf(Math.floor(o.position.x / CELL), Math.floor(o.position.z / CELL)).ceil : WALL_H;
+      if (o.position.y > ceil - 0.1) { o.position.y = ceil - 0.1; pr.v.y = -Math.abs(pr.v.y) * 0.3; }
+      const wet = Pool.inX(o.position.x) && Pool.waterAt(o.position.x, o.position.z);
+      if (wet && o.position.y <= POOL_W) { Game.scene.remove(o); this.proj = null; Pool.splash(0.5, o.position.x, o.position.z); Pool.ripple(o.position.x, o.position.z, 1.6); Audio2.ok && Audio2.burst('white', 4000, 0.6, 0.2, 0.8, Audio2.at(o.position.x, o.position.z), 'highpass'); UI.msg('Пш-ш… Гниль зашипела в воде и погасла. Бросай на сухое.'); }
+      else if (o.position.y <= gy + 0.06 || pr.t > 6) { Game.scene.remove(o); this.proj = null; this.start(new THREE.Vector3(o.position.x, gy, o.position.z)); }
+    }
+    // дымки
+    for (let i = this.puffs.length - 1; i >= 0; i--) { const f = this.puffs[i]; f.t += dt; const k = f.t / f.life; f.s.position.y += dt * 0.35; f.s.scale.setScalar(f.s.scale.x + dt * f.g * 0.3); f.s.material.opacity = (1 - k) * 0.35; if (k >= 1) { Game.scene.remove(f.s); f.s.material.dispose(); this.puffs.splice(i, 1); } }
+    // очаг
+    const b = this.burst; if (!b) return;
+    b.t += dt; const t = b.t, R = Math.min(15, 1.5 + t * 1.4);
+    Warp.R.value = R; Warp.K.value = t < 3 ? 0 : t < 16 ? (t - 3) / 13 : t < 70 ? 1 : Math.max(0, 1 - (t - 70) / 12);
+    const p = b.pts.geometry.attributes.position, arr = p.array;
+    for (let i = 0; i < b.d.length; i++) {
+      const d = b.d[i]; if (t < d.delay) continue; const k = Math.max(0, 1 - (t - d.delay) * 0.04);
+      arr[i * 3] += (d.vx * k + Math.sin(t * 0.7 + d.ph) * 0.25) * dt; arr[i * 3 + 2] += (d.vz * k + Math.cos(t * 0.6 + d.ph) * 0.25) * dt;
+      arr[i * 3 + 1] = clamp(arr[i * 3 + 1] + (d.vy * k * 0.6 + Math.sin(t * 1.3 + d.ph) * 0.15 - 0.05) * dt, 0.05, 3.6);
+    }
+    p.needsUpdate = true; b.pts.material.opacity = t > 70 ? Math.max(0, 0.85 * (1 - (t - 70) / 12)) : 0.85;
+    // ты внутри облака — заражаешься
+    const dist = Math.hypot(P.pos.x - b.at.x, P.pos.z - b.at.z);
+    if (dist < R * 0.8 && t < 75) { P.addInfection(dt * (dist < 3 ? 2.4 : 1.1)); if (b.said < 1) { b.said = 1; UI.msg('Во рту привкус плесени. Споры оседают на коже.', 'danger'); } }
+    // мир плывёт: свет моргает, стены дышат
+    if (Pool.inX(b.at.x) && t > 3 && t < 72) World.uniforms.uLamp.value = Math.random() < 0.04 * Warp.K.value ? rand(0.2, 0.7) : 1;
+    if (t > 3 && t < 70) { P.hurtShake = Math.max(P.hurtShake || 0, 0.12 * Warp.K.value); if (Math.random() < dt * 0.25 && Audio2.ok) Audio2.burst('brown', rand(80, 160), 2, 0.4, 2.2, Audio2.at(b.at.x + rand(-6, 6), b.at.z + rand(-6, 6)), 'bandpass'); }
+    if (t > 12 && this.portals.length < 3 && (this._pT = (this._pT || 0) - dt) <= 0) { this._pT = 2.5; if (this.portalAt(b.at) && b.said < 2) { b.said = 2; UI.msg('Среди спор встаёт чёрная стена. В ней нет ни света, ни тени. Куда она ведёт — неизвестно.', 'danger'); } }
+    for (const q of this.portals) {
+      q.t += dt; q.m.uniforms.uA.value = t > 72 ? Math.max(0, 1 - (t - 72) / 8) : Math.min(1, q.t / 3);
+      const dx = P.pos.x - q.x, dz = P.pos.z - q.z, along = dx * q.nz - dz * q.nx, across = dx * q.nx + dz * q.nz;
+      if (q.m.uniforms.uA.value > 0.6 && Math.abs(along) < 1.0 && Math.abs(across) < 0.4 && P.speed > 0.2) { this.stop(); World.uniforms.uLamp.value = 1; Liminal.toLevel(P); return; }
+    }
+    if (t > 82) { this.stop(); World.uniforms.uLamp.value = 1; }
+  },
+};
+{ const pr0 = Player.primary; Player.primary = function () { const id = this.hands[this.active], it = id && ITEMS[id]; if (it && !this.collapsed && !this.suitBusy && !Eat.a) { if (it.kind === 'rot') return Ritual.ignite(this, id); if (it.kind === 'smolder') return Ritual.throw(this); } return pr0.call(this); }; }
+
+/* ---------- 5. Эмбиенты: страшная музыка, которая собирается прямо в игре ---------- */
+const Amb = {
+  play(kind, t0, out) {
+    const A = Audio2, c = A.ctx, bus = c.createGain(); bus.gain.value = 0.0001; bus.connect(out); this.bus = bus;
+    const D = { abyss: 120, lamps: 100, heart: 96, strings: 110, static: 100, choir: 120, pool: 130 }[kind] || 110;
+    bus.gain.setValueAtTime(0.0001, t0); bus.gain.linearRampToValueAtTime(1, t0 + 8); bus.gain.setValueAtTime(1, t0 + D - 10); bus.gain.linearRampToValueAtTime(0.0001, t0 + D);
+    const end = t0 + D + 0.5, nodes = [];
+    const osc = (type, f, g0, dest, det = 0) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = det; g.gain.value = g0; o.connect(g); g.connect(dest); o.start(t0); o.stop(end); nodes.push(o); return { o, g }; };
+    const lfo = (f, amt, param) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.value = amt; o.connect(g); g.connect(param); o.start(t0); o.stop(end); };
+    const filt = (type, f, q, dest) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(dest); return b; };
+    const noise = (kind2, dest, g0) => { const s = c.createBufferSource(); s.buffer = A.buf[kind2]; s.loop = true; const g = c.createGain(); g.gain.value = g0; s.connect(g); g.connect(dest); s.start(t0); s.stop(end); return g; };
+    const ping = (t, f, v, dec = 5) => { for (const [k, a] of [[1, 1], [2.76, 0.45], [5.4, 0.2], [8.9, 0.08]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * k; A.env(g, t, 0.004, v * a, dec / k ** 0.3); o.connect(g); g.connect(bus); g.connect(A.conv); o.start(t); o.stop(t + dec + 0.2); } };
+    const wet = c.createGain(); wet.gain.value = 0.5; bus.connect(wet); wet.connect(A.conv);
+    if (kind === 'abyss') {   // бездна: низкий гул, медленные волны, металлический звон
+      const lp = filt('lowpass', 150, 2, bus); lfo(0.031, 70, lp.frequency);
+      osc('sawtooth', 36.7, 0.3, lp); osc('sawtooth', 36.7, 0.3, lp, 9); osc('sine', 55, 0.25, bus);
+      for (const [f, ph] of [[146.8, 0.021], [155.6, 0.034], [220, 0.047], [233.1, 0.029]]) { const v = osc('sine', f, 0.0, bus); lfo(ph, 0.035, v.g.gain); }
+      for (let t = t0 + 6; t < t0 + D - 8; t += rand(6, 14)) ping(t, pick([587.3, 622.3, 880, 1244.5, 466.2]), rand(0.025, 0.05));
+      const gl = osc('sawtooth', 220, 0.0001, filt('bandpass', 600, 3, bus)); gl.o.frequency.setValueAtTime(220, t0 + D - 34); gl.o.frequency.linearRampToValueAtTime(98, t0 + D - 8); gl.g.gain.setValueAtTime(0.0001, t0 + D - 34); gl.g.gain.linearRampToValueAtTime(0.05, t0 + D - 20); gl.g.gain.linearRampToValueAtTime(0.0001, t0 + D - 8);
+    } else if (kind === 'lamps') {   // лампы: гул, жужжание, два тона, что медленно бьются друг о друга
+      const hum = filt('lowpass', 500, 1, bus); for (const [f, v] of [[60, 0.2], [120, 0.12], [180, 0.05], [240, 0.03]]) osc('sine', f, v, hum);
+      const bz = filt('bandpass', 2600, 1.2, bus), b = osc('sawtooth', 120, 0.035, bz); lfo(13, 0.03, b.g.gain);
+      osc('sine', 440, 0.018, bus); osc('sine', 443.1, 0.018, bus); osc('sine', 659.3, 0.008, bus, -14);
+      for (let t = t0 + 5; t < t0 + D - 5; t += rand(4, 12)) { const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { const s = c.createBufferSource(); s.buffer = A.buf.white; const g = c.createGain(), f = filt('highpass', 5000, 0.7, bus); A.env(g, t + i * rand(0.04, 0.1), 0.002, 0.08, 0.04); s.connect(g); g.connect(f); s.start(t + i * 0.08); s.stop(t + i * 0.08 + 0.08); } }
+    } else if (kind === 'heart') {   // сердце за стеной: глухие удары, всё быстрее
+      const lp = filt('lowpass', 220, 1, bus); noise('brown', lp, 0.25); osc('sine', 49, 0.12, bus);
+      let t = t0 + 3, gap = 1.25;
+      while (t < t0 + D - 6) { for (const [dt, v] of [[0, 1], [0.24, 0.7]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(70, t + dt); o.frequency.exponentialRampToValueAtTime(38, t + dt + 0.18); A.env(g, t + dt, 0.006, 0.5 * v, 0.28); o.connect(g); g.connect(lp); o.start(t + dt); o.stop(t + dt + 0.35); } t += gap; gap = Math.max(0.55, gap * 0.993); }
+      for (let k = t0 + 20; k < t0 + D - 10; k += rand(18, 30)) for (let i = 0; i < 3; i++) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(90, k + i * 0.4); o.frequency.exponentialRampToValueAtTime(45, k + i * 0.4 + 0.2); A.env(g, k + i * 0.4, 0.004, 0.35, 0.3); o.connect(g); g.connect(lp); o.start(k + i * 0.4); o.stop(k + i * 0.4 + 0.4); }
+    } else if (kind === 'strings') {   // струны: дрожащий кластер, нарастает — и обрывается
+      const lp = filt('lowpass', 2400, 0.7, bus), sw = c.createGain(); sw.gain.setValueAtTime(0.0001, t0); sw.gain.linearRampToValueAtTime(1, t0 + 62); sw.gain.setValueAtTime(1, t0 + 64); sw.gain.linearRampToValueAtTime(0.0001, t0 + 64.08); sw.connect(lp);
+      for (const f of [164.8, 174.6, 233.1, 246.9, 329.6, 349.2]) for (const d of [-9, 7]) { const v = osc('sawtooth', f, 0.028, sw, d); lfo(rand(7, 9.5), 0.02, v.g.gain); lfo(5.5, 6, v.o.detune); }
+      const cello = c.createGain(); cello.gain.setValueAtTime(0.0001, t0 + 67); cello.gain.linearRampToValueAtTime(1, t0 + 75); cello.connect(filt('lowpass', 700, 1, bus));
+      for (const d of [-5, 5]) { const v = osc('sawtooth', 65.4, 0.08, cello, d); lfo(4.8, 5, v.o.detune); }
+      osc('sawtooth', 69.3, 0.05, cello);
+    } else if (kind === 'static') {   // эфир: шипение, обрывки сигналов, свист
+      const bp = filt('bandpass', 1500, 0.8, bus), ng = noise('white', bp, 0.06); lfo(0.4, 0.04, ng.gain);
+      const wh = osc('sine', 600, 0.012, bus); wh.o.frequency.setValueAtTime(400, t0); for (let k = 0; k < 8; k++) wh.o.frequency.linearRampToValueAtTime(rand(300, 2200), t0 + (k + 1) * D / 8);
+      osc('sine', 50, 0.06, bus);
+      for (let t = t0 + 6; t < t0 + D - 8; t += rand(7, 15)) { let k = t; for (const len of Array.from({ length: 6 + Math.floor(Math.random() * 8) }, () => pick([0.08, 0.08, 0.24]))) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, k); g.gain.linearRampToValueAtTime(0.04, k + 0.005); g.gain.setValueAtTime(0.04, k + len); g.gain.linearRampToValueAtTime(0.0001, k + len + 0.01); o.connect(g); g.connect(bus); o.start(k); o.stop(k + len + 0.05); k += len + 0.09; } }
+    } else if (kind === 'choir') {   // хор: «а» и «о» без слов, тихо, как из соседнего зала
+      const vowels = [[800, 1150, 2900], [450, 800, 2830]];
+      for (const f of [110, 130.8, 155.6, 207.7]) {
+        const src = osc('sawtooth', f, 0.05, c.createGain(), rand(-6, 6)); lfo(5.2, 7, src.o.detune);
+        vowels[0].forEach((ff, i) => { const fa = c.createBiquadFilter(); fa.type = 'bandpass'; fa.frequency.value = ff; fa.Q.value = 9; src.g.connect(fa); const gg = c.createGain(); gg.gain.value = [0.9, 0.45, 0.15][i]; fa.connect(gg); gg.connect(bus); fa.frequency.setValueAtTime(ff, t0); for (let k = 1; k <= 6; k++) fa.frequency.linearRampToValueAtTime(vowels[k & 1][i], t0 + k * D / 6); });
+      }
+      for (let t = t0 + 15; t < t0 + D - 10; t += rand(16, 28)) ping(t, pick([830.6, 932.3, 1108.7]), 0.02, 7);
+    } else {   // бассейн: тёплый, тихий, слишком спокойный
+      for (const f of [130.8, 164.8, 196, 246.9, 329.6]) { const v = osc('sine', f, 0.0, bus, rand(-4, 4)); lfo(rand(0.02, 0.05), 0.03, v.g.gain); lfo(0.3, 3, v.o.detune); }
+      const lp = filt('lowpass', 900, 0.7, bus); noise('pink', lp, 0.025);
+      for (let t = t0 + 2; t < t0 + D - 4; t += rand(1.5, 4)) { const o = c.createOscillator(), g = c.createGain(), f = rand(1600, 3400); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.07); A.env(g, t, 0.002, rand(0.015, 0.035), 0.2); o.connect(g); g.connect(bus); g.connect(A.conv); o.start(t); o.stop(t + 0.3); }
+    }
+    return D;
+  },
+  stop() { if (this.bus && Audio2.ok) { const b = this.bus, t = Audio2.ctx.currentTime; b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(Math.max(0.0001, b.gain.value), t); b.gain.linearRampToValueAtTime(0.0001, t + 1.2); setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 1600); this.bus = null; } },
+};
+MUSIC.splice(MUSIC.findIndex(m => m.id === 'hum'), 0,
+  { id: 'a_abyss', name: 'Эмбиент — «Бездна» · гул из-под пола', amb: 'abyss', parts: [] },
+  { id: 'a_lamps', name: 'Эмбиент — «Лампы» · жужжание и два тона', amb: 'lamps', parts: [] },
+  { id: 'a_heart', name: 'Эмбиент — «Сердце за стеной»', amb: 'heart', parts: [] },
+  { id: 'a_strings', name: 'Эмбиент — «Струны» · нарастает и обрывается', amb: 'strings', parts: [] },
+  { id: 'a_static', name: 'Эмбиент — «Эфир» · помехи и сигналы', amb: 'static', parts: [] },
+  { id: 'a_choir', name: 'Эмбиент — «Хор» из соседнего зала', amb: 'choir', parts: [] },
+  { id: 'a_pool', name: 'Эмбиент — «Бассейн» · тихо и слишком спокойно', amb: 'pool', parts: [] },
+  { id: 'ambient', name: 'Только эмбиенты (по очереди)' });
+{
+  const st0 = Music.start, sc0 = Music.schedule, sp0 = Music.stop, pk0 = Music.pick;
+  Music.start = function (piece) {
+    if (!piece.amb) return st0.call(this, piece);
+    this.setup(); if (!this.nodes) return; this.cur = piece; this.loops = 0; this.speed = 1; this.playingName = piece.name; this.parsed = []; const t = Audio2.ctx.currentTime;
+    this.nodes.lp.frequency.setTargetAtTime(6000, t, 0.1); this.nodes.hg.gain.setTargetAtTime(0, t, 0.3); this.schedule(t + 0.3);
+  };
+  Music.schedule = function (t0) { if (this.cur && this.cur.amb) { Amb.stop(); this.endAt = t0 + Amb.play(this.cur.amb, t0, this.nodes.out); return; } return sc0.call(this, t0); };
+  Music.stop = function () { Amb.stop(); return sp0.call(this); };
+  Music.pick = function () {
+    const sel = SETTINGS.music || 'shuffle';
+    if (Pool.here && (sel === 'shuffle' || sel === 'ambient')) return MUSIC.find(m => m.id === 'a_pool');   // в бассейнах — только тихий эмбиент
+    if (sel === 'ambient') { if (!this.aq || !this.aq.length) this.aq = MUSIC.filter(m => m.amb && m.amb !== 'pool').sort(() => Math.random() - 0.5); return this.aq.shift(); }
+    return pk0.call(this);
+  };
+}
+
+/* ---------- общий шаг v18 ---------- */
+const V18 = {
+  update(dt, P) {
+    const inP = Pool.inX(P.pos.x);
+    if (inP !== Pool.here) { Pool.here = inP; if (inP) { World.uniforms.uLamp.value = 1; if (Music.cur && !Music.cur.amb && (SETTINGS.music === 'shuffle' || !SETTINGS.music)) Music.stop(); } }
+    if (inP && !Ritual.burst) World.uniforms.uLamp.value += (1 - World.uniforms.uLamp.value) * Math.min(1, dt * 3);
+    if (inP && P.glitchBump) { P.glitchBump = false; Liminal.toLevel(P); }
+    if (Gfx.final && Gfx.final.uniforms.uCool) { const u = Gfx.final.uniforms.uCool; u.value += ((inP ? 1 : 0) - u.value) * Math.min(1, dt * 2); }   // в бассейнах картинка холоднее и белее
+    Loc.update(dt, P); Ritual.update(dt, P); PoolAudio.update(dt, P);
+    if (Input.take('KeyN') && Game.state === 'play' && !P.dead) Loc.ask();
+  },
+  reset() { Ritual.stop(); Ritual.proj && Game.scene.remove(Ritual.proj.o); Ritual.proj = null; Pool.climb = null; Pool.climbG = null; },
+};
+
 /* ================= ИГРА: экраны, интерфейс, главный цикл ================= */
 const ACH = {
+  pools: 'Белая плитка — попал в бесконечные бассейны', rotfire: 'Чёрное облако — поджёг гниль',
   bunker: 'Убежище — дошёл до бункера', place: 'Хозяин — поставил вещь, куда захотел', mines: 'Сапёр — нашёл все мины', door: 'Вентиль — открыл дверь бункера', wave: 'Он помахал тебе', km: 'Тысяча шагов',
   level3: 'Гнилое сердце — дошёл до третьего уровня', kill1: 'Первый гнилец', night: 'Убил Кошмар', craft: 'Мастер — сделал первую вещь', suit: 'В костюме', day2: 'Пережил первый день',
   quest_rot3: 'Задание: Три гнильца', quest_bugs: 'Задание: Жуки для Веры', quest_radio: 'Задание: Передатчик', radio: 'Спасение',
@@ -10931,6 +11841,8 @@ const ACH = {
   level4: 'Служебные этажи — дошёл до четвёртого уровня', level5: 'Бесконечный офис — дошёл до пятого уровня', level6: 'Красный свет — дошёл до шестого уровня', gun: 'Первый выстрел', pit: 'Вниз — прыгнул в колодец', noclip: 'Сквозь стену — провалился через стену', rotter: 'Один из них — прошёл превращение до конца',
 };
 const CODEX = {
+  pools: ['Бассейны', 'Белая плитка везде: на полу, на стенах, на потолке. Бесконечные залы с тёплой прозрачной водой, лампы светят мягко, окна светятся — но за ними ничего нет. Тихий гул, плеск, капли. Здесь никого: ни людей, ни существ. Еды почти нет, минеральная вода попадается чаще. Выбраться трудно: нужно найти чёрную стену — или поджечь гниль. Из воды на край: подплыви и нажми пробел.'],
+  rotfire: ['Горящая гниль', 'Гниль (мох, трос) можно поджечь: держи её в руке, а во второй — фонарик или арматуру с молью; или встань под горящей лампой, или у печки. ЛКМ — поджечь, ещё раз ЛКМ — бросить. Не держи долго: рассыплется в руках. Где упадёт — разлетятся споры (заражение!), место начнёт плыть, а потом встанут чёрные стены. Пройдёшь сквозь — окажешься в случайном месте. Может, лучше. Может, хуже. В воду не бросай — погаснет.'],
   start: ['Комнаты', 'Жёлтые обои, мягкий ковёр, гудящие лампы. Комнаты не кончаются. Чем дальше от места, где ты очнулся, тем глубже уровень: темнее, теснее, больше гнили.'],
   bunker: ['Бункер', 'Белые стены в 200 метрах к северу от начала. Там живые люди, вода, розетки. Дверь открывается целиком, вместе со стеной, — два оборота вентиля. Внутрь он войти не может.'],
   monster: ['Он', 'Высокий, под потолок, и всегда улыбается. Идёт к тебе, где бы ты ни был: на обычной сложности дойдёт за полчаса. Когда видит тебя — бежит. Свет фонаря в лицо держит его секунд пять. Ножом его не взять. Схватит — конец.'],
@@ -10962,6 +11874,7 @@ const FOG_LV = [
   { near: 3, far: 46, col: [0.17, 0.15, 0.09] }, { near: 2, far: 36, col: [0.11, 0.10, 0.065] }, { near: 2, far: 32, col: [0.06, 0.055, 0.04] },
   { near: 2, far: 30, col: [0.05, 0.062, 0.04] }, { near: 3, far: 40, col: [0.10, 0.10, 0.09] }, { near: 3, far: 44, col: [0.12, 0.12, 0.11] },
   { near: 2, far: 30, col: [0.12, 0.02, 0.018] }, { near: 1.5, far: 24, col: [0.055, 0.06, 0.068] },
+  { near: 14, far: 90, col: [0.4, 0.46, 0.48] },   // бассейны: светлая белёсая дымка
 ];
 const DEATH = {
   monster: ['ОН ТЕБЯ НАШЁЛ', 'Улыбка была последним, что ты видел.'],
@@ -11045,7 +11958,7 @@ const Game = {
       if (!!Q().hd !== Models.hd) { this.save(); $('#sReset').textContent = 'Перезапуск…'; setTimeout(() => location.reload(), 700); } };   // другие модели — нужна перезагрузка
     $('#sReset').onclick = () => { clearGame(); this.newGame(); $('#mPlay').textContent = 'Играть'; $('#sReset').textContent = 'Сброшено'; };
     $('#pHelp').textContent = IS_TOUCH ? 'Джойстик — идти. «Бег» — включить бег. «Взять» — взять, говорить, крутить вентиль. «Удар» — ударить или использовать то, что в руке. «Рука» — другая рука. «Жук» — бросить жука. «Вид» — от первого или третьего лица.'
-      : 'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · R — поставить вещь куда смотришь · G — бросить · T — отдать человеку · Мышь — смотреть · ЛКМ — удар или использовать предмет в руке · E — взять / говорить / вентиль · F — фонарик · X — другая рука · Q — бросить жука · V — вид от 1-го / 3-го лица · Tab — сумка · P — телефон (ПКМ — поднести ближе) · H — показать хитбоксы';
+      : 'WASD — идти · Shift — бег · C — присесть · Пробел — прыжок · R — поставить вещь куда смотришь · G — бросить · T — отдать человеку · Мышь — смотреть · ЛКМ — удар или использовать предмет в руке · E — взять / говорить / вентиль · F — фонарик · X — другая рука · Q — бросить жука · N — дать имя месту · ЛКМ с гнилью в руке — поджечь (нужен фонарик во второй руке), ещё раз — бросить · V — вид от 1-го / 3-го лица · Tab — сумка · P — телефон (ПКМ — поднести ближе) · H — показать хитбоксы';
   },
   openSettings() { $('#sAuto').value = SETTINGS.auto === false ? '0' : '1'; $('#sFps').value = SETTINGS.fps ? '1' : '0'; $('#sCues').value = SETTINGS.cues === false ? '0' : '1'; $('#sMusic').value = SETTINGS.music || 'shuffle'; $('#sScare').value = SETTINGS.scares || 'all'; $('#sVoice').value = SETTINGS.voices ? '1' : '0'; $('#sVhs').value = SETTINGS.vhs ? '1' : '0'; $('#sQual').value = SETTINGS.quality; $('#sDiff').value = SETTINGS.diff; $('#sSens').value = SETTINGS.sens; $('#sVol').value = SETTINGS.vol; $('#sDist').value = String(SETTINGS.dist); $('#sReset').textContent = 'Сбросить'; this.show('setScr'); },
   renderCodex() {
@@ -11080,7 +11993,7 @@ const Game = {
   },
   newGame() {
     clearGame(); this.loaded = false; this.introDone = false; this.started = true;
-    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Nightmare.reset(); V17.reset(); Craft.fires.clear(); Craft.endForge(); Craft.job = null; Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
+    Player.reset(); Player.lookAt = null; Player.yawS = 0; Player.pitchS = 0; Player.makeBody(this.scene); Monster.reset(); NPC.reset(); Cat.reset(); Blood.clear(); Placed.reset(); Special.reset(); Nightmare.reset(); V17.reset(); V18.reset(); Craft.fires.clear(); Craft.endForge(); Craft.job = null; Eat.a = null; Eat.spoonOn(false); $('#letterbox').hidden = true;
     this.time = 0; this.kills = 0; this.day = 1; World.anomalyBoost = 0; World.picked.clear(); this.endedHeart = false;
     Talk.flags = new Set(); Liminal.said = new Set(); PC.unlocked = false; PC.read = new Set(); Phone.msgs = []; Phone.notes = Phone.notes.filter(n => n.id === 'start'); Phone.badge = 0; Phone.open = false;
     if (Fall.active) Fall.active = false;
@@ -11147,7 +12060,9 @@ const Game = {
     if (P.walked > 1000) this.achieve('km');
     if (P.suit) this.achieve('suit');
     if (this.levelHere === 3) this.achieve('level3');
-    if (this.levelHere >= 4) { this.achieve('level' + this.levelHere); this.unlock('deep'); }
+    if (this.levelHere >= 4 && this.levelHere <= 7) { this.achieve('level' + this.levelHere); this.unlock('deep'); }
+    if (this.levelHere === 8) { this.achieve('pools'); this.unlock('pools'); }
+    if (Talk.has('rot_burst')) { this.achieve('rotfire'); this.unlock('rotfire'); }
     if (!this.codex.has('tall')) for (const e of Enemies.list) if (e.z && !e.dead && e.pos.distanceTo(P.pos) < 9) { this.unlock('tall'); break; }
     if (World.rot(P.pos.x, P.pos.z) > 0.5 && !this.codex.has('rot')) { this.unlock('rot'); UI.msg('Здесь пахнет гнилью. Заражение растёт.', 'danger'); }
     if (this.anomalyHere) this.unlock('anomaly');
@@ -11212,7 +12127,8 @@ const Game = {
       const dx = BUNKER.doorX - P.pos.x, dz = BUNKER.z1 + 2 - P.pos.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz) - P.yaw;
       const arrow = document.createElement('div'); arrow.textContent = '↑'; arrow.style.cssText = 'font-size:64px;text-align:center;line-height:1;transform:rotate(' + (-ang) + 'rad)'; feed.appendChild(arrow);
       line(P.inBunker ? 'Ты в бункере.' : 'Бункер: ' + Math.round(d) + ' м. Стрелка — куда идти.');
-      line('Уровень здесь: ' + LEVELS[this.levelHere || 0].name);
+      line('Место здесь: ' + LEVELS[this.levelHere || 0].name);
+      const nb = document.createElement('button'); nb.textContent = 'Назвать это место'; nb.style.cssText = 'width:100%;margin-top:6px'; nb.onclick = () => { this.closePanel(); Loc.ask(); }; feed.appendChild(nb);
     } else if (mode === 'quests') {
       let any = false;
       for (const n of NPC.list) if (n.quest && n.def.quest) { any = true; const q = n.def.quest; line((n.quest.state === 'done' ? '✓ ' : '★ ') + q.title + ' — ' + n.name + (n.quest.state === 'done' ? '' : ': ' + q.ask)); }
@@ -11272,7 +12188,7 @@ const Game = {
       const k = World.chunks.get(Math.floor(P.pos.x / CHUNK_M) + ',' + Math.floor(P.pos.z / CHUNK_M));
       this.anomalyHere = !!(k && k.userData.anomaly); this.levelHere = World.level(P.pos.x, P.pos.z);
       Monster.update(dt, P); Enemies.update(dt, P); NPC.update(dt, P); Cat.update(dt, P); Bugs.update(dt); Bunker.update(dt);
-      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Nightmare.update(dt, P); Vent.update(dt, P); V17.update(dt, P); Fur.update(P); Craft.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
+      Halls.update(dt, P); Bases.update(dt, P); Tentacles.update(dt, P); WallGrab.update(dt, P); BigMoths.update(dt, P); Special.update(dt, P); Nightmare.update(dt, P); Vent.update(dt, P); V17.update(dt, P); V18.update(dt, P); Fur.update(P); Craft.update(dt, P); Props2.update(dt, P); Scare.update(dt, P); Music.update(dt, P); Cues.update(dt, P); Ambience.update(dt, P); Blood.update(dt);
       const targets = [P.pos, ...NPC.list.map(n => n.pos), ...Enemies.list.filter(e => !e.dead).map(e => e.pos)]; if (Monster.near) targets.push(Monster.pos);
       EyeWall.update(dt, targets); for (const ew of EyeWall.all) if (ew.rig.mixer) ew.rig.mixer.update(dt);
       Moths.update(dt, P, this.scene);
@@ -11305,7 +12221,7 @@ const Game = {
     Input.endFrame();
   }
 };
-window.__game = { Rag, Dead, DEATHS, Breaker, Shelves, Critters, TentKill, CamZoom, Body, Graves, Hits, Debris, DeathCam, Moths, BigMoths, Bugs, Tentacles, Props, Craft, RECIPES, ITEMS, Detail, Fur, Vent, SPECIAL_DEFS, Nightmare, Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
+window.__game = { Pool, Ritual, Loc, Amb, V18, Warp, PoolAudio, MUSIC, Music, Liminal, Rag, Dead, DEATHS, Breaker, Shelves, Critters, TentKill, CamZoom, Body, Graves, Hits, Debris, DeathCam, Moths, BigMoths, Bugs, Tentacles, Props, Craft, RECIPES, ITEMS, Detail, Fur, Vent, SPECIAL_DEFS, Nightmare, Eat, Perf, Game, Player, Monster, Enemies, NPC, World, Models, Hitbox, Dialog, Input, THREE, Decals, Bunker, Props, EyeWall, QUALITY, SETTINGS, Gfx, VM, Cat, Sparks, Phone, PC, Talk, Fall, Liminal, BunkerLife, Halls, Props2, Scare, Music, Ambience, LEVELS, Tentacles, hash, Bases, BigMoths, WallGrab, Cues, DeathCam, Blood, Audio2, Placed, Gifts, Disk, Brain, Special, KeyHint };
 Game.init();
 
 </script>
